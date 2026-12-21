@@ -88,7 +88,10 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
     segs, info = transcribe(models.whisper(), audio, language)
     raw = [w for s in segs for w in s["words"]]
     cm = models.audio_conf()
-    probs = cm.predict(word_features(segs, audio)) if (cm and raw) else [w["probability"] for w in raw]
+    # The fitted confidence file was trained on English clips. Other languages
+    # keep Whisper's own word probability until that language has its own file.
+    use_fitted = cm is not None and raw and info.language == "en"
+    probs = cm.predict(word_features(segs, audio)) if use_fitted else [w["probability"] for w in raw]
     regions = assess(audio, len(audio) / SR,
                      [{"start": w["start"], "end": w["end"], "conf": float(q)} for w, q in zip(raw, probs)])
     aligned = False

@@ -74,6 +74,8 @@ A later check on the same day opened sound-only WAV and MP3 files, including a p
 
 That check shows the Linux build runs. The word-error and confidence percentages in the README were measured on the Mac, and this Linux check does not replace those measurements.
 
+On 21 December 2026 the same Linux machine scored French. `tools/eval_french.py` transcribed 40 FLEURS French test clips with Whisper `small` and `--language fr`. Words wrong were 25.0%. The table is `docs/french_pack_check.txt`. `clearwhisper.py` on one of those clips printed that the fitted English confidence scores were not used. `pytest tests -q` passed 29 tests.
+
 ## Licence
 
 ClearWhisper's own code is free for personal use, private study, and unpaid research. Commercial use needs a paid licence. The terms are in `LICENSE`. Lip-reading weights stay under the research terms of their training data.

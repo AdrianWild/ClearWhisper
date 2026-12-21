@@ -124,6 +124,9 @@ def main() -> int:
                                                        audio=prepared)
         log(f"sound: {len(audio_words)} words, language {info.language} ({info.language_probability:.0%})",
             args.quiet)
+        if info.language != "en":
+            log("note: confidence is Whisper's own word probability; the fitted English scores are not used",
+                args.quiet)
     else:
         regions = [{"start": 0.0, "end": round(video_duration(src), 2), "label": "no_audio"}]
         log("sound: none (no audio track)", args.quiet)

@@ -18,6 +18,7 @@ from cwlib.fusion import fuse  # noqa: E402
 from cwlib.outputs import cues, write_all  # noqa: E402
 from cwlib.vsr import span_words, split_windows  # noqa: E402
 from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
+from tools.eval_french import french_tokens  # noqa: E402
 
 
 def W(word, s, e, c, src="audio"):
@@ -49,6 +50,12 @@ def test_ctc_viterbi_repeated_tokens_need_blank():
 def test_norm_tokens_digits_and_letters():
     assert norm_tokens("Bin blue at F2 now.") == ["bin", "blue", "at", "f", "two", "now"]
     assert norm_tokens("It's 20") == ["it's", "20"]
+
+
+def test_french_tokens_keep_accents_and_join_apostrophes():
+    assert french_tokens("L'usage, à côté.") == ["l'usage", "à", "côté"]
+    assert french_tokens("l 'usage") == french_tokens("l'usage")
+    assert french_tokens("trente") != french_tokens("30")
 
 
 def test_align_correct_marks_substitutions():

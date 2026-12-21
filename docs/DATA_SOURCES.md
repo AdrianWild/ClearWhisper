@@ -52,6 +52,23 @@ These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py`
 - Table fan: "Sounds made by a fan.wav" by Doggo19292, Wikimedia Commons, CC BY-SA 3.0 and GFDL 1.2. https://commons.wikimedia.org/wiki/File:Sounds_made_by_a_fan.wav. The check uses the stretch after the fan is switched to high.
 - Air-conditioner hum: "Air conditioner hum (Gravity Sound).wav" by Gravity Sound, Wikimedia Commons, CC BY 4.0. https://commons.wikimedia.org/wiki/File:Air_conditioner_hum_(Gravity_Sound).wav
 
+## FLEURS French test
+
+- Use: one recording of each of the first 40 sentences in the French test split, scored by `tools/eval_french.py`. The report is `docs/french_pack_check.txt`. The check is read speech. It is not a meeting and not a noisy street.
+- Source: https://huggingface.co/datasets/google/fleurs, language `fr_fr`, test split. Files used: `data/fr_fr/test.tsv` and `data/fr_fr/audio/test.tar.gz`.
+- Local copy, not in git: `data/raw/fleurs_fr/test.tsv` and `data/raw/fleurs_fr/audio/test/*.wav`. The archive holds 676 wav files. The check uses 40 of them.
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Credit is required if clips or results derived from them are shared.
+- Citation: Conneau, A., Ma, M., Khanuja, S., Zhang, Y., Axelrod, V., Dalmia, S., Riesa, J., Rivera, C., Bapna, A. (2022). FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech. arXiv:2205.12446.
+
+```sh
+mkdir -p data/raw/fleurs_fr/audio
+curl -L -o data/raw/fleurs_fr/test.tsv https://huggingface.co/datasets/google/fleurs/resolve/main/data/fr_fr/test.tsv
+curl -L -o data/raw/fleurs_fr/test.tar.gz https://huggingface.co/datasets/google/fleurs/resolve/main/data/fr_fr/audio/test.tar.gz
+tar -xzf data/raw/fleurs_fr/test.tar.gz -C data/raw/fleurs_fr/audio
+```
+
+The archive unpacks to `test/`, so the wavs land in `data/raw/fleurs_fr/audio/test/`. Run the commands from the project folder.
+
 ## Synthetic
 
 - `data/synthetic/`: text-to-speech of Harvard sentences (IEEE 1969, public domain) with babble noise. Made by `tools/make_synthetic_testset.py` (`say` on macOS, `espeak-ng` on Linux).

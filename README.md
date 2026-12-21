@@ -92,6 +92,23 @@ Noise cancellation raised the word error. At 0 dB, noisereduce scored 11.8% and 
 
 The high-pass stays out of the default transcription path. The gain is on these six clips, and two of the noises moved the other way. Denoising stays off for transcription. `cwlib/enhance.py` remains available for listening. The recordings stay out of git. Sources and licences are in `docs/DATA_SOURCES.md`. The command is `tools/eval_eq_noise.py`.
 
+## French
+
+French is the first language pack check. It uses the same Whisper `small` model already in the program. There is no separate French weight file, and no lock on the pack yet.
+
+The check ran on Linux with one CPU thread, language set to French, and lip reading off. It scored one recording of each of 40 sentences from the FLEURS French test set. Those clips are read speech. Words wrong keeps accented letters. A space Whisper puts beside an apostrophe, `l 'un` against `l'un`, is not counted as an error. A digit and a spoken number are counted as different words. Full table: `docs/french_pack_check.txt`.
+
+On those 40 clips, 25.0% of the words were wrong (247 of 987). Five clips were at or under 10% words wrong. Six clips were at or over 40%. The middle clip was 23.8%. One clip wrote `30 %` where the reference said `trente pour cent`, and wrote `match -up -it -you` for Machu Picchu. Another clip missed the opening of a sentence about video recording and micro-expressions.
+
+Word times on French are Whisper's own times. The English forced aligner does not run. The fitted confidence file was trained on English clips, so a French run keeps Whisper's own word probability and prints a note that the English scores are not used. The review window still opens in English unless `--language fr` is passed.
+
+```sh
+.venv/bin/python clearwhisper.py talk.wav --language fr --lips off
+.venv/bin/python clearwhisper_ui.py talk.wav --language fr
+```
+
+The FLEURS files stay in `data/raw/fleurs_fr/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_french.py`.
+
 ## Release archives
 
 Build them from a git checkout, on macOS or on Linux. The archives land in `releases/dist/`, which stays out of git.
@@ -200,7 +217,7 @@ Options:
 | Option | Meaning |
 |---|---|
 | `--model small` | Whisper size (tiny / base / small / medium / large-v3). Confidence calibration exists for `small`; other sizes fall back to raw scores until refitted. |
-| `--language en` | Skip language detection. Lip reading and forced alignment are English-only. |
+| `--language en` | Skip language detection. Lip reading and forced alignment are English-only. Other languages keep Whisper's own word times and Whisper's own word probability. |
 | `--lips auto\|on\|off` | `auto` (default): lip-read when there is no sound or > 2 s of poor sound. `on`: always (enables mismatch checks). |
 | `--speakers` | Label who said each word (S1, S2, …) and link speakers to on-screen faces. The face link uses Light-ASD when its weights are present. |
 | `--separate` | Keep the on-screen face's voice and reduce other sound before transcribing. Off by default. |
@@ -258,7 +275,7 @@ Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a bro
 - ClearWhisper's own code is under `LICENSE`. Personal use, private study, and research that is not sold and not done for a paying client are allowed. Use in a business, use inside a company, selling it, or offering it as a paid service needs a paid licence from ECLECTIC DESIGNS Inc (https://Eclecticdesigns.ca) before that use starts. The program does not phone home to check. The limit is the licence.
 - A payment covers this code only. Third-party code stays under its own terms: faster-whisper (MIT), Auto-AVSR code (Apache-2.0, `third_party/auto_avsr`), MediaPipe (Apache-2.0), wav2vec2-base-960h (Apache-2.0), SpeechBrain ECAPA (Apache-2.0).
 - **Lip-reading weights** inherit the terms of their training data (LRS2, LRS3, VoxCeleb2, AVSpeech), which are largely research-only. Paying for ClearWhisper does not clear those terms.
-- Test data: AMI Meeting Corpus (CC BY 4.0) and GRID (research use). See `docs/DATA_SOURCES.md`.
+- Test data: AMI Meeting Corpus (CC BY 4.0), GRID (research use), and FLEURS French (CC BY 4.0). See `docs/DATA_SOURCES.md`.
 - Lip reading can be used for surveillance. Use it only on video of people who have agreed to it.
 
 ## Development
@@ -276,6 +293,7 @@ Evaluation tools (each writes a report to `docs/`):
 | `tools/eval_quality.py` | quality gate on clips of known quality |
 | `tools/eval_enhancement.py` | noise removal on/off |
 | `tools/eval_eq_noise.py` | equalizer and noise cancellation on real background noise |
+| `tools/eval_french.py` | French words wrong on FLEURS test clips |
 | `tools/eval_faces.py` | face tracking coverage, mouth-movement vs. talking |
 | `tools/eval_lipreading.py` | lip-reading accuracy, timing, and fits the lip confidence model |
 | `tools/eval_fusion.py` | sound vs. lips vs. combined |
