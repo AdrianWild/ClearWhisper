@@ -208,6 +208,8 @@ def make_handler(app: App):
                                       {"Content-Security-Policy":
                                        "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; "
                                        "img-src 'self' blob: data:; media-src 'self'; connect-src 'self'"})
+                if u.path == "/eclectic-logo.png":
+                    return self._send(200, (ROOT / "ui" / "eclectic-logo.png").read_bytes(), "image/png")
                 if u.path == "/api/state":
                     s = app.session
                     return self._json({"open": s is not None, "default_language": app.language or "",

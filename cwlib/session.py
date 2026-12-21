@@ -280,6 +280,8 @@ class Session:
             self._set("Transcribing sound")
             words, regions, info, _ = audio_path(p, self.models, self.language)
             self.audio_words, self.regions, self.language_found = words, regions, info.language
+            if info.language != "en":
+                self.notes.append("Confidence is Whisper's own word probability. The fitted English scores are not used.")
         else:
             self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
         self._bump("words")

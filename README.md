@@ -12,7 +12,7 @@ Status, measurements and decisions for every phase: `docs/PLAN.md`. Which footag
 
 ## What the review window looks like
 
-A chosen face plays enlarged in the corner on the same side of the picture. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
+The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC DESIGNS Inc.” under it. The language menu is beside Open file. A chosen face plays enlarged in the corner on the same side of the picture. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
 
 ![Close-up review window, with the chosen face enlarged in the top-left corner](docs/images/review-closeup.png)
 
@@ -117,7 +117,7 @@ These percentages are not the AMI meeting numbers earlier in this README. FLEURS
 .venv/bin/python clearwhisper_ui.py talk.wav --language hi
 ```
 
-Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. The review window still opens in English unless `--language` is passed. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
+Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. In the review window the language menu sits beside Open file: Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, or Spanish. Changing it re-transcribes the file that is already open. `--language` still sets the menu when the window starts. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
 
 ## Release archives
 

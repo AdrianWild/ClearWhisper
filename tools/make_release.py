@@ -28,6 +28,7 @@ REQUIRED = (
     "clearwhisper.py",
     "clearwhisper_ui.py",
     "ui/index.html",
+    "ui/eclectic-logo.png",
     "requirements.txt",
     "LICENSE",
     "README.md",

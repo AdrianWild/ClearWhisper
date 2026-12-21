@@ -26,8 +26,14 @@ select, input[type=text] { background: var(--panel2); border: 1px solid var(--li
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 
 header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line);
-  background: var(--panel); flex: none; }
-header h1 { font-size: 14px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+  background: var(--panel); flex: none; flex-wrap: wrap; }
+#langLabel { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+#langSel { max-width: 12rem; }
+#brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
+#brandLogo { width: 36px; height: 36px; display: block; border-radius: 6px; flex: none; }
+#brandText { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+#brandText h1 { font-size: 14px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+#brandText span { font-size: 11px; color: var(--muted); }
 #fileName { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
 #status { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
 #stage { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -117,8 +123,26 @@ dialog::backdrop { background: #000a; }
 </head>
 <body>
 <header>
-  <h1>ClearWhisper</h1>
+  <a id="brand" href="https://Eclecticdesigns.ca" target="_blank" rel="noopener">
+    <img id="brandLogo" alt="ECLECTIC DESIGNS">
+    <span id="brandText">
+      <h1>ClearWhisper</h1>
+      <span>by ECLECTIC DESIGNS Inc.</span>
+    </span>
+  </a>
   <button id="openBtn">Open file…</button>
+  <label id="langLabel">Language
+    <select id="langSel" title="The transcript uses this language. Lip reading stays English only.">
+      <option value="">Detect automatically</option>
+      <option value="en" selected>English</option>
+      <option value="ar">Arabic</option>
+      <option value="zh">Chinese</option>
+      <option value="fr">French</option>
+      <option value="hi">Hindi</option>
+      <option value="ru">Russian</option>
+      <option value="es">Spanish</option>
+    </select>
+  </label>
   <span id="fileName"></span>
   <div id="status"><span id="stage"></span><div id="bar"><i></i></div></div>
   <button id="exitBtn" title="Close ClearWhisper (stops the program as well as this page)">Exit</button>
@@ -197,11 +221,10 @@ dialog::backdrop { background: #000a; }
     <div id="dirRow"><button id="upBtn" class="icon" title="Up one folder">↑</button><input type="text" id="dirIn" spellcheck="false" aria-label="Folder or file path"><button id="goBtn">Go</button></div>
     <div id="list"></div>
     <div class="row">
-      <label>Spoken language <select id="langSel"><option value="en">English</option><option value="">Detect automatically</option></select></label>
       <span class="sp" style="flex:1"></span>
       <button id="cancelBtn">Cancel</button>
     </div>
-    <p class="hint">Lip reading only works for English. Paste a full path above to open a file directly.</p>
+    <p class="hint">The language beside Open file is the one used for this file. Lip reading only works for English. Paste a full path above to open a file directly.</p>
   </div>
 </dialog>
 
@@ -376,13 +399,14 @@ async function loadSelection() {
 function renderStatus() {
   const st = S.st, el = $("stage"), bar = $("bar");
   $("empty").style.display = st && st.open ? "none" : "flex";
+  $("langSel").disabled = !!(st && st.busy);
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
   document.title = st.name + " – ClearWhisper";
   if (flashMsg) { el.textContent = flashMsg; el.className = "err"; }
   else if (st.error) { el.textContent = "Stopped: " + st.error; el.className = "err"; }
   else if (st.busy) { el.textContent = st.stage + (st.progress != null ? ` ${Math.round(st.progress * 100)}%` : "…"); el.className = ""; }
-  else { el.textContent = "Ready"; el.className = ""; }
+  else { el.textContent = st.language ? "Ready · " + langName(st.language) : "Ready"; el.className = ""; }
   bar.style.display = st.busy ? "block" : "none";
   bar.className = st.progress == null ? "indet" : "";
   bar.firstElementChild.style.width = st.progress == null ? "" : (st.progress * 100) + "%";
@@ -399,7 +423,8 @@ function renderSide() {
   const st = S.st, F = S.faces, sel = S.sel, ids = sel ? sel.ids : [];
   const busy = !!(st && st.busy);
   const sig = JSON.stringify([F && F.faces, ids, busy, st && st.notes, st && st.saved, sel && sel.lipsRead, sel && sel.keyframes,
-    st && st.faces_done, st && st.lips_available, S.addMode, S.focusMode, st && st.has_video, S.words.combined.length]);
+    st && st.faces_done, st && st.lips_available, S.addMode, S.focusMode, st && st.has_video, S.words.combined.length,
+    st && st.language]);
   if (sig !== sideSig) {
     sideSig = sig;
     const box = $("faces"); box.textContent = "";
@@ -436,10 +461,12 @@ function renderSide() {
     $("focusBtn").className = S.focusMode ? "on" : "";
     $("focusBtn").textContent = S.focusMode ? "Drag a box around head and shoulders…" : "Focus on an area";
     const lb = $("lipsBtn"), li = $("lipsInfo");
-    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy;
+    const english = !st || !st.language || st.language === "en";
+    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy && english;
     lb.disabled = !can || (sel && sel.lipsRead);
     lb.textContent = sel && sel.lipsRead && ids.length ? "Lips read ✓" : "Read lips";
     if (!st || !st.open) li.textContent = "";
+    else if (st.language && st.language !== "en") li.textContent = "Lip reading is English only. This file is " + langName(st.language) + ".";
     else if (st.has_video && st.faces_done && !st.lips_available) li.textContent = "The lip-reading model isn't installed, so only sound is shown.";
     else if (st.faces_done && !ids.length && F && F.faces.length) li.textContent = "Pick a face to read its lips.";
     else if (ids.length && sel && !sel.segments.length) li.textContent = "That face is on screen too briefly to read.";
@@ -1274,6 +1301,8 @@ async function browse(dir) {
   }
   if (!j.dirs.length && !j.files.length && !j.error) { const m = document.createElement("div"); m.className = "msg"; m.textContent = "No folders or media files here."; list.appendChild(m); }
 }
+const LANG_NAMES = { en: "English", ar: "Arabic", zh: "Chinese", fr: "French", hi: "Hindi", ru: "Russian", es: "Spanish" };
+function langName(code) { return LANG_NAMES[code] || code; }
 async function openFile(path) {
   const r = await api("/api/open", { path, language: $("langSel").value });
   const j = await r.json().catch(() => ({}));
@@ -1300,10 +1329,14 @@ $("exitBtn").onclick = async () => {
   window.close();   // works only if the browser allows it; otherwise the message stays
 };
 $("openBtn").onclick = showOpen; $("openBtn2").onclick = showOpen;
+$("langSel").onchange = () => {
+  if (S.st && S.st.open && S.st.file && !S.st.busy) openFile(S.st.file);
+};
 $("cancelBtn").onclick = () => dlg.close();
 $("goBtn").onclick = () => openFile($("dirIn").value.trim());
 $("dirIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); openFile($("dirIn").value.trim()); } });
 
+$("brandLogo").src = "/eclectic-logo.png?k=" + encodeURIComponent(KEY);
 layoutTl(); layoutStage();
 poll().then(() => { if (S.st && S.st.default_language != null) $("langSel").value = S.st.default_language; });
 requestAnimationFrame(frameLoop);
