@@ -57,7 +57,8 @@ class App:
         self.tmp = Path(tempfile.mkdtemp(prefix="clearwhisper_ui_"))
         atexit.register(shutil.rmtree, self.tmp, ignore_errors=True)
         self.count = 0
-        self.start_dir = Path.home()
+        footage = Path.home() / "ClearWhisper-footage"
+        self.start_dir = footage if footage.is_dir() else Path.home()
 
     def open(self, path: Path, language: str | None):
         path = path.expanduser().resolve()
