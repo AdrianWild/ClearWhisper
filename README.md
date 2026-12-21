@@ -7,6 +7,7 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Sound first.** Whisper (faster-whisper) transcribes the audio; word times are refined by forced alignment; a noise-aware model turns raw scores into honest percentages.
 - **Lips when the sound fails.** Where the sound is missing or poor, the speaker's mouth is tracked and lip-read (Auto-AVSR), and the two sources are combined word by word.
 - **Says how sure it is.** A quality file marks good / poor / no-speech / no-audio stretches, and flags places where sound and lips confidently disagree.
+- **Seven spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The words come back in the language that was spoken. Lip reading and the fitted confidence percentages are English. The other languages keep Whisper's own times and Whisper's own word probability.
 
 Status, measurements and decisions for every phase: `docs/PLAN.md`. Which footage and which weight files those measurements used: `docs/FOOTAGE_AND_WEIGHTS.md`. The design brief: `docs/Lip reading to text research.md`. The same paper list, with citations gathered in one place: `docs/PAPERS.md`.
 
@@ -22,7 +23,7 @@ The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC 
 
 ![The right face chosen, with its enlarged view in the top-right corner](docs/images/review-right-face.png)
 
-A sound-only file has no picture. The landscape turns with the sound while the file plays. On a clean spoken clip the words sit under the landscape and the quality strip is green.
+A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram under the words: low frequencies at one side of a ridge, 8 kHz at the other. On a clean spoken clip the words sit under the landscape and the quality strip is green.
 
 ![The sound-only landscape turning while a clean spoken file plays](docs/images/review-sound-landscape.gif)
 
@@ -61,7 +62,7 @@ The same program runs on both machines. Setup, the command line, the review wind
 | Machine this was run on | Apple Silicon, macOS 15 or newer | Ubuntu 24.04 x86_64, CPU with AVX2 |
 | Python | 3.14 | 3.14 |
 | Speech for the synthetic test tools | macOS `say` | `espeak-ng` |
-| What was checked | The measured sets in `docs/PLAN.md` and `docs/FOOTAGE_AND_WEIGHTS.md` | Install, model download, the test suite, one GRID clip with lips on, and sound-only WAV and MP3 files |
+| What was checked | The measured sets in `docs/PLAN.md` and `docs/FOOTAGE_AND_WEIGHTS.md` | Install, model download, the test suite, one GRID clip with lips on, sound-only WAV and MP3 files, and the seven-language FLEURS check |
 | Whisper CPU threads | The library default. This is the setting the published measurements used. | One thread. On the Linux machine used here, the default thread count changed the words from one run of the same file to the next. |
 | Release archive | `tools/make_release.py --platform macos` | `tools/make_release.py --platform linux` |
 | Release notes | `releases/macos.md` | `releases/linux.md` |
@@ -74,7 +75,8 @@ These pieces are in the program now. They are the same code on macOS and on Linu
 
 - **Linux.** The command line, the review window, model setup, and the tests run on Ubuntu 24.04 x86_64 with Python 3.14. Setup is in the Linux section below and in `releases/linux.md`.
 - **Sound-only files.** `clearwhisper.py` and the review window open WAV, MP3, and the other sound formats FFmpeg can decode. There is no picture and no lip reading. The quality file still marks `audio_good`, `audio_poor`, `no_speech`, and `no_audio`. A clean spoken clip can come back with the words and a good-sound mark. A poor clip can come back with the wrong words, low percentages, and a poor-sound mark.
-- **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The Faces panel says the file has sound only.
+- **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram. The Faces panel says the file has sound only.
+- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The review window has a language menu beside Open file. The scores are in the Language packs section below.
 - **Release archives.** `tools/make_release.py` writes one source archive for macOS and one for Linux. The program inside is the same. The archive name and `BUILD.txt` say which machine the archive is for. The command runs on either machine.
 - **Text that is written, not spoken.** Papers on reading a keyboard and on reading a page written with a pen or pencil were read and left out of this version. Visible printed or handwritten text is the only part worth a later version. Recovering keystrokes from sound, from the hands, or from a laser is not. The write-up is `docs/reports/Text from keyboards and handwritten pages.md`.
 
@@ -92,9 +94,25 @@ Noise cancellation raised the word error. At 0 dB, noisereduce scored 11.8% and 
 
 The high-pass stays out of the default transcription path. The gain is on these six clips, and two of the noises moved the other way. Denoising stays off for transcription. `cwlib/enhance.py` remains available for listening. The recordings stay out of git. Sources and licences are in `docs/DATA_SOURCES.md`. The command is `tools/eval_eq_noise.py`.
 
+## Supported languages
+
+ClearWhisper transcribes seven languages with the Whisper `small` model already in the program. There is no separate weight file for a language, and no lock on a language yet. The transcript is the language that was spoken. A French file comes back in French. This version does not translate that transcript into English or into any other language.
+
+| Language | Code | Where to set it |
+|---|---|---|
+| English | `en` | Menu, or `--language en` |
+| Spanish | `es` | Menu, or `--language es` |
+| Russian | `ru` | Menu, or `--language ru` |
+| Chinese | `zh` | Menu, or `--language zh` |
+| French | `fr` | Menu, or `--language fr` |
+| Arabic | `ar` | Menu, or `--language ar` |
+| Hindi | `hi` | Menu, or `--language hi` |
+
+The review window menu also has **Detect automatically**. The command line detects the language when `--language` is left off. Lip reading runs only for English, and Read lips stays off for the other six. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times for those languages stay Whisper's own times. The English forced aligner does not run.
+
 ## Language packs
 
-The language packs use the same Whisper `small` model already in the program. There is no separate weight file for each language, and no lock on the packs yet. Lip reading stays off. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times stay Whisper's own times. The English forced aligner does not run.
+The scores below are the check of those seven languages. Lip reading was off.
 
 The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/french_pack_check.txt`.
 
@@ -110,7 +128,7 @@ The later check scored the same 40 sentence IDs in each language. Those clips ar
 | Arabic | 35.3% words wrong (269 of 762) | 3 of 40 | One clip came back as `اوووووووووو` and missed all 33 words. The middle clip was 33.3%. |
 | Hindi | 56.4% words wrong (582 of 1032) | 0 of 40 | No clip was at or under 10%. On the worst clips the output stayed in Devanagari and was not the spoken sentence. |
 
-These percentages are not the AMI meeting numbers earlier in this README. FLEURS is read speech, one speaker, short sentences. Hindi on this model is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored here. FLEURS has no Indian English test split, so Indian English was not scored.
+These percentages are the FLEURS read-speech check. The AMI meeting numbers are in Limits, further down. FLEURS is read speech, one speaker, short sentences. Hindi on this model is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored here. FLEURS has no Indian English test split, so Indian English was not scored.
 
 ```sh
 .venv/bin/python clearwhisper.py talk.wav --language es --lips off
@@ -253,7 +271,7 @@ The pictures and the landscape animation are at the top of this page.
 - **Quality** strip: green good sound, amber poor sound, grey no speech; a red outline marks stretches where sound and lips disagree.
 - **Save files** writes `video.txt`, `video.words.jsonl` and `video.quality.jsonl` next to the video (it asks before replacing files it didn't write).
 
-Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The quality strip still marks good sound green, poor sound amber, and silence grey.
+Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses English, Spanish, Russian, Chinese, French, Arabic, Hindi, or automatic detection. Changing it re-transcribes the open file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
 
 Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a browser can't play (e.g. `.mpg`, `.mkv`) get a temporary playable copy. Analysis is not live: sound is transcribed and faces are found when the file opens, and lips are re-read when you press the button.
 

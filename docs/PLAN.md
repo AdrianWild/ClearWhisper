@@ -343,3 +343,25 @@ The earlier "2 weeks" figure for Phases 1–3 assumed one person coding by hand;
 - Sound-only WAV and MP3 files transcribe, including poor recordings. The quality file still marks good, poor, silent, and missing sound. In the review window a sound-only file shows a turning blue and orange landscape in place of the picture.
 - On the Linux machine used for the later check, Whisper changed words from run to run unless it used one CPU thread. Linux now uses one thread. macOS keeps the library default, which is what the measurements above used.
 - Papers on reading a keyboard, and on reading a page written with a pen or pencil, were assessed and not built. Visible text is the only later piece worth considering. Write-up: `docs/reports/Text from keyboards and handwritten pages.md`.
+
+## 21 December 2026
+
+The open question from Phase 1, which languages to support, is answered for this version. The program transcribes seven languages. The words stay in the language that was spoken. Translation into another language is not in this version.
+
+| Language | Code | Score on 40 shared FLEURS sentences | Lip reading | Confidence |
+|---|---|---|---|---|
+| English | `en` | 5.4% words wrong (46 of 852) | On, when the picture and the English model are there | Fitted English scores |
+| Spanish | `es` | 5.5% words wrong (57 of 1030) | Off | Whisper's own word probability |
+| Russian | `ru` | 8.9% words wrong (71 of 801) | Off | Whisper's own word probability |
+| Chinese | `zh` | 9.0% characters wrong (137 of 1525) | Off | Whisper's own word probability |
+| French | `fr` | 20.1% words wrong (206 of 1026) | Off | Whisper's own word probability |
+| Arabic | `ar` | 35.3% words wrong (269 of 762) | Off | Whisper's own word probability |
+| Hindi | `hi` | 56.4% words wrong (582 of 1032) | Off | Whisper's own word probability |
+
+An earlier French-only check, on French's own first 40 sentences, was 25.0% words wrong (`docs/french_pack_check.txt`). The table above uses the same 40 sentence IDs in every language (`docs/language_pack_check.txt`). Chinese is characters wrong because the writing has no spaces. Whisper often wrote Traditional characters, and the reference is Simplified, so both sides were converted to Simplified before scoring. Before that conversion the same clips were 23.4% characters wrong. These clips are read speech, one speaker, short sentences. They are not the AMI meeting numbers above. Hindi is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored. FLEURS has no Indian English split.
+
+The review window has a language menu beside Open file: Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, and Spanish. Changing the menu re-transcribes the file that is already open. The header shows the ECLECTIC DESIGNS mark in front of the name, with “by ECLECTIC DESIGNS Inc.” under it. The mark is the site icon from https://Eclecticdesigns.ca.
+
+The sound-only landscape was reading the browser playback rate, 44.1 or 48 kHz, so its ridges ran out to 22 or 24 kHz. The spectrogram is 0–8 kHz, because the sound is analysed at 16 kHz. Of 56 ridges, 37 sat above 8 kHz and stayed still. The ridges now cover that same 0–8 kHz band.
+
+`pytest tests -q` passed 31 tests after these changes. The licence lock discussed for the language packs has not been built.
