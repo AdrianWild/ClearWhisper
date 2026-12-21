@@ -19,6 +19,7 @@ from cwlib.outputs import cues, write_all  # noqa: E402
 from cwlib.vsr import span_words, split_windows  # noqa: E402
 from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
 from tools.eval_french import french_tokens  # noqa: E402
+from tools.eval_language import char_tokens, word_tokens  # noqa: E402
 
 
 def W(word, s, e, c, src="audio"):
@@ -56,6 +57,14 @@ def test_french_tokens_keep_accents_and_join_apostrophes():
     assert french_tokens("L'usage, à côté.") == ["l'usage", "à", "côté"]
     assert french_tokens("l 'usage") == french_tokens("l'usage")
     assert french_tokens("trente") != french_tokens("30")
+
+
+def test_language_tokens_keep_script_and_chinese_characters():
+    assert word_tokens("El niño está aquí.") == ["el", "niño", "está", "aquí"]
+    assert word_tokens("Это проверка.") == ["это", "проверка"]
+    assert word_tokens("هذا اختبار.") == ["هذا", "اختبار"]
+    assert word_tokens("यह जाँच है।") == ["यह", "जाँच", "है"]
+    assert char_tokens("你好，世界。") == ["你", "好", "世", "界"]
 
 
 def test_align_correct_marks_substitutions():

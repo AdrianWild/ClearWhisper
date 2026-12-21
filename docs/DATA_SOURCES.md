@@ -52,13 +52,16 @@ These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py`
 - Table fan: "Sounds made by a fan.wav" by Doggo19292, Wikimedia Commons, CC BY-SA 3.0 and GFDL 1.2. https://commons.wikimedia.org/wiki/File:Sounds_made_by_a_fan.wav. The check uses the stretch after the fan is switched to high.
 - Air-conditioner hum: "Air conditioner hum (Gravity Sound).wav" by Gravity Sound, Wikimedia Commons, CC BY 4.0. https://commons.wikimedia.org/wiki/File:Air_conditioner_hum_(Gravity_Sound).wav
 
-## FLEURS French test
+## FLEURS test speech
 
-- Use: one recording of each of the first 40 sentences in the French test split, scored by `tools/eval_french.py`. The report is `docs/french_pack_check.txt`. The check is read speech. It is not a meeting and not a noisy street.
-- Source: https://huggingface.co/datasets/google/fleurs, language `fr_fr`, test split. Files used: `data/fr_fr/test.tsv` and `data/fr_fr/audio/test.tar.gz`.
-- Local copy, not in git: `data/raw/fleurs_fr/test.tsv` and `data/raw/fleurs_fr/audio/test/*.wav`. The archive holds 676 wav files. The check uses 40 of them.
+- Use: read-speech clips for the language pack checks. `tools/eval_french.py` scored French's own first 40 sentences and wrote `docs/french_pack_check.txt`. `tools/eval_language.py --all` scored 40 sentence IDs that English, French, Arabic, Chinese, Russian, Spanish, and Hindi all have, and wrote `docs/language_pack_check.txt`. The check is read speech. It is not a meeting and not a noisy street.
+- Source: https://huggingface.co/datasets/google/fleurs, test split. Language folders: `en_us`, `fr_fr`, `ar_eg`, `cmn_hans_cn`, `ru_ru`, `es_419`, `hi_in`. Each folder has `test.tsv` and `audio/test.tar.gz`.
+- Local copy, not in git: French is in `data/raw/fleurs_fr/`. The other languages are in `data/raw/fleurs_<folder>/`.
 - Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Credit is required if clips or results derived from them are shared.
 - Citation: Conneau, A., Ma, M., Khanuja, S., Zhang, Y., Axelrod, V., Dalmia, S., Riesa, J., Rivera, C., Bapna, A. (2022). FLEURS: Few-shot Learning Evaluation of Universal Representations of Speech. arXiv:2205.12446.
+- Chinese scoring converts Traditional characters to Simplified with `opencc-python-reimplemented`. That package is for the check. It is not required to transcribe.
+
+French download, from the project folder:
 
 ```sh
 mkdir -p data/raw/fleurs_fr/audio
@@ -67,7 +70,7 @@ curl -L -o data/raw/fleurs_fr/test.tar.gz https://huggingface.co/datasets/google
 tar -xzf data/raw/fleurs_fr/test.tar.gz -C data/raw/fleurs_fr/audio
 ```
 
-The archive unpacks to `test/`, so the wavs land in `data/raw/fleurs_fr/audio/test/`. Run the commands from the project folder.
+The same commands work for another language. Replace `fr_fr` and `fleurs_fr` with that language's folder, for example `hi_in` and `fleurs_hi_in`. The archive unpacks to `test/`, so the wavs land in `audio/test/`.
 
 ## Synthetic
 

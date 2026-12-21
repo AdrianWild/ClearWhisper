@@ -1,0 +1,18 @@
+Language pack check.
+Speech: FLEURS test, one recording of each of 40 sentences that every language in this check has.
+Model: Whisper small, language set to the clip language. Lip reading off.
+English, French, Arabic, Russian, Spanish, and Hindi are words wrong.
+Chinese is characters wrong, because the writing has no spaces between words.
+Chinese characters are compared after Traditional writing is converted to Simplified.
+The first French check used French's own first 40 sentences. See docs/french_pack_check.txt.
+Confidence is not scored. The English confidence file was fitted on English clips.
+Lower is better.
+
+language	unit	clips	errors	units	wrong
+English	words	40	46	852	5.4%
+French	words	40	206	1026	20.1%
+Arabic	words	40	269	762	35.3%
+Chinese	characters	40	137	1525	9.0%
+Russian	words	40	71	801	8.9%
+Spanish	words	40	57	1030	5.5%
+Hindi	words	40	582	1032	56.4%

@@ -92,22 +92,32 @@ Noise cancellation raised the word error. At 0 dB, noisereduce scored 11.8% and 
 
 The high-pass stays out of the default transcription path. The gain is on these six clips, and two of the noises moved the other way. Denoising stays off for transcription. `cwlib/enhance.py` remains available for listening. The recordings stay out of git. Sources and licences are in `docs/DATA_SOURCES.md`. The command is `tools/eval_eq_noise.py`.
 
-## French
+## Language packs
 
-French is the first language pack check. It uses the same Whisper `small` model already in the program. There is no separate French weight file, and no lock on the pack yet.
+The language packs use the same Whisper `small` model already in the program. There is no separate weight file for each language, and no lock on the packs yet. Lip reading stays off. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times stay Whisper's own times. The English forced aligner does not run.
 
-The check ran on Linux with one CPU thread, language set to French, and lip reading off. It scored one recording of each of 40 sentences from the FLEURS French test set. Those clips are read speech. Words wrong keeps accented letters. A space Whisper puts beside an apostrophe, `l 'un` against `l'un`, is not counted as an error. A digit and a spoken number are counted as different words. Full table: `docs/french_pack_check.txt`.
+The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/french_pack_check.txt`.
 
-On those 40 clips, 25.0% of the words were wrong (247 of 987). Five clips were at or under 10% words wrong. Six clips were at or over 40%. The middle clip was 23.8%. One clip wrote `30 %` where the reference said `trente pour cent`, and wrote `match -up -it -you` for Machu Picchu. Another clip missed the opening of a sentence about video recording and micro-expressions.
+The later check scored the same 40 sentence IDs in each language. Those clips are read speech. The check ran on Linux with one CPU thread, and the language was set to the clip language. Words wrong keeps the letters of that language. Chinese is scored by character, after Traditional characters are converted to Simplified, because Whisper often wrote Traditional characters and the FLEURS reference is Simplified. A digit and a spoken number are counted as different words. Summary: `docs/language_pack_check.txt`.
 
-Word times on French are Whisper's own times. The English forced aligner does not run. The fitted confidence file was trained on English clips, so a French run keeps Whisper's own word probability and prints a note that the English scores are not used. The review window still opens in English unless `--language fr` is passed.
+| Language | Score | Clips at or under 10% | What the check showed |
+|---|---|---|---|
+| English | 5.4% words wrong (46 of 852) | 31 of 40 | Close to the Spanish score on the same sentences. |
+| Spanish | 5.5% words wrong (57 of 1030) | 33 of 40 | Most clips stayed close to the reference. |
+| Russian | 8.9% words wrong (71 of 801) | 26 of 40 | Names and a few endings were the usual misses. |
+| Chinese | 9.0% characters wrong (137 of 1525) | 22 of 40 | Before the Simplified conversion the same clips were 23.4% characters wrong. |
+| French | 20.1% words wrong (206 of 1026) | 11 of 40 | Higher than English, Spanish, Russian, and Chinese on these sentences. |
+| Arabic | 35.3% words wrong (269 of 762) | 3 of 40 | One clip came back as `اوووووووووو` and missed all 33 words. The middle clip was 33.3%. |
+| Hindi | 56.4% words wrong (582 of 1032) | 0 of 40 | No clip was at or under 10%. On the worst clips the output stayed in Devanagari and was not the spoken sentence. |
+
+These percentages are not the AMI meeting numbers earlier in this README. FLEURS is read speech, one speaker, short sentences. Hindi on this model is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored here. FLEURS has no Indian English test split, so Indian English was not scored.
 
 ```sh
-.venv/bin/python clearwhisper.py talk.wav --language fr --lips off
-.venv/bin/python clearwhisper_ui.py talk.wav --language fr
+.venv/bin/python clearwhisper.py talk.wav --language es --lips off
+.venv/bin/python clearwhisper_ui.py talk.wav --language hi
 ```
 
-The FLEURS files stay in `data/raw/fleurs_fr/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_french.py`.
+Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. The review window still opens in English unless `--language` is passed. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
 
 ## Release archives
 
@@ -275,7 +285,7 @@ Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a bro
 - ClearWhisper's own code is under `LICENSE`. Personal use, private study, and research that is not sold and not done for a paying client are allowed. Use in a business, use inside a company, selling it, or offering it as a paid service needs a paid licence from ECLECTIC DESIGNS Inc (https://Eclecticdesigns.ca) before that use starts. The program does not phone home to check. The limit is the licence.
 - A payment covers this code only. Third-party code stays under its own terms: faster-whisper (MIT), Auto-AVSR code (Apache-2.0, `third_party/auto_avsr`), MediaPipe (Apache-2.0), wav2vec2-base-960h (Apache-2.0), SpeechBrain ECAPA (Apache-2.0).
 - **Lip-reading weights** inherit the terms of their training data (LRS2, LRS3, VoxCeleb2, AVSpeech), which are largely research-only. Paying for ClearWhisper does not clear those terms.
-- Test data: AMI Meeting Corpus (CC BY 4.0), GRID (research use), and FLEURS French (CC BY 4.0). See `docs/DATA_SOURCES.md`.
+- Test data: AMI Meeting Corpus (CC BY 4.0), GRID (research use), and FLEURS (CC BY 4.0). See `docs/DATA_SOURCES.md`.
 - Lip reading can be used for surveillance. Use it only on video of people who have agreed to it.
 
 ## Development
@@ -294,6 +304,7 @@ Evaluation tools (each writes a report to `docs/`):
 | `tools/eval_enhancement.py` | noise removal on/off |
 | `tools/eval_eq_noise.py` | equalizer and noise cancellation on real background noise |
 | `tools/eval_french.py` | French words wrong on FLEURS test clips |
+| `tools/eval_language.py --all` | English, French, Arabic, Chinese, Russian, Spanish, and Hindi on the same FLEURS sentences |
 | `tools/eval_faces.py` | face tracking coverage, mouth-movement vs. talking |
 | `tools/eval_lipreading.py` | lip-reading accuracy, timing, and fits the lip confidence model |
 | `tools/eval_fusion.py` | sound vs. lips vs. combined |
