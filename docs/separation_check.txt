@@ -1,0 +1,29 @@
+VisualVoice separation check. Gao and Grauman, CVPR 2021. Whisper small.
+
+GRID mixtures: one s1 clip plus one s4 clip, scored against the s1 sentence.
+The picture is the s1 speaker.
+
+  pair                         mix WER  separated WER  clean s1 WER
+  bbal8p + bbal5p                 0.17           0.33          0.83
+  bbil2n + bbie7p                 0.67           0.67          0.17
+  bbws8n + bbwm3p                 0.50           0.33          0.33
+  bgwb7a + bgwb2s                 0.50           0.50          0.17
+  brag1a + braf5n                 1.00           0.33          0.50
+  brbg3s + braz8s                 0.83           0.33          1.00
+  briz6n + bris1p                 0.83           0.17          0.33
+  bwwh5a + bwwhzs                 0.50           0.17          0.00
+  mean, 8 pairs                   0.62           0.35          0.42
+
+AMI room mic, scored against the clip transcript. That transcript includes
+speakers who are not the face on screen, so a separator that keeps one face
+can raise this error even when the visible speaker is clearer.
+
+  clip            raw WER  separated WER
+  ES2004a_00         0.84           0.82
+  ES2004a_01         0.17           0.10
+  ES2004a_02         0.42           0.45
+  ES2004a_03         0.68           0.89
+  mean, 4 clips      0.53           0.56
+
+--separate stays off by default. Use it when the picture shows the person
+whose words you want and other voices are covering them.

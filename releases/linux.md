@@ -1,0 +1,79 @@
+# ClearWhisper release for Linux
+
+Version 2026.12.21
+
+This is the Linux release of ClearWhisper. The same source also runs on macOS. The macOS notes are in `releases/macos.md`.
+
+## Machine
+
+- Ubuntu 24.04 x86_64
+- CPU with AVX2
+- Python 3.14
+- About 16 GB of memory on the machine that ran the Linux check
+
+The pinned wheels do not run on a CPU without AVX2.
+
+## What this release contains
+
+The program, the tests, the fitted confidence files, and the notes. It does not contain the virtualenv, the footage, or the downloaded model weights. Those are created on the Linux machine that will run it.
+
+## Install
+
+Ubuntu 24.04 does not ship Python 3.14. These steps add it, then install FFmpeg and the libraries MediaPipe and OpenCV load.
+
+```sh
+sudo apt-get update
+sudo apt-get install -y software-properties-common
+sudo add-apt-repository -y ppa:deadsnakes/ppa
+sudo apt-get update
+sudo apt-get install -y python3.14 python3.14-venv ffmpeg espeak-ng libegl1 libgl1 libglib2.0-0 libsndfile1
+python3.14 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+.venv/bin/python tools/setup_models.py
+```
+
+`libegl1` is required. Without it, face tracking stops with `libEGL.so.1: cannot open shared object file`.
+
+`setup_models.py` downloads the face model, the Light-ASD weights, Auto-AVSR, the lip-reading weights, and the VisualVoice weights, and it caches Whisper, wav2vec2, and the speaker model. After that the program runs offline.
+
+## Run
+
+```sh
+.venv/bin/python clearwhisper.py video.mp4 --language en
+.venv/bin/python clearwhisper.py talk.wav --language en --lips off
+.venv/bin/python clearwhisper_ui.py video.mp4
+.venv/bin/python -m pytest tests -q
+```
+
+A sound-only file opens in the same review window. There is no face to read. A blue and orange landscape follows the sound and turns while the file plays.
+
+The synthetic test tools use `espeak-ng`, or `espeak` if that is the installed command. Those voices differ from macOS `say`.
+
+On Linux, Whisper runs on one CPU thread. On the Linux machine used for this release, the library's own thread count changed the words from one run of the same file to the next. macOS keeps the library default.
+
+## Build this archive
+
+From a git checkout, on Linux or on macOS:
+
+```sh
+.venv/bin/python tools/make_release.py --platform linux
+```
+
+The archive is written to `releases/dist/clearwhisper-linux-<commit>.tar.gz`. `BUILD.txt` inside it points at this note. The same command with `--platform macos` writes the macOS archive. `--platform both` writes both. The program in the two archives is the same.
+
+## What was checked on this machine
+
+On 20 December 2026 this build was installed on Ubuntu 24.04 x86_64 with Python 3.14.11.
+
+- The pinned packages installed.
+- `tools/setup_models.py` downloaded the face model, Light-ASD, Auto-AVSR, the lip-reading weights, and the VisualVoice weights.
+- `pytest tests -q` passed 27 tests.
+- `clearwhisper.py` transcribed the GRID clip `bbaf2n.mpg` with `--language en --lips on`. The face was found in every frame. The transcript was `Bimblue F2 now.`
+
+A later check on the same day opened sound-only WAV and MP3 files, including a poor recording, and played them in the review window. The landscape, the word rows, and the quality strip are in the README pictures. `pytest tests -q` then passed 28 tests, including the check that builds both release archives.
+
+That check shows the Linux build runs. The word-error and confidence percentages in the README were measured on the Mac, and this Linux check does not replace those measurements.
+
+## Licence
+
+ClearWhisper's own code is free for personal use, private study, and unpaid research. Commercial use needs a paid licence. The terms are in `LICENSE`. Lip-reading weights stay under the research terms of their training data.

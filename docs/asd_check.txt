@@ -1,0 +1,42 @@
+Active-speaker check. Main face, clips whose talking and silent frames both exist.
+
+Mouth-opening spread is the rule that shipped before Light-ASD.
+Light-ASD is Liao et al., CVPR 2023, checkpoint pretrain_AVA_CVPR.model.
+AUC 0.5 is chance. 1.0 means the score is higher on every talking frame than on every silent frame.
+
+  clip                         faces  mouth AUC  Light-ASD AUC
+  s1/bbal8p                        1       1.00           1.00
+  s1/bbil2n                        1       0.44           1.00
+  s1/bbws8n                        1       0.75           0.98
+  s1/bgwb7a                        1       0.95           1.00
+  s1/brag1a                        1       0.94           1.00
+  s1/brbg3s                        1       0.88           1.00
+  s1/briz6n                        1       0.72           1.00
+  s1/bwwh5a                        1       0.93           0.96
+  s1/bwwu2p                        1       0.89           1.00
+  s1/lbad9a                        1       0.84           0.98
+  s1/lbwe6p                        1       0.94           0.98
+  s1/lbwy8p                        1       0.80           0.97
+  s1/lgwazp                        1       0.85           0.97
+  s1/lgwm6n                        1       0.93           0.95
+  s1/lgwt2p                        1       0.78           1.00
+  clean/ES2004a_00                 6       0.66           0.79
+  clean/ES2004a_01                 2       0.26           0.76
+  clean/ES2004a_02                 2       0.82           0.97
+  clean/ES2004a_04                 1       0.34           0.93
+  clean/ES2004a_07                 1       0.59           0.72
+  clean/ES2004a_08                 1       0.63           0.89
+  clean/ES2004a_09                 1       0.58           0.70
+  clean/ES2004a_10                 1       0.52           0.82
+  clean/ES2004a_11                 1       0.44           0.84
+  clean/ES2004a_12                 1       0.68           0.80
+  clean/ES2004a_13                 1       0.80           0.94
+  clean/IS1009a_01                 4       0.46           0.60
+
+  GRID, 15 clips: mouth 0.84, Light-ASD 0.99
+  AMI close mic, 12 clips: mouth 0.56, Light-ASD 0.82
+  All 27 clips: mouth 0.72, Light-ASD 0.91
+
+Three AMI clips were skipped because the main face was missing from either the talking frames or the silent frames, so AUC was undefined: ES2004a_03, ES2004a_05, ES2004a_06.
+
+With --speakers, a speaker is linked to the face whose score rises most while that speaker talks. On ES2004a_00 that rule linked the reference speaker to track 4 with Light-ASD (gap 1.40) and to track 3 with mouth opening (gap 0.008). Track 4 is the face present in the most frames.

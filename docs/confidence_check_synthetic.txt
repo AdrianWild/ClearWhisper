@@ -1,0 +1,35 @@
+model: small   data: data/synthetic
+calibration fitted on 766 words: a=0.701 b=0.222  -> calibration.small.synthetic.json
+
+Held-out half (not used for fitting):
+  condition           WER  words   right  stated  ECE raw  ECE cal
+  babble_+0dB       31.1%    162   71.6%   73.6%    0.051    0.082
+  babble_+10dB       6.8%    159   94.3%   89.2%    0.055    0.068
+  babble_+5dB        7.5%    161   93.2%   86.2%    0.076    0.082
+  babble_-5dB       82.6%    147   34.7%   53.5%    0.242    0.238
+  clean              2.5%    160   98.1%   91.4%    0.067    0.083
+  ALL               26.1%    789   79.1%   79.2%    0.028    0.024
+
+Reliability, held-out, raw confidence:
+    0- 10%     22 words  stated   6.0%  actually right  13.6%
+   10- 20%     29 words  stated  14.7%  actually right  24.1%
+   20- 30%     18 words  stated  24.9%  actually right  33.3%
+   30- 40%     30 words  stated  35.5%  actually right  33.3%
+   40- 50%     33 words  stated  44.3%  actually right  45.5%
+   50- 60%     44 words  stated  55.4%  actually right  63.6%
+   60- 70%     40 words  stated  64.7%  actually right  62.5%
+   70- 80%     60 words  stated  75.1%  actually right  66.7%
+   80- 90%     74 words  stated  85.4%  actually right  86.5%
+   90-100%    439 words  stated  98.1%  actually right  97.0%
+
+Reliability, held-out, calibrated confidence:
+    0- 10%      3 words  stated   8.1%  actually right   0.0%
+   10- 20%     17 words  stated  15.7%  actually right  17.6%
+   20- 30%     22 words  stated  24.2%  actually right  27.3%
+   30- 40%     26 words  stated  34.4%  actually right  23.1%
+   40- 50%     38 words  stated  45.7%  actually right  36.8%
+   50- 60%     52 words  stated  55.0%  actually right  53.8%
+   60- 70%     63 words  stated  64.7%  actually right  60.3%
+   70- 80%     85 words  stated  75.2%  actually right  76.5%
+   80- 90%     83 words  stated  85.4%  actually right  88.0%
+   90-100%    400 words  stated  96.6%  actually right  97.8%

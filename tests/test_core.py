@@ -1,0 +1,197 @@
+"""Fast tests for logic that doesn't need the large models. Run: .venv/bin/python -m pytest tests -q"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+
+from cwlib.align import ctc_viterbi  # noqa: E402
+from cwlib.light_asd import face_crops, mfcc  # noqa: E402
+from cwlib.confidence import ConfidenceModel  # noqa: E402
+from cwlib.fusion import fuse  # noqa: E402
+from cwlib.outputs import cues, write_all  # noqa: E402
+from cwlib.vsr import span_words, split_windows  # noqa: E402
+from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
+
+
+def W(word, s, e, c, src="audio"):
+    return {"word": word, "start": s, "end": e, "confidence": c, "source": src}
+
+
+# --- CTC alignment ---------------------------------------------------------
+
+def test_ctc_viterbi_follows_peaks():
+    T, V, blank = 12, 4, 0
+    logp = np.full((T, V), np.log(0.01))
+    logp[:, blank] = np.log(0.97)
+    for t, tok in [(2, 1), (6, 2), (9, 3)]:
+        logp[t] = np.log(0.01)
+        logp[t, tok] = np.log(0.97)
+    path = ctc_viterbi(logp, [1, 2, 3], blank)
+    label_frames = {s // 2: f for f, s in path if s % 2 == 1}
+    assert label_frames == {0: 2, 1: 6, 2: 9}
+
+
+def test_ctc_viterbi_repeated_tokens_need_blank():
+    logp = np.log(np.full((3, 2), 0.5))
+    assert ctc_viterbi(logp, [1, 1], 0) is not None  # 1, blank, 1 fits in 3 frames
+    assert ctc_viterbi(np.log(np.full((2, 2), 0.5)), [1, 1], 0) is None  # needs 3 frames
+
+
+# --- scoring helpers --------------------------------------------------------
+
+def test_norm_tokens_digits_and_letters():
+    assert norm_tokens("Bin blue at F2 now.") == ["bin", "blue", "at", "f", "two", "now"]
+    assert norm_tokens("It's 20") == ["it's", "20"]
+
+
+def test_align_correct_marks_substitutions():
+    flags, errs, n = align_correct(["the", "cat", "sat"], "the dog sat")
+    assert flags == [True, False, True] and errs == 1 and n == 3
+
+
+def test_ece_perfect_and_bad():
+    y = np.array([1, 1, 0, 0], dtype=float)
+    assert ece(np.array([1.0, 1.0, 0.0, 0.0]), y) == pytest.approx(0.0)
+    assert ece(np.array([0.95, 0.95, 0.95, 0.95]), y) > 0.4
+
+
+def test_confidence_model_roundtrip(tmp_path):
+    rng = np.random.default_rng(0)
+    X = rng.normal(size=(400, 3))
+    y = (X[:, 0] + 0.3 * rng.normal(size=400) > 0).astype(float)
+    m = ConfidenceModel.fit(X, y, features=["a", "b", "c"])
+    m.save(tmp_path / "m.json")
+    m2 = ConfidenceModel.load(tmp_path / "m.json", ["a", "b", "c"])
+    assert np.allclose(m.predict(X[:5]), m2.predict(X[:5]))
+    with pytest.raises(ValueError):
+        ConfidenceModel.load(tmp_path / "m.json", ["x"])
+
+
+# --- fusion -----------------------------------------------------------------
+
+GOOD = [{"start": 0, "end": 10, "label": "audio_good"}]
+POOR = [{"start": 0, "end": 10, "label": "audio_poor"}]
+
+
+def test_fusion_agreement_raises_confidence():
+    words, _ = fuse([W("hello", 1.0, 1.4, 0.6)], [W("hello", 1.05, 1.35, 0.5, "lips")], GOOD)
+    assert len(words) == 1 and words[0]["source"] == "both"
+    assert words[0]["confidence"] == pytest.approx(1 - 0.4 * 0.5)
+
+
+def test_fusion_keeps_audio_when_sound_is_good():
+    words, _ = fuse([W("cat", 1.0, 1.3, 0.3)], [W("hat", 1.0, 1.3, 0.95, "lips")], GOOD)
+    assert [w["word"] for w in words] == ["cat"]
+
+
+def test_fusion_poor_stretch_uses_more_reliable_source():
+    audio = [W("a", 1.0, 1.2, 0.2), W("b", 2.0, 2.2, 0.3)]
+    lips = [W("x", 1.0, 1.2, 0.8, "lips"), W("y", 2.0, 2.2, 0.7, "lips")]
+    words, _ = fuse(audio, lips, POOR)
+    assert [w["word"] for w in words] == ["x", "y"] and all(w["source"] == "lips" for w in words)
+    words, _ = fuse([W("a", 1.0, 1.2, 0.9)], [W("x", 1.0, 1.2, 0.6, "lips")], POOR)
+    assert [w["word"] for w in words] == ["a"]
+
+
+def test_sync_check_flags_sustained_disagreement_only():
+    audio = [W(f"a{i}", i * 0.5, i * 0.5 + 0.3, 0.9) for i in range(120)]
+    same = [W(f"a{i}", i * 0.5, i * 0.5 + 0.3, 0.6, "lips") for i in range(120)]
+    other = [W(f"z{i}", i * 0.5, i * 0.5 + 0.3, 0.6, "lips") for i in range(120)]
+    assert fuse(audio, same, GOOD)[1] == []
+    flags = fuse(audio, other, GOOD)[1]
+    assert len(flags) == 1 and flags[0]["kind"] == "low_agreement" and flags[0]["agreement"] == 0
+
+
+# --- lip timing / windows -----------------------------------------------------
+
+def test_span_words_never_overlap():
+    ws = [{"spike_start": 1.0, "spike_end": 1.04}, {"spike_start": 1.1, "spike_end": 1.14},
+          {"spike_start": 2.0, "spike_end": 2.04}]
+    span_words(ws, 3.0, lead=0.1, tail=0.25)
+    for a, b in zip(ws, ws[1:]):
+        assert a["end"] <= b["start"] + 1e-9
+    assert ws[0]["start"] == pytest.approx(0.9)
+    assert ws[2]["end"] == pytest.approx(2.29)
+
+
+def test_split_windows_covers_everything_once():
+    motion = np.random.default_rng(1).random(1000)
+    wins = split_windows(1000, motion)
+    assert wins[0][0] == 0 and wins[-1][1] == 1000
+    assert all(a[1] == b[0] for a, b in zip(wins, wins[1:]))
+    assert all(b - a <= 300 for a, b in wins)
+
+
+# --- outputs ------------------------------------------------------------------
+
+def test_cues_break_on_pause_and_speaker():
+    ws = [dict(W("a", 0, 0.2, 0.9), speaker="S1"), dict(W("b", 0.3, 0.5, 0.9), speaker="S1"),
+          dict(W("c", 2.0, 2.2, 0.9), speaker="S1"), dict(W("d", 2.3, 2.5, 0.9), speaker="S2")]
+    assert [[w["word"] for w in c] for c in cues(ws)] == [["a", "b"], ["c"], ["d"]]
+
+
+def test_low_confidence_suggestion_needs_both_sources():
+    from cwlib.choose import choose
+
+    words = [{"word": "great", "start": 1.0, "end": 1.3, "confidence": 0.4,
+              "alternates": [{"word": "red", "source": "audio", "rank": 2}]}]
+    lips = [{"word": "red", "start": 1.0, "end": 1.3, "confidence": 0.3}]
+    out = choose(words, lips)
+    assert out[0]["word"] == "great"
+    assert out[0]["suggested"] == "red"
+    sure = choose([dict(words[0], confidence=0.9)], lips)
+    assert "suggested" not in sure[0]
+
+
+def test_alternates_attach_to_the_aligned_word():
+    from cwlib.nbest import attach_alternates
+
+    words = [{"word": "been"}, {"word": "right"}, {"word": "now"}]
+    attach_alternates(words, ["been right now", "pin rate now", "been read now"], "audio")
+    assert {"word": "pin", "source": "audio", "rank": 2} in words[0]["alternates"]
+    assert {"word": "rate", "source": "audio", "rank": 2} in words[1]["alternates"]
+    assert "alternates" not in words[2]
+
+
+def test_visualvoice_stays_unavailable_without_weights(tmp_path, monkeypatch):
+    from cwlib import separate
+    monkeypatch.setattr(separate, "REPO", tmp_path / "missing-repo")
+    monkeypatch.setattr(separate, "WEIGHTS", tmp_path / "missing-weights")
+    assert separate.available() is False
+
+
+def test_light_asd_features_match_the_demo_shapes():
+    audio = np.zeros(16000, dtype=np.float32)
+    audio[1000:4000] = 0.2
+    feat = mfcc(audio)
+    assert feat.shape[1] == 13
+    assert 95 <= feat.shape[0] <= 105
+    frame = np.full((80, 80, 3), 40, dtype=np.uint8)
+    frame[20:60, 20:60] = 180
+    crops = face_crops([frame] * 4, np.array([[20, 20, 60, 60]] * 4, dtype=float))
+    assert crops.shape == (4, 112, 112)
+    assert crops.dtype == np.uint8
+    assert crops.max() > crops.min()
+
+
+def test_write_all_formats(tmp_path):
+    ws = [W("Hello", 0.5, 0.9, 0.91), W("world.", 1.0, 1.4, 0.42, "lips")]
+    regions = [{"start": 0, "end": 2, "label": "audio_poor"}]
+    mism = [{"kind": "low_agreement", "start": 0.0, "end": 30.0, "agreement": 0.03}]
+    paths = write_all(tmp_path, "clip", ["txt", "jsonl", "quality", "vtt", "srt", "ctm"], ws, regions, mism)
+    assert all(p.exists() for p in paths)
+    rec = [json.loads(line) for line in (tmp_path / "clip.words.jsonl").read_text().splitlines()]
+    assert rec[1] == {"word": "world.", "start": 1.0, "end": 1.4, "confidence": 42.0, "source": "lips"}
+    vtt = (tmp_path / "clip.vtt").read_text()
+    assert vtt.startswith("WEBVTT") and "00:00:00.500 --> 00:00:01.400" in vtt and "<00:00:01.000>world." in vtt
+    assert "00:00:00,500 --> 00:00:01,400" in (tmp_path / "clip.srt").read_text()
+    assert (tmp_path / "clip.ctm").read_text().splitlines()[0] == "clip 1 0.500 0.400 Hello 0.910"
+    q = [json.loads(line) for line in (tmp_path / "clip.quality.jsonl").read_text().splitlines()]
+    assert q[1] == {"type": "mismatch", "kind": "low_agreement", "start": 0.0, "end": 30.0, "agreement": 3.0}

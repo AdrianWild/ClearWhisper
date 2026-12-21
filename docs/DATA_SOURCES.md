@@ -1,0 +1,78 @@
+# Test data sources
+
+ClearWhisper's own code is licensed in `LICENSE`: non-commercial use is allowed, and commercial use needs a paid licence from the copyright holder. The dataset and weight terms below are separate. A paid licence for the code does not change them.
+
+Raw downloads are in `data/raw/` (not to be redistributed with the code). Imported test clips are in `data/real/` and `data/grid/`. Which clips were scored, which were only for the review window, and what each weight file was for: `docs/FOOTAGE_AND_WEIGHTS.md`.
+
+## AMI Meeting Corpus
+
+- Meetings used: ES2004a, IS1009a, TS3003a (Mix-Headset and Array1-01 audio, Closeup1–4 video, manual annotations v1.6.2).
+- Source: https://groups.inf.ed.ac.uk/ami/download/
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0), covering the corpus and its annotations: https://groups.inf.ed.ac.uk/ami/corpus/license.shtml. Credit is required if clips or results derived from them are shared.
+- Participants consented to recording for research: https://groups.inf.ed.ac.uk/ami/corpus/ethicsandconsent.shtml
+- Citation: Carletta, J. et al. (2005). The AMI Meeting Corpus: A Pre-Announcement. Machine Learning for Multimodal Interaction (MLMI 2005).
+- Import: `tools/import_ami.py`. References leave out fillers (um, uh, hmm…) and cut-off words.
+
+## Hand-picked candidates (`data/candidates/`)
+
+Extra AMI clips chosen by what is in the picture, for trying things in the review window. Not part of the measured test sets in `data/real/`, so the reports in `docs/` are unaffected.
+
+- Meetings: IS1006a (Closeup2–4, L, R), IS1002b (Closeup2, Closeup4, R), ES2012a (Closeup1, Closeup4), each with Mix-Headset and Array1-01 audio. Same source, licence (CC BY 4.0) and citation as above.
+- Folders: `male_mustache`, `male_grey_mustache_beard`, `male_beard_glasses`, `male_stubble_curly_hair`, `male_clean_shaven`, `conference_two_people` (side cameras showing two people at the table). Each has `clean/`, `poor_audio/` (distant room mic) and `no_audio/` versions of the same clips, with reference transcripts.
+- Made by `tools/make_candidates.py <meeting> --camera <camera> --label <folder>`; three clips per camera, the stretches where that person (or, for a wide camera, the room) talks most.
+
+## GRID audiovisual sentence corpus
+
+- Talkers used: s1, s4 (normal-quality video, word alignments); 40 random clips each.
+- Source: https://spandh.dcs.shef.ac.uk/gridcorpus/
+- Terms: "freely available for research use" (official site). No other licence was found on the site, so check before using it outside research.
+- Citation: Cooke, M., Barker, J., Cunningham, S., Shao, X. (2006). An audio-visual corpus for speech perception and automatic speech recognition. JASA 120(5), 2421–2424.
+- Import: `tools/import_grid.py`.
+
+## Equalizer and background-noise check
+
+These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py` mixes the speech with the noise and writes `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`.
+
+### LibriSpeech test-clean
+
+- Use: six read-speech clips, one from each of six speakers, as the clean reference.
+- Source: https://www.openslr.org/12/ (`test-clean.tar.gz`).
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0).
+- Citation: Panayotov, V., Chen, G., Povey, D., Khudanpur, S. (2015). Librispeech: An ASR corpus based on public domain audio books. ICASSP 2015.
+
+### DEMAND noise
+
+- Recordings used, 16 kHz, channel 1: STRAFFIC, SPSQUARE, TCAR, TBUS, TMETRO, DKITCHEN, DWASHING, OOFFICE, PSTATION, PCAFETER.
+- Source: https://zenodo.org/records/1227121
+- Licence: the Zenodo record text says Creative Commons Attribution-ShareAlike 3.0 Unported. Credit Thiemann, Ito, and Vincent, and note that the mixes are derived from those recordings.
+- Citation: Thiemann, J., Ito, N., Vincent, E. (2013). DEMAND: a collection of multi-channel recordings of acoustic noise in diverse environments. DOI 10.5281/zenodo.1227121.
+
+### Fan and hum
+
+- Table fan: "Sounds made by a fan.wav" by Doggo19292, Wikimedia Commons, CC BY-SA 3.0 and GFDL 1.2. https://commons.wikimedia.org/wiki/File:Sounds_made_by_a_fan.wav. The check uses the stretch after the fan is switched to high.
+- Air-conditioner hum: "Air conditioner hum (Gravity Sound).wav" by Gravity Sound, Wikimedia Commons, CC BY 4.0. https://commons.wikimedia.org/wiki/File:Air_conditioner_hum_(Gravity_Sound).wav
+
+## Synthetic
+
+- `data/synthetic/`: text-to-speech of Harvard sentences (IEEE 1969, public domain) with babble noise. Made by `tools/make_synthetic_testset.py` (`say` on macOS, `espeak-ng` on Linux).
+- `data/smoke/`: a few synthetic clips wrapped in mp4/mov/mkv to test file handling. Made by `tools/make_test_videos.py`.
+
+## Models
+
+| Model | Used for | Licence / terms | Source |
+|---|---|---|---|
+| Whisper `small` via faster-whisper (CTranslate2 conversion) | sound → text | MIT | huggingface.co/Systran/faster-whisper-small |
+| facebook/wav2vec2-base-960h | forced alignment of word times | Apache-2.0 | huggingface.co/facebook/wav2vec2-base-960h |
+| Silero VAD (bundled with faster-whisper) | speech detection | MIT | github.com/snakers4/silero-vad |
+| MediaPipe Face Landmarker | face tracking, mouth points | Apache-2.0 | storage.googleapis.com/mediapipe-models |
+| Auto-AVSR `vsr_trlrs2lrs3vox2avsp_base.pth` | lip reading | Code Apache-2.0; **weights inherit training-data terms** (LRS2 & LRS3: BBC/TED, research-only; VoxCeleb2; AVSpeech) | github.com/mpc001/auto_avsr (Google Drive); downloaded from huggingface.co/PLB/vsr_trlrs2lrs3vox2avsp_base, MD5 49f770f2… matches the README's published prefix 49f77 |
+| SpeechBrain spkrec-ecapa-voxceleb | voiceprints for speaker labels | Apache-2.0 (trained on VoxCeleb) | huggingface.co/speechbrain/spkrec-ecapa-voxceleb |
+| SpeechBrain metricgan-plus-voicebank | noise-removal experiment only | Apache-2.0 | huggingface.co/speechbrain/metricgan-plus-voicebank |
+
+Fitted by this project: `models/confidence_small.json` (sound confidence) and `models/confidence_vsr.json` (lip confidence), from AMI, GRID and synthetic clips.
+
+The Auto-AVSR citation: Ma, P., Haliassos, A., Fernandez-Lopez, A., Chen, H., Petridis, S., Pantic, M. (2023). Auto-AVSR: Audio-Visual Speech Recognition with Automatic Labels. ICASSP 2023.
+
+## Noisy GRID (Phase 6 test material)
+
+`data/grid_noisy/`: 40 GRID clips (20 per talker) with TTS babble mixed into the sound at 0 dB and −5 dB, original video kept. Made by `tools/make_noisy_grid.py`.

@@ -1,0 +1,1312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClearWhisper</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #121417; --panel: #1a1d22; --panel2: #22262d; --line: #2e333c; --text: #e7e9ec; --muted: #8d95a3;
+  --accent: #4fd1c5; --sound: #5aa9ff; --lips: #ffa94d; --both: #63e6be; --bad: #ff6b6b; --warn: #f5c14a;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #4a515d; background: #2a2f37; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #06231f; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #6fe0d5; border-color: #6fe0d5; }
+button.on { border-color: var(--accent); color: var(--accent); }
+button.icon { padding: 5px 8px; min-width: 30px; }
+select, input[type=text] { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line);
+  background: var(--panel); flex: none; }
+header h1 { font-size: 14px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+#fileName { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
+#status { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+#stage { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#stage.err { color: var(--bad); }
+#bar { width: 150px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; display: none; }
+#bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+#bar.indet i { width: 35%; animation: slide 1.2s linear infinite; }
+@keyframes slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+
+main { flex: 1; display: flex; min-height: 0; }
+#left { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#stageWrap { flex: 1; position: relative; background: #000; min-height: 120px; overflow: hidden; }
+#video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#viz { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#stageWrap.audioOnly #video { opacity: 0; }
+#stageWrap.audioOnly #viz { display: block; }
+#overlay { position: absolute; left: 0; top: 0; touch-action: none; }
+#overlay.add { cursor: crosshair; }
+#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: var(--muted); text-align: center; padding: 20px; }
+#empty b { color: var(--text); font-size: 15px; }
+#caption { flex: none; min-height: 54px; padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-start; justify-content: center; }
+#caption .w { display: flex; flex-direction: column; align-items: center; padding: 1px 5px; border-radius: 5px; cursor: pointer; }
+#caption .w span { font-size: 17px; line-height: 1.25; }
+#caption .w small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
+#caption .w.now { background: #ffffff1c; }
+#caption .none { color: var(--muted); align-self: center; }
+
+#side { width: 290px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto;
+  padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+#side h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.face { display: flex; align-items: center; gap: 9px; padding: 6px; border: 1px solid var(--line); border-radius: 8px;
+  margin-bottom: 6px; cursor: pointer; background: var(--panel2); width: 100%; text-align: left; }
+.face.sel { border-color: var(--accent); background: #17302e; }
+.face img, .face .ph { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: #000; flex: none; }
+.face .ph { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; border: 1px dashed var(--line); }
+.face div { min-width: 0; flex: 1; }
+.face b { display: block; font-weight: 600; }
+.face small { color: var(--muted); display: block; }
+.face small.warn { color: var(--warn); }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#cropBox { position: absolute; left: 10px; bottom: 10px; margin: 0; width: 122px; background: #000c; border: 1px solid var(--line);
+  border-radius: 8px; padding: 5px; display: none; pointer-events: none; z-index: 2; }
+#cropBox figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+#crop { width: 110px; height: 110px; background: #000; border-radius: 4px; display: block; }
+#crop:not([src]) { display: none; }
+.faceViews { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+.faceView { margin: 0; background: #000c; border: 1px solid #4fd1c5; border-radius: 8px; padding: 5px; }
+.faceView canvas { display: block; background: #000; border-radius: 4px; }
+.faceView figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+#notes { color: var(--warn); font-size: 12px; margin: 0; padding: 0; list-style: none; }
+#notes li { margin-bottom: 4px; }
+#saved { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+
+#transport { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line);
+  background: var(--panel); flex-wrap: wrap; }
+#time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 130px; }
+.sp { flex: 1; }
+label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; user-select: none; }
+.legend { display: flex; gap: 10px; color: var(--muted); font-size: 11.5px; align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#tlWrap { flex: none; position: relative; border-top: 1px solid var(--line); background: #0d0f12; }
+#tl { display: block; width: 100%; cursor: pointer; }
+#closed { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+#closed b { color: var(--text); font-size: 17px; }
+#tip { position: fixed; pointer-events: none; background: #000d; border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; display: none; z-index: 20; max-width: 280px; }
+#tip b { font-size: 14px; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0;
+  width: min(680px, 92vw); }
+dialog::backdrop { background: #000a; }
+#dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; }
+#dlgIn h3 { margin: 0; font-size: 15px; }
+#dirRow { display: flex; gap: 6px; }
+#dirRow input { flex: 1; min-width: 0; }
+#list { overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; min-height: 200px; max-height: 46vh; background: var(--bg); }
+#list button { display: flex; width: 100%; border: 0; border-bottom: 1px solid #1f232a; border-radius: 0; background: none;
+  text-align: left; padding: 7px 10px; gap: 8px; }
+#list button:hover { background: var(--panel2); }
+#list button small { margin-left: auto; color: var(--muted); }
+#list .msg { padding: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>ClearWhisper</h1>
+  <button id="openBtn">Open file…</button>
+  <span id="fileName"></span>
+  <div id="status"><span id="stage"></span><div id="bar"><i></i></div></div>
+  <button id="exitBtn" title="Close ClearWhisper (stops the program as well as this page)">Exit</button>
+</header>
+
+<main>
+  <div id="left">
+    <div id="stageWrap">
+      <video id="video" playsinline preload="auto"></video>
+      <canvas id="viz" aria-hidden="true"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="faceViewsL" class="faceViews"></div>
+      <div id="faceViewsR" class="faceViews"></div>
+      <figure id="cropBox"><img id="crop" alt="Mouth patch at this frame"><figcaption id="cropHint"></figcaption></figure>
+      <div id="empty"><b>No file open</b><span>Open a video or sound file to see its words, spectrogram and faces.</span>
+        <button class="primary" id="openBtn2">Open file…</button></div>
+    </div>
+    <div id="caption"><span class="none">Words appear here as the file plays.</span></div>
+  </div>
+  <aside id="side">
+    <section>
+      <h2>Faces</h2>
+      <div id="faces"><p class="hint">Faces found in the picture are listed here.</p></div>
+      <div class="row" style="margin-top:6px">
+        <button id="focusBtn" title="For a small or distant face the tracker missed: click here, then drag a box around the head and shoulders. Faces are searched for again inside that box.">Focus on an area</button>
+        <button id="addBtn" title="For a face the tracker still can't find: click here, then click its mouth in the picture">+ Add a face by hand</button>
+      </div>
+      <p class="hint" style="margin-top:8px">Click a face (here or in the picture) to choose whose lips to read.
+        Shift-click adds another piece of the same person, or a second face. The chosen face plays enlarged in the
+        corner on the same side of the picture. Small or distant face not found? Use Focus on an area.</p>
+    </section>
+    <section>
+      <div class="row">
+        <button class="primary" id="lipsBtn" disabled>Read lips</button>
+        <button id="saveBtn" disabled title="Writes the transcript, word list and quality file next to the video">Save files</button>
+      </div>
+      <p class="hint" id="lipsInfo" style="margin-top:8px"></p>
+      <ul id="notes"></ul>
+      <div id="saved"></div>
+    </section>
+    <section>
+      <h2>Correcting the mouth patch</h2>
+      <p class="hint">Pause, then drag the yellow box or the four dots (eyes, nose, mouth). The small square at the
+        bottom left of the picture shows what the lip reader gets. A correction carries to the next one and fades out after a second.</p>
+      <div class="row" style="margin-top:8px">
+        <button id="kfDel" disabled>Remove this correction</button>
+        <button id="kfClear" disabled>Clear all</button>
+      </div>
+      <p class="hint" id="kfInfo" style="margin-top:6px"></p>
+    </section>
+  </aside>
+</main>
+
+<div id="transport">
+  <button class="icon" id="playBtn" title="Play / pause (Space)">▶</button>
+  <button class="icon" id="backBtn" title="Back one frame (←)">◀</button>
+  <button class="icon" id="fwdBtn" title="Forward one frame (→)">▶</button>
+  <span id="time">0:00.00 / 0:00.00</span>
+  <select id="rate" title="Playback speed"><option value="1">1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+  <label class="chk"><input type="checkbox" id="meshChk" checked> Mesh</label>
+  <label class="chk"><input type="checkbox" id="followChk" checked> Follow playhead</label>
+  <span class="sp"></span>
+  <span class="legend"><span><i style="background:var(--sound)"></i>sound</span><span><i style="background:var(--lips)"></i>lips</span>
+    <span><i style="background:var(--both)"></i>both agree</span></span>
+  <button class="icon" id="zoomOut" title="Zoom out">−</button>
+  <button class="icon" id="zoomIn" title="Zoom in">+</button>
+  <button id="zoomFit" title="Show the whole file">Fit</button>
+</div>
+<div id="tlWrap"><canvas id="tl"></canvas></div>
+<div id="tip"></div>
+<div id="closed"><b>ClearWhisper has been closed.</b><span>You can close this tab. To use it again, start it from the terminal.</span></div>
+
+<dialog id="dlg">
+  <div id="dlgIn">
+    <h3>Open a video or sound file</h3>
+    <div id="dirRow"><button id="upBtn" class="icon" title="Up one folder">↑</button><input type="text" id="dirIn" spellcheck="false" aria-label="Folder or file path"><button id="goBtn">Go</button></div>
+    <div id="list"></div>
+    <div class="row">
+      <label>Spoken language <select id="langSel"><option value="en">English</option><option value="">Detect automatically</option></select></label>
+      <span class="sp" style="flex:1"></span>
+      <button id="cancelBtn">Cancel</button>
+    </div>
+    <p class="hint">Lip reading only works for English. Paste a full path above to open a file directly.</p>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const KEY = new URLSearchParams(location.search).get("k") || "";
+const $ = id => document.getElementById(id);
+const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d"), tl = $("tl"), tctx = tl.getContext("2d");
+const FPS = 25, GUT = 74;
+const LANES = { ruler: 22, comb: 48, snd: 38, lip: 38, qual: 12, spec: 180, pres: 16 };
+const SRC = { audio: "#5aa9ff", lips: "#ffa94d", both: "#63e6be" };
+
+const S = {
+  st: null, rev: {}, file: null,
+  words: { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false },
+  faces: null, meshes: {}, sel: null, spec: null,
+  view: [0, 8], dirty: true, lastT: -1, lastFrame: -1,
+  drag: null, addMode: false, hover: null, phrases: [], phraseShown: -2, wordShown: -2,
+};
+
+async function api(path, body) {
+  const r = await fetch(path, body === undefined
+    ? { headers: { "X-CW-Key": KEY } }
+    : { method: "POST", headers: { "X-CW-Key": KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return r;
+}
+async function post(path, body) {
+  const r = await api(path, body || {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { flash(j.error || "That didn't work."); return null; }
+  await poll();
+  return j;
+}
+function b64(s, T) {
+  const bin = atob(s), u = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  return new T(u.buffer);
+}
+const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+function fmt(t, dec = 2) {
+  t = Math.max(0, t || 0);
+  const m = Math.floor(t / 60), s = t - m * 60;
+  return m + ":" + (s < 10 ? "0" : "") + s.toFixed(dec);
+}
+function confColor(c, a = 1) {
+  const h = clamp((c - 25) / 70, 0, 1) * 135;
+  return `hsla(${h}, 75%, 58%, ${a})`;
+}
+let flashTimer = 0, flashMsg = "";
+function flash(msg) { flashMsg = msg; clearTimeout(flashTimer); flashTimer = setTimeout(() => { flashMsg = ""; renderStatus(); }, 6000); renderStatus(); }
+
+/* ------------------------------------------------------------------ state polling */
+let polling = false, closed = false;
+async function poll() {
+  if (polling || closed) return;
+  polling = true;
+  try {
+    const r = await api("/api/state");
+    if (!r.ok) { $("stage").textContent = "Lost contact with ClearWhisper. Is it still running?"; $("stage").className = "err"; return; }
+    const st = await r.json();
+    const newFile = st.open && st.file !== S.file;
+    if (newFile) resetFor(st);
+    S.st = st;
+    if (st.open) {
+      const rv = st.rev, old = S.rev;
+      S.rev = { ...rv };
+      if (rv.media !== old.media && rv.media > 0) loadMedia(rv.media);
+      const jobs = [];
+      if (rv.spec !== old.spec && rv.spec > 0) jobs.push(loadSpec());
+      if (rv.faces !== old.faces && rv.faces > 0) jobs.push(loadFaces());
+      if (rv.sel !== old.sel) jobs.push(loadSelection());
+      if (rv.words !== old.words) jobs.push(loadWords());
+      await Promise.all(jobs);
+    }
+    renderStatus(); renderSide();
+  } catch (e) {
+    $("stage").textContent = "Lost contact with ClearWhisper. Is it still running?"; $("stage").className = "err";
+  } finally { polling = false; }
+}
+function resetFor(st) {
+  S.file = st.file; S.rev = {}; S.faces = null; S.meshes = {}; S.sel = null; S.spec = null;
+  S.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false };
+  S.phrases = []; S.phraseShown = -2; S.view = [0, 8]; S.addMode = false; S.focusMode = false; S.focusRect = null; S.viewSet = false;
+  video.removeAttribute("src"); video.load();
+  if (freqBins) freqBins.fill(0);
+  if (timeBins) timeBins.fill(128);
+  if (vizHist) vizHist.fill(0);
+  $("crop").removeAttribute("src");
+  $("faceViewsL").textContent = ""; $("faceViewsR").textContent = "";
+  S.dirty = true;
+}
+setInterval(() => poll(), 700);
+
+function loadMedia(rev) {
+  video.src = `/media?k=${encodeURIComponent(KEY)}&r=${rev}&f=${encodeURIComponent(S.file)}`;
+  video.playbackRate = +$("rate").value;
+}
+async function loadSpec() {
+  const r = await api("/api/spec");
+  if (!r.ok) return;
+  const bins = +r.headers.get("X-Bins"), cols = +r.headers.get("X-Cols"), dt = +r.headers.get("X-Dt");
+  const data = new Uint8Array(await r.arrayBuffer());
+  const lut = infernoLut(), TW = 1024, tiles = [];
+  for (let c0 = 0; c0 < cols; c0 += TW) {
+    const w = Math.min(TW, cols - c0), cv = document.createElement("canvas");
+    cv.width = w; cv.height = bins;
+    const cx = cv.getContext("2d"), im = cx.createImageData(w, bins), px = im.data;
+    for (let r2 = 0; r2 < bins; r2++) {
+      const src = (bins - 1 - r2) * cols + c0;
+      let o = r2 * w * 4;
+      for (let c = 0; c < w; c++, o += 4) {
+        const v = data[src + c] * 3;
+        px[o] = lut[v]; px[o + 1] = lut[v + 1]; px[o + 2] = lut[v + 2]; px[o + 3] = 255;
+      }
+    }
+    cx.putImageData(im, 0, 0);
+    tiles.push(cv);
+  }
+  S.spec = { bins, cols, dt, tiles, TW };
+  S.dirty = true;
+}
+function infernoLut() {
+  const stops = [[0, 0, 4], [31, 12, 72], [85, 15, 109], [136, 34, 106], [186, 54, 85], [227, 89, 51], [249, 140, 10], [249, 201, 50], [252, 255, 164]];
+  const lut = new Uint8Array(768);
+  for (let i = 0; i < 256; i++) {
+    const x = i / 255 * (stops.length - 1), k = Math.min(stops.length - 2, Math.floor(x)), f = x - k;
+    for (let j = 0; j < 3; j++) lut[i * 3 + j] = Math.round(stops[k][j] + (stops[k + 1][j] - stops[k][j]) * f);
+  }
+  return lut;
+}
+async function loadWords() {
+  const r = await api("/api/words");
+  if (!r.ok) return;
+  S.words = await r.json();
+  const ph = []; let cur = [];
+  for (const w of S.words.combined) {
+    if (cur.length && (w.s - cur[cur.length - 1].e > 0.8 || cur.length >= 12)) { ph.push(cur); cur = []; }
+    cur.push(w);
+  }
+  if (cur.length) ph.push(cur);
+  S.phrases = ph; S.phraseShown = -2; S.dirty = true;
+}
+async function loadFaces() {
+  const r = await api("/api/faces");
+  if (!r.ok) return;
+  const F = await r.json();
+  F.mesh = new Uint16Array(F.mesh_edges); F.lip = new Uint16Array(F.lip_edges);
+  S.faces = F;
+  await Promise.all(F.faces.filter(f => f.kind === "tracked" && !S.meshes[f.id]).map(async f => {
+    const rr = await api("/api/mesh?track=" + f.id);
+    if (!rr.ok) return;
+    const buf = await rr.arrayBuffer(), k = new Int32Array(buf, 0, 1)[0];
+    if (!k) return;
+    const frames = new Int32Array(buf, 4, k), xy = new Int16Array(buf, 4 + 4 * k);
+    const index = new Int32Array(F.n_frames).fill(-1);
+    for (let i = 0; i < k; i++) if (frames[i] < F.n_frames) index[frames[i]] = i;
+    S.meshes[f.id] = { xy, index, np: xy.length / k / 2 };
+  }));
+  layoutStage(); S.dirty = true;
+}
+async function loadSelection() {
+  const r = await api("/api/selection");
+  if (!r.ok) return;
+  const j = await r.json();
+  if (!j.n) { S.sel = null; S.dirty = true; return; }
+  S.sel = { ids: j.ids, n: j.n, pts: b64(j.pts, Float32Array), quads: b64(j.quads, Float32Array),
+            owner: b64(j.owner, Int16Array), segments: j.segments, keyframes: j.keyframes, lipsRead: j.lips_read };
+  S.dirty = true; S.cropFor = null;
+}
+
+/* ------------------------------------------------------------------ header + side panel */
+function renderStatus() {
+  const st = S.st, el = $("stage"), bar = $("bar");
+  $("empty").style.display = st && st.open ? "none" : "flex";
+  if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
+  $("fileName").textContent = st.name; $("fileName").title = st.file;
+  document.title = st.name + " – ClearWhisper";
+  if (flashMsg) { el.textContent = flashMsg; el.className = "err"; }
+  else if (st.error) { el.textContent = "Stopped: " + st.error; el.className = "err"; }
+  else if (st.busy) { el.textContent = st.stage + (st.progress != null ? ` ${Math.round(st.progress * 100)}%` : "…"); el.className = ""; }
+  else { el.textContent = "Ready"; el.className = ""; }
+  bar.style.display = st.busy ? "block" : "none";
+  bar.className = st.progress == null ? "indet" : "";
+  bar.firstElementChild.style.width = st.progress == null ? "" : (st.progress * 100) + "%";
+  const audioOnly = !st.has_video && st.rev.media > 0;
+  $("stageWrap").classList.toggle("audioOnly", audioOnly);
+  if (audioOnly) $("empty").style.display = "none";
+}
+function faceName(f, list) {
+  if (f.kind === "manual") return "Hand-placed face " + (f.id - 999);
+  return "Face " + (list.filter(x => x.kind === "tracked").findIndex(x => x.id === f.id) + 1);
+}
+let sideSig = "";
+function renderSide() {
+  const st = S.st, F = S.faces, sel = S.sel, ids = sel ? sel.ids : [];
+  const busy = !!(st && st.busy);
+  const sig = JSON.stringify([F && F.faces, ids, busy, st && st.notes, st && st.saved, sel && sel.lipsRead, sel && sel.keyframes,
+    st && st.faces_done, st && st.lips_available, S.addMode, S.focusMode, st && st.has_video, S.words.combined.length]);
+  if (sig !== sideSig) {
+    sideSig = sig;
+    const box = $("faces"); box.textContent = "";
+    if (!st || !st.open) box.innerHTML = '<p class="hint">Faces found in the picture are listed here.</p>';
+    else if (!st.has_video && st.rev.media > 0) box.innerHTML = '<p class="hint">This file has sound only, so there are no faces to read.</p>';
+    else if (!F) box.innerHTML = '<p class="hint">Looking for faces…</p>';
+    else if (!F.faces.length) box.innerHTML = '<p class="hint">No face was found. If you can see one, add it by hand.</p>';
+    else for (const f of F.faces) {
+      const b = document.createElement("button");
+      b.className = "face" + (ids.includes(f.id) ? " sel" : "");
+      b.setAttribute("aria-pressed", ids.includes(f.id));
+      if (f.thumb) { const im = document.createElement("img"); im.alt = ""; im.src = `/api/thumb?track=${f.id}&k=${encodeURIComponent(KEY)}&f=${encodeURIComponent(S.file)}`; b.appendChild(im); }
+      else { const ph = document.createElement("span"); ph.className = "ph"; ph.textContent = "✎"; b.appendChild(ph); }
+      const d = document.createElement("div"), nm = document.createElement("b"), sm = document.createElement("small");
+      nm.textContent = faceName(f, F.faces);
+      const share = F.n_frames ? Math.round(100 * f.count / F.n_frames) : 0;
+      sm.textContent = `${fmt(f.first / FPS, 1)} – ${fmt((f.last + 1) / FPS, 1)} · on screen ${share}%`;
+      d.append(nm, sm);
+      if (f.area) sm.textContent += " · focused area";
+      if (f.small) {
+        const wn = document.createElement("small"); wn.className = "warn";
+        wn.textContent = `Only ${f.width} px wide: too small to lip-read reliably`;
+        d.appendChild(wn);
+      }
+      b.appendChild(d);
+      b.onclick = e => pickFace(f.id, e.shiftKey);
+      box.appendChild(b);
+    }
+    $("addBtn").disabled = !(st && st.faces_done);
+    $("addBtn").className = S.addMode ? "on" : "";
+    $("addBtn").textContent = S.addMode ? "Now click the mouth in the picture…" : "+ Add a face by hand";
+    overlay.className = S.addMode || S.focusMode ? "add" : "";
+    $("focusBtn").disabled = !(st && st.faces_done) || busy;
+    $("focusBtn").className = S.focusMode ? "on" : "";
+    $("focusBtn").textContent = S.focusMode ? "Drag a box around head and shoulders…" : "Focus on an area";
+    const lb = $("lipsBtn"), li = $("lipsInfo");
+    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy;
+    lb.disabled = !can || (sel && sel.lipsRead);
+    lb.textContent = sel && sel.lipsRead && ids.length ? "Lips read ✓" : "Read lips";
+    if (!st || !st.open) li.textContent = "";
+    else if (st.has_video && st.faces_done && !st.lips_available) li.textContent = "The lip-reading model isn't installed, so only sound is shown.";
+    else if (st.faces_done && !ids.length && F && F.faces.length) li.textContent = "Pick a face to read its lips.";
+    else if (ids.length && sel && !sel.segments.length) li.textContent = "That face is on screen too briefly to read.";
+    else if (ids.length && sel && !sel.lipsRead && !busy) li.textContent = "This choice hasn't been read yet. Press Read lips.";
+    else if (ids.length && sel && sel.lipsRead) li.textContent = "The Lips row shows this face. Change the face or the patch to read again.";
+    else li.textContent = "";
+    $("saveBtn").disabled = !(st && st.open && !busy && S.words.combined.length);
+    const nl = $("notes"); nl.textContent = "";
+    for (const n of (st && st.notes) || []) { const x = document.createElement("li"); x.textContent = n; nl.appendChild(x); }
+    $("saved").textContent = st && st.saved && st.saved.length ? "Saved: " + st.saved.join(", ") : "";
+  }
+  renderKf();
+}
+function renderKf() {
+  const sel = S.sel, f = curFrame();
+  let here = false, total = 0, owner = -1;
+  if (sel && sel.ids.length) {
+    owner = f < sel.n ? sel.owner[f] : -1;
+    for (const id of sel.ids) total += (sel.keyframes[id] || []).length;
+    here = owner >= 0 && (sel.keyframes[owner] || []).includes(f);
+  }
+  const busy = !!(S.st && S.st.busy);
+  $("kfDel").disabled = !here || busy; $("kfClear").disabled = !total || busy;
+  const manual = !!(sel && sel.ids.some(id => id >= 1000));
+  $("kfClear").textContent = manual ? "Delete hand-placed face" : "Clear all";
+  $("kfInfo").textContent = total ? `${total} correction${total > 1 ? "s" : ""} on this choice (◆ on the Face row).` : "";
+}
+async function pickFace(id, add) {
+  const cur = S.sel ? S.sel.ids.slice() : [];
+  let ids;
+  if (add) ids = cur.includes(id) ? cur.filter(x => x !== id) : cur.concat([id]);
+  else ids = cur.length === 1 && cur[0] === id ? [] : [id];
+  await post("/api/select", { ids });
+}
+$("addBtn").onclick = () => { S.addMode = !S.addMode; S.focusMode = false; if (S.addMode) video.pause(); renderSide(); };
+$("focusBtn").onclick = () => { S.focusMode = !S.focusMode; S.addMode = false; if (S.focusMode) video.pause(); renderSide(); };
+$("lipsBtn").onclick = () => post("/api/lips");
+$("saveBtn").onclick = async () => {
+  const r = await api("/api/save", {}), j = await r.json().catch(() => ({}));
+  if (r.status === 409 && j.exists) {
+    if (!confirm("These files already exist and would be replaced:\n\n" + j.exists.join("\n") + "\n\nReplace them?")) return;
+    await post("/api/save", { overwrite: true });
+  } else if (!r.ok) flash(j.error || "Couldn't save.");
+  else poll();
+};
+$("kfDel").onclick = () => { const f = curFrame(), o = S.sel && S.sel.owner[f]; if (o >= 0) post("/api/keyframe", { track: o, frame: f, pts: null }); };
+$("kfClear").onclick = async () => { for (const id of (S.sel ? S.sel.ids.slice() : [])) if ((S.sel.keyframes[id] || []).length) await post("/api/clear_keyframes", { track: id }); };
+
+/* ------------------------------------------------------------------ video + overlay */
+function curFrame() { return Math.floor((video.currentTime || 0) * FPS + 0.01); }
+function duration() { return (S.st && S.st.duration) || video.duration || 0; }
+function seek(t) {
+  if (!video.src) return;
+  t = clamp(t, 0, Math.max(0, duration() - 0.001));
+  video.currentTime = t;
+  const [a, b] = S.view;
+  if (t < a || t > b) setView(t - (b - a) * 0.3, t + (b - a) * 0.7);   // keep the playhead in sight
+  S.dirty = true;
+}
+function stepFrame(d) { video.pause(); seek((curFrame() + d + 0.5) / FPS); }
+function togglePlay() { if (!video.src) return; if (video.paused) video.play().catch(() => {}); else video.pause(); }
+$("playBtn").onclick = togglePlay;
+$("backBtn").onclick = () => stepFrame(-1);
+$("fwdBtn").onclick = () => stepFrame(1);
+$("rate").onchange = () => { video.playbackRate = +$("rate").value; };
+$("meshChk").onchange = () => { S.dirty = true; };
+video.addEventListener("play", () => {
+  $("playBtn").textContent = "⏸";
+  startAudioGraph();
+});
+video.addEventListener("pause", () => { $("playBtn").textContent = "▶"; S.dirty = true; });
+video.addEventListener("loadedmetadata", () => { layoutStage(); if (!S.viewSet) { S.view = [0, Math.min(duration() || 8, 8)]; S.viewSet = true; } S.dirty = true; });
+video.addEventListener("seeked", () => { S.dirty = true; });
+
+let sc = 1;   // overlay CSS pixels per video pixel
+function layoutStage() {
+  const wrap = $("stageWrap"), W = wrap.clientWidth, H = wrap.clientHeight;
+  const vw = (S.faces && S.faces.width) || video.videoWidth, vh = (S.faces && S.faces.height) || video.videoHeight;
+  if (!vw || !vh) { overlay.style.display = "none"; return; }
+  sc = Math.min(W / vw, H / vh);
+  const w = vw * sc, h = vh * sc, dpr = window.devicePixelRatio || 1;
+  overlay.style.display = "block";
+  overlay.style.left = (W - w) / 2 + "px"; overlay.style.top = (H - h) / 2 + "px";
+  overlay.style.width = w + "px"; overlay.style.height = h + "px";
+  overlay.width = Math.round(w * dpr); overlay.height = Math.round(h * dpr);
+  octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  placeFaceViews();
+  S.dirty = true;
+}
+const hit = { boxes: [], handles: null, quad: null };
+function drawOverlay(f) {
+  const F = S.faces, w = overlay.clientWidth, h = overlay.clientHeight;
+  octx.clearRect(0, 0, w, h);
+  hit.boxes = []; hit.handles = null; hit.quad = null;
+  if (S.focusRect) {
+    const [a, b, c, d] = S.focusRect;
+    octx.setLineDash([5, 4]); octx.lineWidth = 1.5; octx.strokeStyle = "#fff";
+    octx.strokeRect(Math.min(a, c), Math.min(b, d), Math.abs(c - a), Math.abs(d - b)); octx.setLineDash([]);
+  }
+  if (!F) return;
+  const shown = new Set();
+  for (const face of F.faces) {
+    if (!face.area || !(S.sel && S.sel.ids.includes(face.id)) || shown.has(face.area.join())) continue;
+    shown.add(face.area.join());
+    const [a, b, c, d] = face.area;
+    octx.setLineDash([2, 4]); octx.lineWidth = 1; octx.strokeStyle = "rgba(255,255,255,.5)";
+    octx.strokeRect(a * sc, b * sc, (c - a) * sc, (d - b) * sc); octx.setLineDash([]);
+  }
+  const ids = S.sel ? S.sel.ids : [], showMesh = $("meshChk").checked, k = sc / F.mesh_scale;
+  for (const face of F.faces) {
+    const m = S.meshes[face.id];
+    if (!m || f >= m.index.length) continue;
+    const i = m.index[f];
+    if (i < 0) continue;
+    const o = i * m.np * 2, xy = m.xy, isSel = ids.includes(face.id);
+    let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    for (let p = 0; p < m.np; p++) {
+      const x = xy[o + 2 * p] * k, y = xy[o + 2 * p + 1] * k;
+      if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+    }
+    hit.boxes.push({ id: face.id, x0, y0, x1, y1 });
+    if (showMesh) {
+      octx.beginPath();
+      const E = F.mesh;
+      for (let e = 0; e < E.length; e += 2) {
+        octx.moveTo(xy[o + 2 * E[e]] * k, xy[o + 2 * E[e] + 1] * k);
+        octx.lineTo(xy[o + 2 * E[e + 1]] * k, xy[o + 2 * E[e + 1] + 1] * k);
+      }
+      octx.lineWidth = 0.6; octx.strokeStyle = isSel ? "rgba(79,209,197,.55)" : "rgba(255,255,255,.28)"; octx.stroke();
+    }
+    octx.beginPath();
+    const L = F.lip;
+    for (let e = 0; e < L.length; e += 2) {
+      octx.moveTo(xy[o + 2 * L[e]] * k, xy[o + 2 * L[e] + 1] * k);
+      octx.lineTo(xy[o + 2 * L[e + 1]] * k, xy[o + 2 * L[e + 1] + 1] * k);
+    }
+    octx.lineWidth = isSel ? 2 : 1.3; octx.strokeStyle = isSel ? "#4fd1c5" : "rgba(255,255,255,.75)"; octx.stroke();
+    const label = faceName(face, F.faces);
+    octx.font = "600 12px -apple-system, system-ui, sans-serif";
+    const tw = octx.measureText(label).width + 10, ly = Math.max(0, y0 - 20);
+    octx.fillStyle = isSel ? "#4fd1c5" : "rgba(0,0,0,.6)"; octx.fillRect(x0, ly, tw, 17);
+    octx.fillStyle = isSel ? "#06231f" : "#fff"; octx.textBaseline = "middle"; octx.fillText(label, x0 + 5, ly + 9);
+  }
+  const sel = S.sel;
+  if (sel && sel.ids.length && f < sel.n) {
+    const q = sel.quads, p = sel.pts, o = f * 8;
+    if (!Number.isNaN(q[o])) {
+      octx.beginPath();
+      for (let j = 0; j < 4; j++) { const x = q[o + 2 * j] * sc, y = q[o + 2 * j + 1] * sc; j ? octx.lineTo(x, y) : octx.moveTo(x, y); }
+      octx.closePath();
+      octx.setLineDash([6, 4]); octx.lineWidth = 1.6; octx.strokeStyle = "#ffd43b"; octx.stroke(); octx.setLineDash([]);
+      hit.quad = [0, 1, 2, 3].map(j => [q[o + 2 * j] * sc, q[o + 2 * j + 1] * sc]);
+    }
+    if (!Number.isNaN(p[o])) {
+      const can = sel.owner[f] >= 0;
+      hit.handles = can ? [] : null;
+      for (let j = 0; j < 4; j++) {
+        const x = p[o + 2 * j] * sc, y = p[o + 2 * j + 1] * sc;
+        octx.beginPath(); octx.arc(x, y, j === 3 ? 6 : 5, 0, 6.3);
+        octx.fillStyle = can ? (j === 3 ? "#ffd43b" : "#fff") : "rgba(255,255,255,.4)"; octx.fill();
+        octx.lineWidth = 1.5; octx.strokeStyle = "#000"; octx.stroke();
+        if (can) hit.handles.push([x, y]);
+      }
+    }
+  }
+}
+function inPoly(x, y, P) {
+  let c = false;
+  for (let i = 0, j = P.length - 1; i < P.length; j = i++)
+    if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c;
+  return c;
+}
+overlay.addEventListener("pointerdown", e => {
+  if (e.button !== 0) return;
+  const r = overlay.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, f = curFrame();
+  if (S.focusMode) {
+    video.pause();
+    S.drag = { focus: true, x0: x, y0: y };
+    S.focusRect = [x, y, x, y];
+    overlay.setPointerCapture(e.pointerId); e.preventDefault(); S.dirty = true;
+    return;
+  }
+  if (S.addMode) {
+    S.addMode = false; video.pause();
+    post("/api/manual", { frame: f, x: x / sc, y: y / sc });
+    return;
+  }
+  const busy = S.st && S.st.busy;
+  if (hit.handles && !busy) {
+    let which = -1, best = 12;
+    hit.handles.forEach((h, j) => { const d = Math.hypot(h[0] - x, h[1] - y); if (d < best) { best = d; which = j; } });
+    if (which < 0 && hit.quad && inPoly(x, y, hit.quad)) which = 4;   // 4 = move everything
+    if (which >= 0) {
+      video.pause();
+      S.drag = { which, f, x, y, moved: false, track: S.sel.owner[f] };
+      overlay.setPointerCapture(e.pointerId);
+      e.preventDefault();
+      return;
+    }
+  }
+  const b = hit.boxes.filter(b => x >= b.x0 && x <= b.x1 && y >= b.y0 && y <= b.y1)
+    .sort((a, c) => (a.x1 - a.x0) - (c.x1 - c.x0))[0];
+  if (b) pickFace(b.id, e.shiftKey); else togglePlay();
+});
+overlay.addEventListener("pointermove", e => {
+  const d = S.drag;
+  if (!d) return;
+  const r = overlay.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (d.focus) {
+    S.focusRect = [d.x0, d.y0, clamp(x, 0, overlay.clientWidth), clamp(y, 0, overlay.clientHeight)];
+    S.dirty = true;
+    return;
+  }
+  const dx = (x - d.x) / sc, dy = (y - d.y) / sc;
+  if (!dx && !dy) return;
+  d.x = x; d.y = y; d.moved = true;
+  const p = S.sel.pts, q = S.sel.quads, o = d.f * 8;
+  if (d.which === 4) for (let j = 0; j < 4; j++) { p[o + 2 * j] += dx; p[o + 2 * j + 1] += dy; q[o + 2 * j] += dx; q[o + 2 * j + 1] += dy; }
+  else { p[o + 2 * d.which] += dx; p[o + 2 * d.which + 1] += dy;
+         if (d.which === 3) for (let j = 0; j < 4; j++) { q[o + 2 * j] += dx; q[o + 2 * j + 1] += dy; } }
+  S.dirty = true;
+});
+overlay.addEventListener("pointerup", e => {
+  const d = S.drag;
+  if (!d) return;
+  S.drag = null;
+  if (d.focus) {
+    const [a, b, c, e2] = S.focusRect;
+    S.focusMode = false; S.focusRect = null; S.dirty = true; renderSide();
+    if (Math.abs(c - a) < 8 || Math.abs(e2 - b) < 8) { flash("Drag a box around the head and shoulders."); return; }
+    post("/api/focus", { x0: a / sc, y0: b / sc, x1: c / sc, y1: e2 / sc });
+    return;
+  }
+  if (!d.moved) return;
+  const p = S.sel.pts, o = d.f * 8, pts = [];
+  for (let j = 0; j < 4; j++) pts.push([p[o + 2 * j], p[o + 2 * j + 1]]);
+  post("/api/keyframe", { track: d.track, frame: d.f, pts });
+});
+overlay.addEventListener("pointercancel", () => { if (S.drag) { const f = S.drag.focus; S.drag = null; S.focusRect = null; S.dirty = true; if (!f) loadSelection(); } });
+
+const faceViewNodes = new Map();
+function placeFaceViews() {
+  const wrap = $("stageWrap"), left = parseFloat(overlay.style.left) || 0, top = parseFloat(overlay.style.top) || 0;
+  const w = overlay.clientWidth, h = overlay.clientHeight;
+  $("faceViewsL").style.left = (left + 10) + "px";
+  $("faceViewsL").style.top = (top + 10) + "px";
+  $("faceViewsR").style.right = (wrap.clientWidth - left - w + 10) + "px";
+  $("faceViewsR").style.top = (top + 10) + "px";
+  $("cropBox").style.left = (left + 10) + "px";
+  $("cropBox").style.bottom = (wrap.clientHeight - top - h + 10) + "px";
+}
+function faceViewNode(id) {
+  let fig = faceViewNodes.get(id);
+  if (fig) return fig;
+  fig = document.createElement("figure");
+  fig.className = "faceView";
+  const cv = document.createElement("canvas"), cap = document.createElement("figcaption");
+  fig.append(cv, cap);
+  faceViewNodes.set(id, fig);
+  return fig;
+}
+function meshBox(id, f) {
+  const F = S.faces, m = S.meshes[id];
+  if (!m || !F || f < 0 || f >= m.index.length || m.index[f] < 0) return null;
+  const o = m.index[f] * m.np * 2, k = 1 / F.mesh_scale, xy = m.xy;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let p = 0; p < m.np; p++) {
+    const x = xy[o + 2 * p] * k, y = xy[o + 2 * p + 1] * k;
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const pad = 0.32 * Math.max(x1 - x0, y1 - y0);
+  return [x0 - pad, y0 - pad * 1.2, x1 + pad, y1 + pad * 0.7];
+}
+function faceBoxAt(id, f) {
+  const exact = meshBox(id, f);
+  if (exact) return exact;
+  const m = S.meshes[id], face = S.faces && S.faces.faces.find(x => x.id === id);
+  if (m && face && f >= face.first && f <= face.last) {
+    let a = f - 1, b = f + 1;
+    while (a >= face.first && m.index[a] < 0) a--;
+    while (b <= face.last && b < m.index.length && m.index[b] < 0) b++;
+    const left = a >= face.first ? meshBox(id, a) : null;
+    const right = b <= face.last && b < m.index.length ? meshBox(id, b) : null;
+    if (left && right) {
+      const t = (f - a) / (b - a);
+      return left.map((v, i) => v + (right[i] - v) * t);
+    }
+    if (left) return left;
+    if (right) return right;
+  }
+  if (face && face.area && f >= face.first && f <= face.last) return face.area.slice();
+  const sel = S.sel;
+  if (!sel || f >= sel.n || sel.owner[f] !== id) return null;
+  const o = f * 8, p = sel.pts;
+  if (Number.isNaN(p[o])) return null;
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let j = 0; j < 4; j++) {
+    const x = p[o + 2 * j], y = p[o + 2 * j + 1];
+    if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  const span = Math.max(x1 - x0, y1 - y0, 24);
+  return [x0 - span * 0.7, y0 - span * 1.3, x1 + span * 0.7, y1 + span * 0.9];
+}
+function previewSide() {
+  const h = overlay.clientHeight || 280;
+  return clamp(Math.round(h * 0.42), 108, 188);
+}
+function drawFaceView(fig, box) {
+  const cv = fig.querySelector("canvas"), side = previewSide(), dpr = window.devicePixelRatio || 1;
+  const px = Math.round(side * dpr);
+  if (cv.width !== px) { cv.width = px; cv.height = px; cv.style.width = side + "px"; cv.style.height = side + "px"; }
+  const ctx = cv.getContext("2d");
+  ctx.fillStyle = "#000"; ctx.fillRect(0, 0, px, px);
+  if (video.readyState < 2 || !video.videoWidth) return;
+  const fw = (S.faces && S.faces.width) || video.videoWidth, fh = (S.faces && S.faces.height) || video.videoHeight;
+  const sx = video.videoWidth / fw, sy = video.videoHeight / fh;
+  let x0 = box[0] * sx, y0 = box[1] * sy, x1 = box[2] * sx, y1 = box[3] * sy;
+  const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  let span = Math.max(x1 - x0, y1 - y0, 8);
+  span = Math.min(span, video.videoWidth, video.videoHeight);
+  x0 = clamp(cx - span / 2, 0, video.videoWidth - span);
+  y0 = clamp(cy - span / 2, 0, video.videoHeight - span);
+  ctx.imageSmoothingEnabled = true;
+  ctx.drawImage(video, x0, y0, span, span, 0, 0, px, px);
+}
+function updateFaceViews(f) {
+  const leftBox = $("faceViewsL"), rightBox = $("faceViewsR");
+  const ids = S.sel && S.faces ? S.sel.ids : [];
+  const fw = (S.faces && S.faces.width) || video.videoWidth;
+  if (!ids.length || !fw) {
+    leftBox.textContent = ""; rightBox.textContent = "";
+    return;
+  }
+  const left = [], right = [], seen = new Set();
+  for (const id of ids) {
+    const box = faceBoxAt(id, f);
+    if (!box) continue;
+    const cx = (box[0] + box[2]) / 2;
+    (cx < fw / 2 ? left : right).push({ id, box });
+    seen.add(id);
+  }
+  const place = (host, items) => {
+    const keep = new Set(items.map(it => it.id));
+    [...host.children].forEach(ch => { if (!keep.has(+ch.dataset.id)) ch.remove(); });
+    items.forEach((it, i) => {
+      const fig = faceViewNode(it.id);
+      fig.dataset.id = it.id;
+      const face = S.faces.faces.find(x => x.id === it.id);
+      fig.querySelector("figcaption").textContent = face ? faceName(face, S.faces.faces) : "Face";
+      if (host.children[i] !== fig) host.insertBefore(fig, host.children[i] || null);
+      drawFaceView(fig, it.box);
+    });
+  };
+  place(leftBox, left);
+  place(rightBox, right);
+  for (const [id, fig] of faceViewNodes) if (!seen.has(id) && fig.parentNode) fig.remove();
+}
+
+let cropTimer = 0;
+function updateCrop(f) {
+  const sel = S.sel, img = $("crop"), hint = $("cropHint");
+  const key = sel && sel.ids.length ? `${f}|${S.rev.sel}` : "";
+  if (key === S.cropFor) return;
+  S.cropFor = key;
+  clearTimeout(cropTimer);
+  $("cropBox").style.display = key ? "block" : "none";
+  if (!key) { img.removeAttribute("src"); return; }
+  if (f >= sel.n || Number.isNaN(sel.quads[f * 8])) {
+    img.removeAttribute("src");
+    const showing = sel.ids.some(id => faceBoxAt(id, f));
+    hint.textContent = showing ? "The mouth patch isn't available at this moment." : "The chosen face isn't on screen at this moment.";
+    return;
+  }
+  cropTimer = setTimeout(() => {
+    img.src = `/api/crop.png?frame=${f}&k=${encodeURIComponent(KEY)}&r=${S.rev.sel}`;
+    hint.textContent = "What the lip reader sees";
+  }, video.paused ? 60 : 400);
+}
+$("crop").addEventListener("error", () => { $("crop").removeAttribute("src"); });
+
+/* ------------------------------------------------------------------ caption line */
+function renderCaption(t) {
+  const P = S.phrases;
+  let pi = -1;
+  for (let i = 0; i < P.length; i++) { if (P[i][0].s - 0.3 <= t) pi = i; else break; }
+  if (pi >= 0 && pi + 1 < P.length && t > P[pi][P[pi].length - 1].e + 2.5) pi++;   // long silence: show what comes next
+  if (pi < 0 && P.length) pi = 0;
+  let wi = -1;
+  if (pi >= 0) P[pi].forEach((w, i) => { if (t >= w.s && t < w.e) wi = i; });
+  const box = $("caption");
+  const why = pi < 0 && S.st && S.st.open && !P.length ? captionEmpty() : "";
+  if (pi !== S.phraseShown || why !== S.whyShown) {
+    S.whyShown = why;
+    S.phraseShown = pi; S.wordShown = -2; box.textContent = "";
+    if (pi < 0) {
+      const s = document.createElement("span"); s.className = "none";
+      s.textContent = P.length ? "" : (S.st && S.st.open ? captionEmpty() : "Words appear here as the file plays.");
+      box.appendChild(s);
+    } else for (const w of P[pi]) {
+      const d = document.createElement("div"), a = document.createElement("span"), b = document.createElement("small");
+      d.className = "w"; a.textContent = w.w; b.textContent = Math.round(w.c) + "%";
+      b.style.color = confColor(w.c); a.style.borderBottom = `2px solid ${SRC[w.src] || "#888"}`;
+      d.title = tipText(w); d.onclick = () => seek(w.s + 0.001);
+      d.append(a, b); box.appendChild(d);
+    }
+  }
+  if (pi >= 0 && wi !== S.wordShown) {
+    S.wordShown = wi;
+    [...box.children].forEach((c, i) => c.classList.toggle("now", i === wi));
+  }
+}
+function captionEmpty() {
+  const st = S.st;
+  if (st.busy) return "Working on the words…";
+  if (st.rev.media > 0 && !st.has_audio) {
+    if (S.faces && !S.faces.faces.length) return "This file has no sound and no face was found, so there is nothing to read. If you can see a face, use + Add a face by hand.";
+    if (S.sel && S.sel.ids.length && !S.sel.lipsRead) return "This file has no sound. Press Read lips to get words from the chosen face.";
+    if (!S.sel || !S.sel.ids.length) return "This file has no sound. Click a face, then press Read lips.";
+    return "No words could be read from these lips.";
+  }
+  return "No words were recognised.";
+}
+function tipText(w) {
+  const src = { audio: "from sound", lips: "from lips", both: "sound and lips agree" }[w.src] || w.src;
+  let s = `${w.w} — ${w.c}% likely right, ${src}`;
+  if (w.ca != null) s += ` (sound ${w.ca}%, lips ${w.cl}%)`;
+  return s + ` · ${fmt(w.s)}–${fmt(w.e)}`;
+}
+
+/* ------------------------------------------------------------------ timeline: words above the spectrogram */
+let TLH = 0, TLW = 0;
+const Y = {};
+function layoutTl() {
+  let y = 0;
+  for (const k of ["ruler", "comb", "snd", "lip", "qual", "spec", "pres"]) { Y[k] = y; y += LANES[k] + (k === "ruler" ? 0 : 4); }
+  TLH = y + 2; TLW = $("tlWrap").clientWidth;
+  const dpr = window.devicePixelRatio || 1;
+  tl.style.height = TLH + "px"; tl.width = Math.round(TLW * dpr); tl.height = Math.round(TLH * dpr);
+  tctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  S.dirty = true;
+}
+const X = t => GUT + (t - S.view[0]) / (S.view[1] - S.view[0]) * (TLW - GUT);
+const Tx = x => S.view[0] + (x - GUT) / (TLW - GUT) * (S.view[1] - S.view[0]);
+function setView(a, b) {
+  const D = Math.max(duration(), 0.5);
+  let span = clamp(b - a, 0.5, D);
+  a = clamp(a, 0, D - span);
+  S.view = [a, a + span]; S.dirty = true;
+}
+function zoom(factor, at) {
+  const [a, b] = S.view; at = at == null ? clamp(video.currentTime, a, b) : at;
+  setView(at - (at - a) * factor, at + (b - at) * factor);
+}
+$("zoomIn").onclick = () => zoom(0.6); $("zoomOut").onclick = () => zoom(1 / 0.6);
+$("zoomFit").onclick = () => setView(0, duration());
+
+function drawLane(c, words, y, h, label, emptyMsg, showSrc, t) {
+  c.fillStyle = "#15181d"; c.fillRect(GUT, y, TLW - GUT, h);
+  c.fillStyle = "#8d95a3"; c.font = "11px -apple-system, system-ui, sans-serif"; c.textBaseline = "middle"; c.textAlign = "right";
+  c.fillText(label, GUT - 8, y + h / 2);
+  c.textAlign = "left";
+  if (!words.length) {
+    if (emptyMsg) { c.fillStyle = "#6c7380"; c.fillText(emptyMsg, GUT + 10, y + h / 2); }
+    return;
+  }
+  const [a, b] = S.view;
+  for (const w of words) {
+    if (w.e < a || w.s > b) continue;
+    const x0 = Math.max(GUT, X(w.s)), x1 = Math.max(x0 + 3, X(w.e) - 1), bw = x1 - x0, now = t >= w.s && t < w.e;
+    c.fillStyle = confColor(w.c, now ? 0.5 : 0.24); c.fillRect(x0, y + 1, bw, h - 2);
+    c.fillStyle = showSrc ? (SRC[w.src] || "#888") : confColor(w.c, 0.9); c.fillRect(x0, y + 1, bw, showSrc ? 3 : 2);
+    if (now) { c.strokeStyle = "#fff"; c.lineWidth = 1; c.strokeRect(x0 + 0.5, y + 1.5, bw - 1, h - 3); }
+    if (bw < 14) continue;
+    c.save(); c.beginPath(); c.rect(x0, y, bw, h); c.clip();
+    c.fillStyle = "#f1f3f5"; c.font = "12.5px -apple-system, system-ui, sans-serif";
+    c.fillText(w.w, x0 + 4, y + h * 0.40);
+    c.fillStyle = confColor(w.c); c.font = "10.5px -apple-system, system-ui, sans-serif";
+    c.fillText(Math.round(w.c) + "%", x0 + 4, y + h * 0.76);
+    c.restore();
+  }
+}
+function drawTimeline(t) {
+  const c = tctx, [a, b] = S.view, st = S.st;
+  c.clearRect(0, 0, TLW, TLH);
+  // ruler
+  const pxPerSec = (TLW - GUT) / (b - a);
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800].find(s => s * pxPerSec >= 70) || 3600;
+  c.font = "10.5px -apple-system, system-ui, sans-serif"; c.textBaseline = "middle"; c.textAlign = "left";
+  for (let s = Math.ceil(a / step) * step; s <= b + 1e-9; s += step) {
+    const x = X(s);
+    c.fillStyle = "#3a404b"; c.fillRect(x, 14, 1, 8);
+    c.fillStyle = "#8d95a3"; c.fillText(fmt(s, step < 1 ? 1 : 0), x + 4, 9);
+  }
+  const W = S.words, open = st && st.open;
+  let lipMsg = "";
+  if (open) {
+    if (!st.has_video && st.rev.media > 0) lipMsg = "no picture in this file";
+    else if (!st.faces_done) lipMsg = "waiting for faces…";
+    else if (S.faces && !S.faces.faces.length) lipMsg = "no face found in the picture";
+    else if (!S.sel || !S.sel.ids.length) lipMsg = "pick a face, then press Read lips";
+    else if (!W.lips_read) lipMsg = st.busy ? "reading…" : "not read yet for this choice — press Read lips";
+    else lipMsg = "no words read from these lips";
+  }
+  const sndMsg = open ? (st.rev.words ? (st.has_audio ? "no words heard" : "no sound in this file") : "listening…") : "";
+  drawLane(c, W.combined, Y.comb, LANES.comb, "Combined", open && st.rev.words && !st.busy ? "no words" : "", true, t);
+  drawLane(c, W.audio, Y.snd, LANES.snd, "Sound", sndMsg, false, t);
+  drawLane(c, W.lips, Y.lip, LANES.lip, "Lips", lipMsg, false, t);
+  // sound quality strip
+  c.fillStyle = "#8d95a3"; c.font = "10.5px -apple-system, system-ui, sans-serif"; c.textAlign = "right";
+  c.fillText("Quality", GUT - 8, Y.qual + LANES.qual / 2);
+  const QC = { audio_good: "#2f9e6e", audio_poor: "#e8a33d", no_speech: "#3a404b", no_audio: "#23272e" };
+  for (const r of W.regions) {
+    if (r.end < a || r.start > b) continue;
+    const x0 = Math.max(GUT, X(r.start)), x1 = Math.min(TLW, X(r.end));
+    c.fillStyle = QC[r.label] || "#444"; c.fillRect(x0, Y.qual, Math.max(1, x1 - x0 - 1), LANES.qual);
+  }
+  for (const m of W.mismatches) {
+    const x0 = Math.max(GUT, X(m.start)), x1 = Math.min(TLW, X(m.end));
+    if (x1 > x0) { c.strokeStyle = "#ff6b6b"; c.lineWidth = 2; c.strokeRect(x0 + 1, Y.qual + 1, x1 - x0 - 2, LANES.qual - 2); }
+  }
+  // spectrogram
+  const sy = Y.spec, sh = LANES.spec;
+  c.fillStyle = "#000004"; c.fillRect(GUT, sy, TLW - GUT, sh);
+  const sp = S.spec;
+  if (sp) {
+    c.save(); c.beginPath(); c.rect(GUT, sy, TLW - GUT, sh); c.clip();
+    c.imageSmoothingEnabled = true;
+    const c0 = Math.max(0, Math.floor(a / sp.dt)), c1 = Math.min(sp.cols, Math.ceil(b / sp.dt));
+    for (let ti = Math.floor(c0 / sp.TW); ti * sp.TW < c1; ti++) {
+      const tile = sp.tiles[ti]; if (!tile) break;
+      const s0 = Math.max(c0, ti * sp.TW), s1 = Math.min(c1, ti * sp.TW + tile.width);
+      if (s1 <= s0) continue;
+      const dx0 = X(s0 * sp.dt), dx1 = X(s1 * sp.dt);
+      c.drawImage(tile, s0 - ti * sp.TW, 0, s1 - s0, sp.bins, dx0, sy, dx1 - dx0 + 0.5, sh);
+    }
+    c.restore();
+    c.textAlign = "right"; c.fillStyle = "#8d95a3";
+    for (const kh of [0, 2, 4, 6, 8]) {
+      const yy = sy + sh - kh / 8 * sh;
+      c.fillText(kh ? kh + " kHz" : "0", GUT - 8, clamp(yy, sy + 6, sy + sh - 6));
+      c.fillStyle = "#3a404b"; c.fillRect(GUT - 4, clamp(yy, sy, sy + sh - 1), 4, 1); c.fillStyle = "#8d95a3";
+    }
+  } else if (open) {
+    c.textAlign = "left"; c.fillStyle = "#6c7380"; c.font = "11px -apple-system, system-ui, sans-serif";
+    c.fillText(st.rev.media > 0 && !st.has_audio ? "no sound in this file" : "spectrogram appears once the sound is loaded", GUT + 10, sy + sh / 2);
+  }
+  // chosen face: when it is on screen, and where corrections sit
+  c.textAlign = "right"; c.fillStyle = "#8d95a3"; c.font = "10.5px -apple-system, system-ui, sans-serif";
+  c.fillText("Face", GUT - 8, Y.pres + LANES.pres / 2);
+  c.fillStyle = "#15181d"; c.fillRect(GUT, Y.pres, TLW - GUT, LANES.pres);
+  const sel = S.sel;
+  if (sel && sel.ids.length) {
+    c.fillStyle = "rgba(79,209,197,.55)";
+    for (const [f0, f1] of sel.segments) {
+      const x0 = Math.max(GUT, X(f0 / FPS)), x1 = Math.min(TLW, X(f1 / FPS));
+      if (x1 > x0) c.fillRect(x0, Y.pres + 4, x1 - x0, LANES.pres - 8);
+    }
+    c.fillStyle = "#ffd43b";
+    for (const id of sel.ids) for (const kf of sel.keyframes[id] || []) {
+      const x = X((kf + 0.5) / FPS), y = Y.pres + LANES.pres / 2;
+      if (x < GUT || x > TLW) continue;
+      c.beginPath(); c.moveTo(x, y - 6); c.lineTo(x + 5, y); c.lineTo(x, y + 6); c.lineTo(x - 5, y); c.closePath(); c.fill();
+    }
+  }
+  // playhead
+  if (t >= a && t <= b) {
+    const x = Math.round(X(t)) + 0.5;
+    c.strokeStyle = "#fff"; c.lineWidth = 1; c.beginPath(); c.moveTo(x, 0); c.lineTo(x, TLH); c.stroke();
+    c.fillStyle = "#fff"; c.beginPath(); c.moveTo(x - 5, 0); c.lineTo(x + 5, 0); c.lineTo(x, 7); c.closePath(); c.fill();
+  }
+  c.textAlign = "left";
+}
+function laneAt(y) {
+  if (y >= Y.comb && y < Y.comb + LANES.comb) return "combined";
+  if (y >= Y.snd && y < Y.snd + LANES.snd) return "audio";
+  if (y >= Y.lip && y < Y.lip + LANES.lip) return "lips";
+  if (y >= Y.qual - 2 && y < Y.qual + LANES.qual + 2) return "qual";
+  return null;
+}
+function wordAt(x, y) {
+  const lane = laneAt(y);
+  if (!lane || lane === "qual" || x < GUT) return null;
+  const t = Tx(x);
+  return S.words[lane].find(w => t >= w.s && t <= Math.max(w.e, w.s + 3 / ((TLW - GUT) / (S.view[1] - S.view[0])))) || null;
+}
+let scrub = false;
+tl.addEventListener("pointerdown", e => {
+  const r = tl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  if (x < GUT) return;
+  const w = wordAt(x, y);
+  if (w) { seek(w.s + 0.001); return; }
+  scrub = true; tl.setPointerCapture(e.pointerId); seek(Tx(x));
+});
+tl.addEventListener("pointermove", e => {
+  const r = tl.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, tip = $("tip");
+  if (scrub) { seek(Tx(clamp(x, GUT, TLW))); tip.style.display = "none"; return; }
+  let html = "";
+  const w = wordAt(x, y);
+  if (w) {
+    const src = { audio: "from sound", lips: "from lips", both: "sound and lips agree" }[w.src] || w.src;
+    html = `<b></b><br>${w.c}% likely right · ${src}` + (w.ca != null ? `<br>sound ${w.ca}% · lips ${w.cl}%` : "") + `<br>${fmt(w.s)} – ${fmt(w.e)}`;
+  } else if (laneAt(y) === "qual" && x >= GUT) {
+    const t = Tx(x), rg = S.words.regions.find(q => t >= q.start && t < q.end);
+    const names = { audio_good: "Sound is good", audio_poor: "Sound is poor (lips can help here)", no_speech: "No speech", no_audio: "No sound track" };
+    if (rg) html = names[rg.label] || rg.label;
+    const mm = S.words.mismatches.find(q => t >= q.start && t < q.end);
+    if (mm) html += `<br>Sound and lips disagree here (${mm.agreement}% agreement)`;
+  }
+  if (!html) { tip.style.display = "none"; return; }
+  tip.innerHTML = html;
+  if (w) tip.querySelector("b").textContent = w.w;
+  tip.style.display = "block";
+  tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, e.clientX + 12) + "px";
+  tip.style.top = (e.clientY - tip.offsetHeight - 10) + "px";
+});
+tl.addEventListener("pointerup", () => { scrub = false; });
+tl.addEventListener("pointerleave", () => { $("tip").style.display = "none"; });
+tl.addEventListener("wheel", e => {
+  e.preventDefault();
+  const r = tl.getBoundingClientRect(), x = e.clientX - r.left, [a, b] = S.view;
+  if (Math.abs(e.deltaX) > Math.abs(e.deltaY) || e.shiftKey) {
+    const d = (e.shiftKey && !e.deltaX ? e.deltaY : e.deltaX) / (TLW - GUT) * (b - a);
+    setView(a + d, b + d);
+  } else zoom(Math.exp(clamp(e.deltaY, -80, 80) * 0.004), Tx(clamp(x, GUT, TLW)));
+}, { passive: false });
+
+/* ------------------------------------------------------------------ main loop */
+function frameLoop() {
+  const t = video.currentTime || 0;
+  if (!video.paused && $("followChk").checked) {
+    const [a, b] = S.view, span = b - a;
+    if (t > b - span * 0.08 || t < a) setView(t - span * 0.1, t - span * 0.1 + span);
+  }
+  if (S.dirty || t !== S.lastT) {
+    const f = curFrame();
+    drawOverlay(f); drawTimeline(t); renderCaption(t);
+    $("time").textContent = `${fmt(t)} / ${fmt(duration())}`;
+    if (f !== S.lastFrame) { S.lastFrame = f; renderKf(); }
+    updateCrop(f);
+    S.lastT = t; S.dirty = false;
+  }
+  updateFaceViews(curFrame());
+  drawViz();
+  requestAnimationFrame(frameLoop);
+}
+
+/* Sound-only files have no picture. A rotating blue and orange landscape follows the sound. */
+const VIZ_COLS = 56, VIZ_ROWS = 26;
+let audioCtx = null, analyser = null, freqBins = null, timeBins = null, vizAngle = 0.55;
+let vizHist = new Float32Array(VIZ_COLS * VIZ_ROWS), vizPushAt = 0;
+function startAudioGraph() {
+  if (analyser || !(window.AudioContext || window.webkitAudioContext)) return;
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const src = audioCtx.createMediaElementSource(video);
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 512;
+    analyser.smoothingTimeConstant = 0.72;
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    freqBins = new Uint8Array(analyser.frequencyBinCount);
+    timeBins = new Uint8Array(analyser.fftSize);
+  } catch (e) {
+    analyser = null;
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+}
+function vizSample(bins, i, n) {
+  if (!bins || !bins.length) return 0;
+  return bins[Math.min(bins.length - 1, Math.floor(i * bins.length / n))] / 255;
+}
+function pushVizRow(level) {
+  const now = performance.now();
+  if (now - vizPushAt < (video.paused ? 90 : 45)) return;
+  vizPushAt = now;
+  for (let r = VIZ_ROWS - 1; r > 0; r--) {
+    for (let c = 0; c < VIZ_COLS; c++) vizHist[r * VIZ_COLS + c] = vizHist[(r - 1) * VIZ_COLS + c];
+  }
+  for (let c = 0; c < VIZ_COLS; c++) {
+    const sample = freqBins ? vizSample(freqBins, c, VIZ_COLS) : 0;
+    const prev = vizHist[VIZ_COLS + c] || 0;
+    const idle = 0.05 + 0.04 * Math.sin(c * 0.45 + vizAngle * 2);
+    const next = video.paused ? Math.max(idle, prev * 0.9) : Math.max(idle, prev * 0.28 + sample * (0.7 + level * 0.6));
+    vizHist[c] = Math.min(1, next);
+  }
+}
+function projectLand(x, y, z, cx, horizon, focal) {
+  const cos = Math.cos(vizAngle), sin = Math.sin(vizAngle);
+  const xr = x * cos - z * sin, zr = x * sin + z * cos;
+  const depth = zr + 3.15;
+  if (depth < 0.45) return null;
+  const scale = focal / depth;
+  return [cx + xr * scale, horizon + (0.42 - y) * scale];
+}
+function drawViz() {
+  const st = S.st;
+  if (!st || !st.open || st.has_video || !(st.rev && st.rev.media > 0)) return;
+  if (audioCtx && audioCtx.state === "suspended" && !video.paused) audioCtx.resume().catch(() => {});
+  const wrap = $("stageWrap"), cv = $("viz"), dpr = window.devicePixelRatio || 1;
+  const W = wrap.clientWidth, H = wrap.clientHeight;
+  if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) {
+    cv.width = Math.round(W * dpr);
+    cv.height = Math.round(H * dpr);
+  }
+  const ctx = cv.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = "#07090c";
+  ctx.fillRect(0, 0, W, H);
+  let level = 0;
+  if (analyser && freqBins && !video.paused) {
+    analyser.getByteFrequencyData(freqBins);
+    if (timeBins) analyser.getByteTimeDomainData(timeBins);
+    for (let i = 0; i < freqBins.length; i++) level += freqBins[i];
+    level /= freqBins.length * 255;
+  } else {
+    if (freqBins) for (let i = 0; i < freqBins.length; i++) freqBins[i] = Math.round(freqBins[i] * 0.82);
+    if (timeBins) for (let i = 0; i < timeBins.length; i++) timeBins[i] = Math.round(128 + (timeBins[i] - 128) * 0.82);
+  }
+  vizAngle += video.paused ? 0.004 : 0.01 + level * 0.03;
+  pushVizRow(level);
+  const cx = W / 2, captionY = H - 16, horizon = H * 0.5;
+  const focal = Math.min(W * 0.46, H * 0.92);
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#05070d");
+  sky.addColorStop(0.45, "#0a1424");
+  sky.addColorStop(1, "#07090c");
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(cx, horizon, 8, cx, horizon, Math.min(W, H) * 0.55);
+  glow.addColorStop(0, `rgba(90, 190, 255, ${0.18 + level * 0.35})`);
+  glow.addColorStop(0.45, `rgba(255, 140, 60, ${0.05 + level * 0.12})`);
+  glow.addColorStop(1, "rgba(7, 9, 12, 0)");
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, W, captionY - 12);
+  ctx.clip();
+  ctx.lineJoin = "round";
+  ctx.lineCap = "round";
+  for (let r = VIZ_ROWS - 1; r >= 0; r--) {
+    const z = (r / (VIZ_ROWS - 1) - 0.5) * 2.5;
+    const fade = 0.28 + 0.72 * (1 - r / VIZ_ROWS);
+    ctx.beginPath();
+    let started = false, peak = 0;
+    for (let c = 0; c < VIZ_COLS; c++) {
+      const x = (c / (VIZ_COLS - 1) - 0.5) * 3.4;
+      const h = vizHist[r * VIZ_COLS + c];
+      peak = Math.max(peak, h);
+      const p = projectLand(x, h * 0.86, z, cx, horizon, focal);
+      if (!p) { started = false; continue; }
+      if (!started) { ctx.moveTo(p[0], p[1]); started = true; }
+      else ctx.lineTo(p[0], p[1]);
+    }
+    const warm = Math.min(1, peak * 1.4);
+    ctx.strokeStyle = `rgba(${Math.round(70 + warm * 185)}, ${Math.round(150 + warm * 40)}, ${Math.round(255 - warm * 120)}, ${0.35 + fade * 0.55})`;
+    ctx.lineWidth = 1 + fade * 1.1;
+    ctx.shadowColor = warm > 0.45 ? "rgba(255, 150, 70, 0.7)" : "rgba(80, 180, 255, 0.65)";
+    ctx.shadowBlur = 6 + fade * 6;
+    ctx.stroke();
+  }
+  ctx.shadowBlur = 0;
+  for (let c = 0; c < VIZ_COLS; c += 2) {
+    ctx.beginPath();
+    let started = false;
+    for (let r = VIZ_ROWS - 1; r >= 0; r--) {
+      const x = (c / (VIZ_COLS - 1) - 0.5) * 3.4;
+      const z = (r / (VIZ_ROWS - 1) - 0.5) * 2.5;
+      const p = projectLand(x, vizHist[r * VIZ_COLS + c] * 0.86, z, cx, horizon, focal);
+      if (!p) { started = false; continue; }
+      if (!started) { ctx.moveTo(p[0], p[1]); started = true; }
+      else ctx.lineTo(p[0], p[1]);
+    }
+    ctx.strokeStyle = "rgba(120, 190, 255, 0.22)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+  for (let c = 1; c < VIZ_COLS - 1; c++) {
+    const h = vizHist[c];
+    if (h < 0.28 || h < vizHist[c - 1] || h < vizHist[c + 1]) continue;
+    const x = (c / (VIZ_COLS - 1) - 0.5) * 3.4;
+    const base = projectLand(x, 0, -1.25, cx, horizon, focal);
+    const tip = projectLand(x, Math.min(0.92, h * 0.95), -1.25, cx, horizon, focal);
+    if (!base || !tip) continue;
+    const beam = ctx.createLinearGradient(base[0], base[1], tip[0], tip[1]);
+    beam.addColorStop(0, "rgba(70, 170, 255, 0)");
+    beam.addColorStop(0.55, "rgba(120, 210, 255, 0.55)");
+    beam.addColorStop(1, h > 0.55 ? "rgba(255, 170, 80, 0.95)" : "rgba(180, 230, 255, 0.9)");
+    ctx.strokeStyle = beam;
+    ctx.lineWidth = 1.4;
+    ctx.shadowColor = h > 0.55 ? "rgba(255, 150, 70, 0.8)" : "rgba(90, 190, 255, 0.8)";
+    ctx.shadowBlur = 8;
+    ctx.beginPath();
+    ctx.moveTo(base[0], base[1]);
+    ctx.lineTo(tip[0], tip[1]);
+    ctx.stroke();
+  }
+  ctx.restore();
+
+  ctx.fillStyle = "#d5dbe3";
+  ctx.font = "13px -apple-system, Segoe UI, system-ui, sans-serif";
+  ctx.textAlign = "center";
+  ctx.fillText(video.paused ? "Sound only. Press Space to play." : "Sound only", cx, captionY);
+}
+window.addEventListener("resize", () => { layoutStage(); layoutTl(); });
+new ResizeObserver(() => { layoutStage(); layoutTl(); }).observe($("stageWrap"));
+document.addEventListener("keydown", e => {
+  if (e.target.matches("input, select, textarea") || $("dlg").open) return;
+  if (e.code === "Space") { e.preventDefault(); togglePlay(); }
+  else if (e.code === "ArrowLeft") { e.preventDefault(); e.shiftKey ? seek(video.currentTime - 1) : stepFrame(-1); }
+  else if (e.code === "ArrowRight") { e.preventDefault(); e.shiftKey ? seek(video.currentTime + 1) : stepFrame(1); }
+  else if (e.code === "Escape" && (S.addMode || S.focusMode)) { S.addMode = S.focusMode = false; S.focusRect = null; S.drag = null; S.dirty = true; renderSide(); }
+});
+
+/* ------------------------------------------------------------------ open dialog */
+const dlg = $("dlg");
+async function browse(dir) {
+  const r = await api("/api/ls" + (dir ? "?dir=" + encodeURIComponent(dir) : ""));
+  const j = await r.json(), list = $("list");
+  $("dirIn").value = j.dir; $("upBtn").disabled = !j.parent; $("upBtn").onclick = () => browse(j.parent);
+  list.textContent = "";
+  if (j.error) { const m = document.createElement("div"); m.className = "msg"; m.textContent = j.error; list.appendChild(m); }
+  for (const d of j.dirs) {
+    const b = document.createElement("button"); b.textContent = "📁  " + d; b.onclick = () => browse(j.dir + "/" + d); list.appendChild(b);
+  }
+  for (const f of j.files) {
+    const b = document.createElement("button"), n = document.createElement("span"), s = document.createElement("small");
+    n.textContent = f.name; s.textContent = f.size > 1e6 ? (f.size / 1e6).toFixed(1) + " MB" : Math.ceil(f.size / 1e3) + " kB";
+    b.append(n, s); b.onclick = () => openFile(j.dir + "/" + f.name); list.appendChild(b);
+  }
+  if (!j.dirs.length && !j.files.length && !j.error) { const m = document.createElement("div"); m.className = "msg"; m.textContent = "No folders or media files here."; list.appendChild(m); }
+}
+async function openFile(path) {
+  const r = await api("/api/open", { path, language: $("langSel").value });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 400 && /not found/.test(j.error || "")) { browse(path); return; }   // it was a folder
+    flash(j.error || "Couldn't open that file."); dlg.close(); return;
+  }
+  dlg.close(); poll();
+}
+function showOpen() { dlg.showModal(); browse($("dirIn").value || ""); }
+$("exitBtn").onclick = async () => {
+  const st = S.st, unsaved = st && st.open && S.words.combined.length && !(st.saved && st.saved.length);
+  let msg = "Close ClearWhisper?";
+  if (st && st.busy) msg = "ClearWhisper is still working (" + st.stage + "). Close it anyway?";
+  else if (unsaved) msg = "The words for this file haven't been saved. Close ClearWhisper anyway?";
+  if (!confirm(msg)) return;
+  video.pause();
+  const r = await api("/api/quit", {}).catch(() => null);
+  if (r && !r.ok) { flash("Couldn't close ClearWhisper."); return; }
+  closed = true;
+  video.removeAttribute("src"); video.load();
+  $("closed").style.display = "flex";
+  document.title = "ClearWhisper (closed)";
+  window.close();   // works only if the browser allows it; otherwise the message stays
+};
+$("openBtn").onclick = showOpen; $("openBtn2").onclick = showOpen;
+$("cancelBtn").onclick = () => dlg.close();
+$("goBtn").onclick = () => openFile($("dirIn").value.trim());
+$("dirIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); openFile($("dirIn").value.trim()); } });
+
+layoutTl(); layoutStage();
+poll().then(() => { if (S.st && S.st.default_language != null) $("langSel").value = S.st.default_language; });
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>

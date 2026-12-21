@@ -1,0 +1,121 @@
+"""Review-window session logic (cwlib/session.py): choosing faces, corrections, saving.
+No recognition models needed; uses the average-face file for the mouth patch outline."""
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from cwlib.face import MEAN_FACE, Track
+from cwlib.pipeline import Models
+from cwlib.session import FADE, MANUAL_BASE, Session, spectrogram
+
+pytestmark = pytest.mark.skipif(not MEAN_FACE.exists(), reason="average-face file not installed")
+
+BASE = np.array([[100.0, 100.0], [140.0, 100.0], [120.0, 125.0], [120.0, 150.0]])
+
+
+def make(tmp_path, spans=((0, 100),), n=200) -> Session:
+    s = Session(tmp_path / "clip.mp4", Models(), "en", tmp_path)
+    for i, (a, b) in enumerate(spans):
+        fr = list(range(a, b))
+        s.tracks.append(Track(id=i, frames=fr, points4=[BASE.copy() for _ in fr], mouth_open=[0.02] * len(fr),
+                              boxes=[(80, 80, 160, 170)] * len(fr)))
+    s.n_frames, s.width, s.height, s.faces_done = n, 320, 240, True
+    return s
+
+
+def test_selection_covers_only_where_the_face_is(tmp_path):
+    s = make(tmp_path)
+    s.select([0])
+    sel = s._selection()
+    assert sel["segments"] == [(0, 100)]
+    assert not np.isnan(sel["quads"][50]).any() and np.isnan(sel["quads"][150]).all()
+    q = sel["quads"][50]  # the patch outline surrounds the mouth point
+    assert q[:, 0].min() < 120 < q[:, 0].max() and q[:, 1].min() < 150 < q[:, 1].max()
+
+
+def test_two_pieces_of_one_person_and_gap_bridging(tmp_path):
+    s = make(tmp_path, spans=((0, 60), (70, 130), (180, 185)))
+    s.select([0, 1, 2])
+    sel = s._selection()
+    assert sel["segments"] == [(0, 130)]              # 10-frame gap bridged, 5-frame piece too short
+    assert sel["owner"][65] == -1 and not np.isnan(sel["pts"][65]).any()
+    assert np.isnan(sel["pts"][182]).all()
+
+
+def test_correction_carries_and_fades(tmp_path):
+    s = make(tmp_path)
+    s.select([0])
+    s.set_keyframe(0, 50, (BASE + [10, 0]).tolist())
+    p = s._selection()["pts"]
+    assert p[50, 3, 0] == pytest.approx(130)
+    assert p[50 + FADE // 5, 3, 0] == pytest.approx(128)
+    assert p[50 + FADE, 3, 0] == pytest.approx(120) and p[0, 3, 0] == pytest.approx(120)
+    s.set_keyframe(0, 80, (BASE + [20, 0]).tolist())
+    assert s._selection()["pts"][65, 3, 0] == pytest.approx(135)   # halfway between the two
+    s.set_keyframe(0, 50, None)
+    s.clear_keyframes(0)
+    assert s._selection()["pts"][65, 3, 0] == pytest.approx(120)
+
+
+def test_changing_the_choice_changes_the_lip_cache_key(tmp_path):
+    s = make(tmp_path)
+    s.select([0])
+    k0 = s._key()
+    s.lip_cache[k0] = [{"word": "hi", "start": 1.0, "end": 1.2, "confidence": 0.5, "source": "lips"}]
+    assert s.words_payload()["lips_read"]
+    s.set_keyframe(0, 10, (BASE + 3).tolist())
+    assert not s.words_payload()["lips_read"]
+    s.set_keyframe(0, 10, None)
+    assert s.words_payload()["lips"][0]["c"] == 50.0
+
+
+def test_hand_placed_face(tmp_path):
+    s = make(tmp_path)
+    tid = s.add_manual(20, 200.0, 120.0)
+    assert tid == MANUAL_BASE and s.selected == [tid]
+    sel = s._selection()
+    assert sel["segments"] == [(0, 200)]                             # one point set: whole file
+    assert sel["pts"][150, 3] == pytest.approx([200, 120])
+    assert np.linalg.norm(sel["pts"][0, 0] - sel["pts"][0, 1]) == pytest.approx(40)   # sized like the tracked face
+    s.set_keyframe(tid, 120, (s.manual[tid][20] + [50, 0]).tolist())
+    sel = s._selection()
+    assert sel["segments"] == [(20, 121)] and sel["pts"][70, 3, 0] == pytest.approx(225)
+    s.clear_keyframes(tid)
+    assert tid not in s.manual and s.selected == []
+
+
+def test_save_does_not_replace_other_files_unasked(tmp_path):
+    s = make(tmp_path)
+    s.audio_words = [{"word": "hello", "start": 0.0, "end": 0.4, "confidence": 0.9, "source": "audio"}]
+    (tmp_path / "clip.txt").write_text("reference\n")
+    with pytest.raises(FileExistsError):
+        s.save()
+    assert (tmp_path / "clip.txt").read_text() == "reference\n"
+    s.save(overwrite=True)
+    assert (tmp_path / "clip.txt").read_text() == "hello\n"
+    s.save()                                                         # its own files: no question
+
+
+def test_spectrogram_shape_and_peak():
+    t = np.arange(16000) / 16000
+    img, dt = spectrogram(np.sin(2 * np.pi * 2000 * t).astype(np.float32))
+    assert img.shape[0] == 257 and dt == 0.01 and abs(img.shape[1] - 100) <= 2
+    assert abs(int(img[:, 50].argmax()) - 64) <= 1                   # 2 kHz of 8 kHz -> row 64 of 256
+
+
+def test_default_choice_joins_pieces_of_the_same_face_only(tmp_path):
+    s = make(tmp_path, spans=((0, 40), (50, 150), (60, 90)))    # 0 and 1: same place, never together; 2 overlaps 1
+    assert s._default_selection() == [0, 1]
+    s.tracks[0].boxes = [(250, 80, 330, 170)] * 40              # now somewhere else: a different person
+    assert s._default_selection() == [1]
+
+
+def test_small_faces_are_flagged_and_focus_area_is_checked(tmp_path):
+    s = make(tmp_path, spans=((0, 100), (0, 100)))
+    s.tracks[1].boxes = [(200, 80, 228, 115)] * 100                 # 28 px wide
+    faces = {f["id"]: f for f in s.faces_payload()["faces"]}
+    assert faces[0]["small"] is False and faces[0]["width"] == 80
+    assert faces[1]["small"] is True and faces[1]["width"] == 28
+    with pytest.raises(ValueError):
+        s.focus(10, 10, 30, 30)                                      # far too small an area

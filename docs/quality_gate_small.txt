@@ -1,0 +1,8 @@
+Quality gate check, Whisper small
+
+  folder                           good   poor  no_sp    right in good right in poor
+  data/synthetic/clean              95%     2%     3%      100.0% (98)             -
+  data/synthetic/babble_+5dB        95%     3%     2%       98.0% (98)             -
+  data/synthetic/babble_-5dB         3%    95%     2%        66.7% (3)    43.3% (67)
+  data/real/clean                   59%    11%    29%     94.0% (1671)    74.2% (89)
+  data/real/poor_audio              51%    12%    36%     90.2% (1424)   56.3% (158)

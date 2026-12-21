@@ -1,0 +1,29 @@
+whisper model: small   fit words: 5887   test words: 6482
+saved: models/confidence_small.json
+
+Held-out clips. ECE = average gap between stated and actual % right (0 = honest).
+  condition                  words  right    raw  platt  model  ECE raw ECE platt ECE model
+  grid/s1                       77  79.2%  69.9%  82.9%  79.8%    0.147     0.061     0.063
+  grid/s4                      126  93.7%  78.5%  86.6%  87.6%    0.152     0.075     0.080
+  real/clean                  2947  92.5%  86.7%  90.7%  92.1%    0.066     0.018     0.017
+  real/poor_audio             2545  87.4%  83.0%  88.9%  88.1%    0.065     0.029     0.017
+  synthetic/babble_+0dB        162  71.6%  73.6%  84.8%  73.3%    0.051     0.165     0.077
+  synthetic/babble_+10dB       159  94.3%  89.2%  92.3%  93.7%    0.055     0.042     0.036
+  synthetic/babble_+5dB        161  93.2%  86.2%  90.7%  90.2%    0.076     0.049     0.054
+  synthetic/babble_-5dB        145  34.5%  55.2%  75.5%  39.0%    0.254     0.411     0.075
+  synthetic/clean              160  98.1%  91.4%  93.2%  95.2%    0.067     0.053     0.031
+  ALL                         6482  88.8%  84.0%  89.5%  88.7%    0.059     0.023     0.009
+
+log-loss (lower is better): raw 0.328  platt 0.287  model 0.269
+
+Model weights (standardised features; positive = more likely right):
+  logit_p           +0.946
+  log_dur           +0.435
+  seg_avg_logprob   +0.340
+  logit_x_snr       +0.299
+  seg_no_speech     -0.244
+  logit_p_nbr_min   +0.234
+  word_snr          -0.232
+  clip_snr          +0.191
+  n_chars           -0.117
+  seg_compression   -0.019

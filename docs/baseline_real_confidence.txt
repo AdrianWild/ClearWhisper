@@ -1,0 +1,31 @@
+model: small   data: data/real
+calibration fitted on 4927 words: a=0.423 b=1.415  -> calibration.small.ami.json
+
+Held-out half (not used for fitting):
+  condition           WER  words   right  stated  ECE raw  ECE cal
+  clean             24.9%   2947   92.5%   86.7%    0.066    0.012
+  poor_audio        38.9%   2545   87.4%   83.0%    0.065    0.037
+  ALL               31.9%   5492   90.1%   85.0%    0.065    0.022
+
+Reliability, held-out, raw confidence:
+    0- 10%     79 words  stated   5.0%  actually right  63.3%
+   10- 20%     74 words  stated  15.2%  actually right  63.5%
+   20- 30%     99 words  stated  25.4%  actually right  61.6%
+   30- 40%    133 words  stated  35.2%  actually right  70.7%
+   40- 50%    165 words  stated  45.4%  actually right  73.9%
+   50- 60%    217 words  stated  55.1%  actually right  71.0%
+   60- 70%    275 words  stated  65.2%  actually right  80.7%
+   70- 80%    358 words  stated  75.1%  actually right  83.5%
+   80- 90%    520 words  stated  85.6%  actually right  84.6%
+   90-100%   3572 words  stated  97.8%  actually right  96.9%
+
+Reliability, held-out, calibrated confidence:
+   10- 20%      2 words  stated  16.6%  actually right 100.0%
+   20- 30%      5 words  stated  26.5%  actually right  80.0%
+   30- 40%      6 words  stated  35.0%  actually right  66.7%
+   40- 50%     15 words  stated  45.8%  actually right  66.7%
+   50- 60%     36 words  stated  55.8%  actually right  55.6%
+   60- 70%     96 words  stated  65.8%  actually right  63.5%
+   70- 80%    361 words  stated  76.2%  actually right  70.4%
+   80- 90%   1166 words  stated  85.7%  actually right  80.0%
+   90-100%   3805 words  stated  95.7%  actually right  96.3%

@@ -1,0 +1,42 @@
+ClearWhisper licence
+
+Copyright (c) 2026 ECLECTIC DESIGNS Inc
+https://Eclecticdesigns.ca
+
+This licence covers the ClearWhisper files in this repository, except
+`third_party/` and except any file that carries its own licence notice.
+It is the permission to use that code. It is not a warranty, and it is
+not legal advice.
+
+1. Non-commercial use
+
+You may use, copy, modify, and share those files for personal use, private
+study, and research that is not sold and not done for a paying client.
+
+2. Commercial use needs a paid licence
+
+Any other use needs a paid licence from ECLECTIC DESIGNS Inc, granted in
+writing, before the use starts. That includes use in a business, use
+inside a company, selling the software or a product that includes it,
+and offering it, or its output, as a service someone is paid to provide.
+
+There is no commercial right until that licence is granted. To ask for
+one, contact https://Eclecticdesigns.ca. The price and the other
+terms are whatever ECLECTIC DESIGNS Inc agrees in writing.
+
+3. A payment covers this code only
+
+A paid licence covers ClearWhisper's own code. It does not change the
+licences of third-party code. faster-whisper is MIT. The Auto-AVSR code
+in `third_party/auto_avsr` is Apache-2.0. MediaPipe, wav2vec2-base-960h,
+and SpeechBrain ECAPA are Apache-2.0.
+
+The lip-reading weights inherit the terms of their training data (LRS2,
+LRS3, VoxCeleb2, AVSpeech), which are largely research-only. Paying the
+copyright holder does not make those weights legal to use in a commercial
+product. See `docs/DATA_SOURCES.md`.
+
+4. No other rights
+
+Anything this licence does not allow is reserved. These terms do not let
+you pass on a commercial right to anyone else.

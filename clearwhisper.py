@@ -1,0 +1,201 @@
+#!/usr/bin/env python3
+"""ClearWhisper: video (or audio) file -> transcript + per-word timing/confidence stream.
+
+Uses the sound when it is usable, reads lips when it isn't (or isn't there), and
+combines the two word by word.
+
+Outputs (next to the input, or in --out-dir), chosen with --formats:
+  <name>.txt            transcript, one line per pause-separated phrase
+  <name>.words.jsonl    one JSON object per word:
+      word, start, end    seconds from the start of the file
+      confidence          estimated chance (%) the word is right (calibrated)
+      confidence_audio / confidence_lips   each source's own estimate, when used
+      confidence_raw      the recogniser's raw probability (%)
+      source              "audio", "lips" or "both"
+      speaker             S1, S2, ... (with --speakers)
+      face_track          on-screen face the word was lip-read from / linked to
+      aligned             word time refined by forced alignment (audio, English)
+  <name>.quality.jsonl  stretches labelled audio_good / audio_poor / no_speech /
+                        no_audio, plus "mismatch" records where sound and lips
+                        confidently disagree (possible dubbing / lip-sync fake)
+  <name>.vtt / .srt     subtitles (WebVTT with per-word timing tags)
+  <name>.ctm            NIST CTM with confidence column
+
+Exit codes: 0 ok, 1 bad input, 3 nothing usable (no sound and no readable face).
+
+ClearWhisper's own code is free for non-commercial use. Commercial use needs
+a paid licence from the copyright holder. See LICENSE.
+
+Lip reading uses Auto-AVSR weights whose training data is research-only; see
+docs/DATA_SOURCES.md. A paid ClearWhisper licence does not clear those terms.
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(ROOT))
+
+# Offline by default: models come from the local cache (fill it once with
+# tools/setup_models.py). Must be set before Hugging Face libraries are imported.
+# --online lets missing models download.
+if "--online" not in sys.argv:
+    for _k in ("HF_HUB_OFFLINE", "TRANSFORMERS_OFFLINE", "HF_HUB_DISABLE_TELEMETRY", "HF_DATASETS_OFFLINE"):
+        os.environ.setdefault(_k, "1")
+
+from cwlib.asr import has_audio_stream  # noqa: E402
+from cwlib.outputs import WRITERS, write_all  # noqa: E402
+from cwlib.pipeline import Models, audio_path, has_video_stream, lip_path, video_duration  # noqa: E402
+
+# re-exported for older tools
+from cwlib.asr import load_audio, load_model, transcribe, transcribe_words  # noqa: E402,F401
+import math  # noqa: E402
+
+LIP_MODEL = ROOT / "models" / "auto_avsr" / "vsr_trlrs2lrs3vox2avsp_base.pth"
+POOR_SECONDS_FOR_LIPS = 2.0
+
+
+def apply_calibration(p: float, cal: dict) -> float:
+    """Platt scaling on the logit of the raw probability (used by tools/eval_confidence.py)."""
+    p = min(max(p, 1e-6), 1 - 1e-6)
+    return 1 / (1 + math.exp(-(cal["a"] * math.log(p / (1 - p)) + cal["b"])))
+
+
+def log(msg: str, quiet: bool):
+    if not quiet:
+        print(msg, file=sys.stderr)
+
+
+def main() -> int:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("video", type=Path)
+    p.add_argument("--model", default="small", help="Whisper size: tiny/base/small/medium/large-v3 (default small)")
+    p.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English only)")
+    p.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
+    p.add_argument("--compute-type", default="int8")
+    p.add_argument("--lips", choices=["auto", "on", "off"], default="auto",
+                   help="auto: lip-read when there is no sound or >2 s of poor sound (default); "
+                        "on: always (also enables sound/lips mismatch checks); off: never")
+    p.add_argument("--speakers", action="store_true", help="label who said each word (S1, S2, ...)")
+    p.add_argument("--separate", action="store_true",
+                   help="keep the on-screen face's voice and reduce other sound before transcribing "
+                        "(VisualVoice; off by default)")
+    p.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
+    p.add_argument("--formats", default="txt,jsonl,quality",
+                   help=f"comma list from: {','.join(WRITERS)} (default txt,jsonl,quality)")
+    p.add_argument("--out-dir", type=Path, default=None)
+    p.add_argument("--quiet", action="store_true")
+    p.add_argument("--online", action="store_true",
+                   help="allow downloading missing models (default: offline, local models only)")
+    args = p.parse_args()
+
+    src: Path = args.video
+    if not src.is_file():
+        print(f"error: {src} not found", file=sys.stderr)
+        return 1
+    formats = [f.strip() for f in args.formats.split(",") if f.strip()]
+    bad = [f for f in formats if f not in WRITERS]
+    if bad:
+        print(f"error: unknown format(s) {bad}; choose from {list(WRITERS)}", file=sys.stderr)
+        return 1
+    out_dir = args.out_dir or src.parent
+    out_dir.mkdir(parents=True, exist_ok=True)
+    t_start = time.time()
+    models = Models(whisper_size=args.model, device=args.device, compute_type=args.compute_type)
+
+    has_audio, has_video = has_audio_stream(src), has_video_stream(src)
+    audio_words, regions, audio = [], [], None
+    if has_audio:
+        prepared = None
+        if args.separate:
+            from cwlib.asr import load_audio
+            from cwlib.separate import available, separate_main_face
+            if not has_video or not available():
+                log("note: --separate needs a picture and the VisualVoice weights; using the original sound",
+                    args.quiet)
+            else:
+                prepared = separate_main_face(src, load_audio(src))
+                log("sound: separated the on-screen face's voice", args.quiet)
+        audio_words, regions, info, audio = audio_path(src, models, args.language, align=not args.no_align,
+                                                       audio=prepared)
+        log(f"sound: {len(audio_words)} words, language {info.language} ({info.language_probability:.0%})",
+            args.quiet)
+    else:
+        regions = [{"start": 0.0, "end": round(video_duration(src), 2), "label": "no_audio"}]
+        log("sound: none (no audio track)", args.quiet)
+
+    poor = sum(r["end"] - r["start"] for r in regions if r["label"] in ("audio_poor", "no_audio"))
+    want_lips = has_video and args.lips != "off" and (args.lips == "on" or poor >= POOR_SECONDS_FOR_LIPS)
+    lip_words, mismatches = [], []
+    if want_lips and not LIP_MODEL.exists():
+        log(f"note: lip-reading model not found at {LIP_MODEL}; skipping lips", args.quiet)
+        want_lips = False
+    if want_lips:
+        lip_words, linfo = lip_path(src, models)
+        log(f"lips: {len(lip_words)} words (face found in {linfo['coverage']:.0%} of frames, "
+            f"{linfo['faces']} face track(s))", args.quiet)
+
+    if lip_words and audio_words:
+        from cwlib.fusion import fuse
+        words, mismatches = fuse(audio_words, lip_words, regions)
+    elif lip_words:
+        words = lip_words
+    else:
+        words = audio_words
+    if lip_words and words:
+        from cwlib.choose import choose
+        words = choose(words, lip_words)
+
+    if args.speakers and audio is not None and words:
+        from cwlib.speakers import label_words
+        audio_based = [w for w in words if w["source"] != "lips"]
+        labels = label_words(audio, audio_based)
+        for w, l in zip(audio_based, labels):
+            w["speaker"] = l
+        if has_video:
+            from cwlib.face import track_faces
+            from cwlib.speakers import link_faces
+            tracks, n, frames = track_faces(src)
+            links = link_faces(audio_based, labels, tracks, n, audio=audio, frames=frames)
+            for w in audio_based:
+                if w.get("speaker") in links and "face_track" not in w:
+                    w["face_track"] = links[w["speaker"]]
+        for w in words:  # lip-only words: speaker linked to their face, if any
+            if w["source"] == "lips" and "speaker" not in w:
+                w["speaker"] = next((s for s, t in (links if has_video else {}).items()
+                                     if t == w.get("face_track")), None)
+
+    if not words and not has_audio:
+        log("error: no sound track and no readable face", args.quiet)
+        write_all(out_dir, src.stem, formats, [], regions, [])
+        return 3
+
+    paths = write_all(out_dir, src.stem, formats, words, regions, mismatches)
+    counts = {s: sum(w["source"] == s for w in words) for s in ("audio", "lips", "both")}
+    log(f"{len(words)} words ({counts['audio']} sound, {counts['lips']} lips, {counts['both']} both), "
+        f"{len(mismatches)} mismatch flag(s), {time.time() - t_start:.0f}s", args.quiet)
+    for pth in paths:
+        log(f"wrote {pth}", args.quiet)
+    return 0
+
+
+def _offline_miss(e: BaseException) -> bool:
+    msg = f"{type(e).__name__}: {e}"
+    return any(k in msg for k in ("LocalEntryNotFound", "offline mode", "HF_HUB_OFFLINE",
+                                  "Cannot find an appropriate cached snapshot", "cached snapshot"))
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except Exception as e:  # noqa: BLE001
+        if "--online" not in sys.argv and _offline_miss(e):
+            print(f"error: a model isn't in the local cache ({type(e).__name__}).\n"
+                  "Run  .venv/bin/python tools/setup_models.py  once with Internet access, "
+                  "or rerun with --online.", file=sys.stderr)
+            sys.exit(2)
+        raise

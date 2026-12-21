@@ -1,0 +1,6 @@
+Speaker labels on data/real/clean (held-out half, 21 clips, 2715 matched words)
+  distance threshold tuned on the other half: 0.8
+  words with the right speaker: 91.7%   (all-one-speaker baseline: 66.6%)
+  clips where the number of speakers (with >= 5 words) was right: 76%
+  speakers per clip, actual vs found (mean): 2.4 vs 2.2
+  (scored with a strict one-to-one match of found speakers to real ones)

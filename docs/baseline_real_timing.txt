@@ -1,0 +1,9 @@
+model: small   data: data/real   clips: 84
+error = ClearWhisper time minus reference time (negative = too early)
+
+  start, all words       n=9431  median -0.040s  |median| 0.050s  90th pct |err| 0.405s  within 0.1s 67.6%
+  end, all words         n=9431  median -0.045s  |median| 0.055s  90th pct |err| 0.505s  within 0.1s 66.5%
+  start, first word      n=  43  median -0.315s  |median| 0.315s  90th pct |err| 0.369s  within 0.1s  7.0%
+  end, last word         n=  36  median -0.212s  |median| 0.230s  90th pct |err| 0.630s  within 0.1s 22.2%
+  start, middle words    n=9352  median -0.040s  |median| 0.050s  90th pct |err| 0.405s  within 0.1s 67.8%
+  end, middle words      n=9352  median -0.045s  |median| 0.055s  90th pct |err| 0.505s  within 0.1s 66.7%

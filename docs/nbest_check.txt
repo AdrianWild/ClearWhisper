@@ -1,0 +1,7 @@
+Alternate-word check
+
+  data/grid/s1: 36 matched words, 15 wrong, 1 of those wrong words are in the sound alternates, 1 are in the sound or lip alternates
+  data/real/clean: 579 matched words, 92 wrong, 9 of those wrong words are in the sound alternates, 15 are in the sound or lip alternates
+  data/real/poor_audio: 554 matched words, 162 wrong, 19 of those wrong words are in the sound alternates, 24 are in the sound or lip alternates
+
+  all: 269 wrong words, 40 recoverable (15%) from alternates
