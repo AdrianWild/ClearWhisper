@@ -72,6 +72,12 @@ class Models:
             self._cache["lips"] = LipReader()
         return self._cache["lips"]
 
+    def zh_lip_reader(self):
+        if "lips_zh" not in self._cache:
+            from .vsr_zh import ZhLipReader
+            self._cache["lips_zh"] = ZhLipReader()
+        return self._cache["lips_zh"]
+
     def lip_conf(self):
         if "lconf" not in self._cache:
             from .vsr import VSR_FEATURES
@@ -115,8 +121,13 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
     return words, regions, info, audio
 
 
-def lip_path(path, models: Models, min_coverage: float = 0.3):
-    """Lip-read the main face. Returns (words, info dict)."""
+def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | None = "en"):
+    """Lip-read the main face. Returns (words, info dict).
+
+    English uses Auto-AVSR and the fitted lip confidence. Chinese uses the
+    CNVSRC reader and that model's own token probability. Other languages
+    are not lip-read.
+    """
     from .face import main_track, mouth_crops, speaking_score, track_faces
     from .vsr import lip_read_track, vsr_word_features
 
@@ -127,10 +138,12 @@ def lip_path(path, models: Models, min_coverage: float = 0.3):
         return [], info
     crops = mouth_crops(frames, m)
     motion = speaking_score(m, n)
-    words = lip_read_track(models.lip_reader(), crops, motion)
+    chinese = language == "zh"
+    reader = models.zh_lip_reader() if chinese else models.lip_reader()
+    words = lip_read_track(reader, crops, motion)
     seen = np.zeros(n, dtype=bool)
     seen[np.array(m.frames)] = True
-    cm = models.lip_conf()
+    cm = None if chinese else models.lip_conf()
     feats = vsr_word_features(words, seen, motion)
     probs = cm.predict(feats) if (cm and words) else [w["p_dec_mean"] for w in words]
     out = []

@@ -353,7 +353,7 @@ The open question from Phase 1, which languages to support, is answered for this
 | English | `en` | 5.4% words wrong (46 of 852) | On, when the picture and the English model are there | Fitted English scores |
 | Spanish | `es` | 5.5% words wrong (57 of 1030) | Off | Whisper's own word probability |
 | Russian | `ru` | 8.9% words wrong (71 of 801) | Off | Whisper's own word probability |
-| Chinese | `zh` | 9.0% characters wrong (137 of 1525) | Off | Whisper's own word probability |
+| Chinese | `zh` | 9.0% characters wrong (137 of 1525) | Lips row only; the sound transcript is kept | Whisper's own word probability |
 | French | `fr` | 20.1% words wrong (206 of 1026) | Off | Whisper's own word probability |
 | Arabic | `ar` | 35.3% words wrong (269 of 762) | Off | Whisper's own word probability |
 | Hindi | `hi` | 56.4% words wrong (582 of 1032) | Off | Whisper's own word probability |
@@ -366,4 +366,4 @@ The sound-only landscape was reading the browser playback rate, 44.1 or 48 kHz, 
 
 `pytest tests -q` passed 31 tests after these changes. The licence lock discussed for the language packs has not been built.
 
-The review-window pictures and the landscape animation in the README were taken again from this window, so they show the ECLECTIC DESIGNS mark, the “by ECLECTIC DESIGNS Inc.” line, and the language menu. The new Chinese picture is Ying Li speaking Henan Chinese, with the menu set to Chinese. The words come back in Chinese. Opening a file in another language no longer starts the English lip reader. The sound-only landscape in those pictures uses the 0–8 kHz band.
+The review-window pictures and the landscape animation in the README were taken again from this window, so they show the ECLECTIC DESIGNS mark, the “by ECLECTIC DESIGNS Inc.” line, and the language menu. The new Chinese picture is Ying Li speaking Henan Chinese, with the menu set to Chinese. The words come back in Chinese. Opening a file in Spanish, Russian, French, Arabic, or Hindi no longer starts the English lip reader. Chinese uses its own lip reader, and those lip words stay in the Lips row. The sound-only landscape in those pictures uses the 0–8 kHz band.

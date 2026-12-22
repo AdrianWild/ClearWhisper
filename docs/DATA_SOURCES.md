@@ -93,6 +93,7 @@ These stay in `data/raw/` and are not in git. The pictures made from them are in
 | Silero VAD (bundled with faster-whisper) | speech detection | MIT | github.com/snakers4/silero-vad |
 | MediaPipe Face Landmarker | face tracking, mouth points | Apache-2.0 | storage.googleapis.com/mediapipe-models |
 | Auto-AVSR `vsr_trlrs2lrs3vox2avsp_base.pth` | lip reading | Code Apache-2.0; **weights inherit training-data terms** (LRS2 & LRS3: BBC/TED, research-only; VoxCeleb2; AVSpeech) | github.com/mpc001/auto_avsr (Google Drive); downloaded from huggingface.co/PLB/vsr_trlrs2lrs3vox2avsp_base, MD5 49f770f2… matches the README's published prefix 49f77 |
+| CNVSRC 2023 multi-speaker baseline `model_avg_last5_cncvs_cnvsrc-multi.pth` | Chinese lip reading | Code and weights: non-commercial, comparative or benchmarking use. Published multi-speaker score: 58.37% characters wrong. | github.com/DataoceanAI/CNVSRC2023Baseline, commit `91f85db`; weights from huggingface.co/DataoceanAI/CNVSRC2023Baseline |
 | SpeechBrain spkrec-ecapa-voxceleb | voiceprints for speaker labels | Apache-2.0 (trained on VoxCeleb) | huggingface.co/speechbrain/spkrec-ecapa-voxceleb |
 | SpeechBrain metricgan-plus-voicebank | noise-removal experiment only | Apache-2.0 | huggingface.co/speechbrain/metricgan-plus-voicebank |
 

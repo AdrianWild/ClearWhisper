@@ -5,6 +5,9 @@
   third_party/auto_avsr/                          Auto-AVSR code (Apache-2.0), pinned commit
   models/auto_avsr/vsr_trlrs2lrs3vox2avsp_base.pth  lip-reading weights (~1 GB; research-only
                                                   training data, see docs/DATA_SOURCES.md)
+  third_party/cnvsrc/                             Chinese lip-reading code (non-commercial)
+  models/cnvsrc/model_avg_last5_cncvs_cnvsrc-multi.pth
+                                                  Chinese lip-reading weights (~1 GB)
   models/auto_avsr/20words_mean_face.npy          average face used for mouth alignment
   models/light_asd/pretrain_AVA_CVPR.model        Light-ASD active-speaker weights (MIT)
   third_party/VisualVoice/                        VisualVoice code (CC BY-NC), pinned commit
@@ -36,6 +39,11 @@ AUTO_AVSR_REPO = "https://github.com/mpc001/auto_avsr.git"
 AUTO_AVSR_COMMIT = "182b628"
 VSR_URL = "https://huggingface.co/PLB/vsr_trlrs2lrs3vox2avsp_base/resolve/main/vsr_trlrs2lrs3vox2avsp_base.pth"
 VSR_MD5_PREFIX = "49f77"
+CNVSRC_REPO = "https://github.com/DataoceanAI/CNVSRC2023Baseline.git"
+CNVSRC_COMMIT = "91f85db4dcb8f7036d662e1538ce7c8a9c8a7804"
+ZH_VSR_URL = ("https://huggingface.co/DataoceanAI/CNVSRC2023Baseline/resolve/main/"
+              "model_avg_last5_cncvs_cnvsrc-multi.pth")
+ZH_VSR_SHA256 = "2bb457b96935efb8505c2386e64f61f1f55293d70de311a61fd35210a5ecfd85"
 ASD_URL = "https://github.com/Junhua-Liao/Light-ASD/raw/main/weight/pretrain_AVA_CVPR.model"
 ASD_SHA256 = "d44bc3ea7baa8e0946fa3921311714a630ed8b90a1928fab0dbe30d918909317"
 VV_REPO = "https://github.com/facebookresearch/VisualVoice.git"
@@ -128,6 +136,20 @@ def main() -> None:
         sys.exit(f"lip-reading weights checksum {digest} doesn't match published prefix {VSR_MD5_PREFIX}; "
                  f"moved aside to {w.with_suffix('.bad')}")
     print(f"ok: lip-reading weights md5 {digest}")
+
+    zh_repo = ROOT / "third_party/cnvsrc"
+    if not zh_repo.exists():
+        subprocess.run(["git", "clone", "-q", CNVSRC_REPO, str(zh_repo)], check=True)
+        subprocess.run(["git", "-C", str(zh_repo), "checkout", "-q", CNVSRC_COMMIT], check=True)
+    zh_w = ROOT / "models/cnvsrc/model_avg_last5_cncvs_cnvsrc-multi.pth"
+    if not zh_w.exists():
+        fetch(ZH_VSR_URL, zh_w)
+    zh_digest = hashlib.sha256(zh_w.read_bytes()).hexdigest()
+    if zh_digest != ZH_VSR_SHA256:
+        zh_w.rename(zh_w.with_suffix(".bad"))
+        sys.exit(f"Chinese lip-reading weights checksum {zh_digest} doesn't match {ZH_VSR_SHA256}; "
+                 f"moved aside to {zh_w.with_suffix('.bad')}")
+    print(f"ok: Chinese lip-reading weights sha256 {zh_digest}")
 
 
 if __name__ == "__main__":

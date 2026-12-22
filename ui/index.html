@@ -132,7 +132,7 @@ dialog::backdrop { background: #000a; }
   </a>
   <button id="openBtn">Open file…</button>
   <label id="langLabel">Language
-    <select id="langSel" title="The transcript uses this language. Lip reading stays English only.">
+    <select id="langSel" title="The transcript uses this language. Lip reading runs for English and Chinese.">
       <option value="">Detect automatically</option>
       <option value="en" selected>English</option>
       <option value="ar">Arabic</option>
@@ -224,7 +224,7 @@ dialog::backdrop { background: #000a; }
       <span class="sp" style="flex:1"></span>
       <button id="cancelBtn">Cancel</button>
     </div>
-    <p class="hint">The language beside Open file is the one used for this file. Lip reading only works for English. Paste a full path above to open a file directly.</p>
+    <p class="hint">The language beside Open file is the one used for this file. Lip reading works for English and Chinese. Paste a full path above to open a file directly.</p>
   </div>
 </dialog>
 
@@ -462,16 +462,17 @@ function renderSide() {
     $("focusBtn").className = S.focusMode ? "on" : "";
     $("focusBtn").textContent = S.focusMode ? "Drag a box around head and shoulders…" : "Focus on an area";
     const lb = $("lipsBtn"), li = $("lipsInfo");
-    const english = !st || !st.language || st.language === "en";
-    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy && english;
+    const canRead = !st || !st.language || st.language === "en" || st.language === "zh";
+    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy && canRead;
     lb.disabled = !can || (sel && sel.lipsRead);
     lb.textContent = sel && sel.lipsRead && ids.length ? "Lips read ✓" : "Read lips";
     if (!st || !st.open) li.textContent = "";
-    else if (st.language && st.language !== "en") li.textContent = "Lip reading is English only. This file is " + langName(st.language) + ".";
+    else if (st.language && st.language !== "en" && st.language !== "zh") li.textContent = "Lip reading is English and Chinese only. This file is " + langName(st.language) + ".";
     else if (st.has_video && st.faces_done && !st.lips_available) li.textContent = "The lip-reading model isn't installed, so only sound is shown.";
     else if (st.faces_done && !ids.length && F && F.faces.length) li.textContent = "Pick a face to read its lips.";
     else if (ids.length && sel && !sel.segments.length) li.textContent = "That face is on screen too briefly to read.";
     else if (ids.length && sel && !sel.lipsRead && !busy) li.textContent = "This choice hasn't been read yet. Press Read lips.";
+    else if (ids.length && sel && sel.lipsRead && st.language === "zh") li.textContent = "The Lips row shows this face. The transcript keeps the words from the sound.";
     else if (ids.length && sel && sel.lipsRead) li.textContent = "The Lips row shows this face. Change the face or the patch to read again.";
     else li.textContent = "";
     $("saveBtn").disabled = !(st && st.open && !busy && S.words.combined.length);

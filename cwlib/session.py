@@ -292,7 +292,7 @@ class Session:
             if not listed:
                 self.notes.append("No face was found in the picture. If you can see one, use Focus on an area "
                                   "and drag a box around the head and shoulders.")
-            elif not LIP_MODEL.exists():
+            elif not self._lip_model_ready():
                 self.notes.append("Lip-reading model not installed (run tools/setup_models.py); showing sound only.")
             else:
                 # Start with the face that is on screen longest (as clearwhisper.py does),
@@ -304,8 +304,10 @@ class Session:
                 self._bump("sel")
                 if self._lips_allowed():
                     self._read_lips()
+                    if self.language_found == "zh":
+                        self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
                 else:
-                    self.notes.append("Lip reading is English only, so this mouth was not read.")
+                    self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
 
     def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None):
         """Run the face tracker over the file, on the whole picture or on one area of
@@ -404,22 +406,30 @@ class Session:
                 self.selected = [max(new, key=lambda t: len(t.frames)).id]
             for k in ("faces", "sel", "words"):
                 self.rev[k] += 1
-        if new and LIP_MODEL.exists() and self._lips_allowed() and self._selection()["segments"]:
+        if new and self._lip_model_ready() and self._lips_allowed() and self._selection()["segments"]:
             self._read_lips()
 
+    def _lip_model_ready(self) -> bool:
+        if self.language_found == "zh":
+            from .vsr_zh import available
+            return available()
+        return LIP_MODEL.exists()
+
     def _lips_allowed(self) -> bool:
-        """The lip reader is an English model. A silent picture has no language yet, so it can still be read."""
-        return self.language_found in (None, "en")
+        """English and Chinese each have a lip reader. A silent picture has no language yet, so the English reader can still run."""
+        if self.language_found == "zh":
+            return self._lip_model_ready()
+        return self.language_found in (None, "en") and LIP_MODEL.exists()
 
     def read_lips(self):
         if not self.faces_done:
             raise ValueError("faces haven't been found yet")
-        if not LIP_MODEL.exists():
+        if not self._lip_model_ready():
             raise ValueError("lip-reading model not installed (run tools/setup_models.py)")
         if not self.selected:
             raise ValueError("pick a face first")
         if not self._lips_allowed():
-            raise ValueError("lip reading is English only")
+            raise ValueError("lip reading is English and Chinese only")
         self._start(self._read_lips)
 
     def _read_lips(self):
@@ -450,8 +460,9 @@ class Session:
                 self._set("Cropping the mouth", i / last)
 
         self._set("Reading lips", 0.0)
-        reader = self.models.lip_reader()
-        cm = self.models.lip_conf()
+        chinese = self.language_found == "zh"
+        reader = self.models.zh_lip_reader() if chinese else self.models.lip_reader()
+        cm = None if chinese else self.models.lip_conf()
         total = sum(b - a for a, b in segs)
         done, out = 0, []
         for (a, b), c in zip(segs, crops):
@@ -672,7 +683,7 @@ class Session:
                     "progress": self.progress, "error": self.error, "notes": list(self.notes),
                     "rev": dict(self.rev), "duration": self.duration, "has_audio": self.has_audio,
                     "has_video": self.has_video, "faces_done": self.faces_done,
-                    "lips_available": LIP_MODEL.exists(), "language": self.language_found,
+                    "lips_available": self._lip_model_ready(), "language": self.language_found,
                     "saved": list(self.saved)}
 
     def faces_payload(self) -> dict:
@@ -720,6 +731,12 @@ class Session:
     def combined(self):
         """(words, mismatches) for the current selection."""
         lips = self._lip_words()
+        # Chinese lip words stay in the Lips row. Mixing them into the sound
+        # transcript would replace usable Chinese with a much weaker reading.
+        if self.language_found == "zh":
+            if lips and not self.audio_words:
+                return lips, []
+            return self.audio_words, []
         if lips and self.audio_words:
             from .fusion import fuse
             words, mismatches = fuse(self.audio_words, lips, self.regions)

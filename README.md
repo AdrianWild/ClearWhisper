@@ -7,7 +7,7 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Sound first.** Whisper (faster-whisper) transcribes the audio; word times are refined by forced alignment; a noise-aware model turns raw scores into honest percentages.
 - **Lips when the sound fails.** Where the sound is missing or poor, the speaker's mouth is tracked and lip-read (Auto-AVSR), and the two sources are combined word by word.
 - **Says how sure it is.** A quality file marks good / poor / no-speech / no-audio stretches, and flags places where sound and lips confidently disagree.
-- **Seven spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The words come back in the language that was spoken. Lip reading and the fitted confidence percentages are English. The other languages keep Whisper's own times and Whisper's own word probability.
+- **Seven spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep Whisper's own times and Whisper's own word probability.
 
 Status, measurements and decisions for every phase: `docs/PLAN.md`. Which footage and which weight files those measurements used: `docs/FOOTAGE_AND_WEIGHTS.md`. The design brief: `docs/Lip reading to text research.md`. The same paper list, with citations gathered in one place: `docs/PAPERS.md`.
 
@@ -21,7 +21,7 @@ The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC 
 
 ![Ying Li speaking Henan Chinese. The language menu says Chinese, and the words come back in Chinese.](docs/images/review-chinese.png)
 
-Ying Li is from Nanyang. The clip is the opening of Wikitongues' "Ying speaking Henan Chinese", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. Lip reading stays off on the Chinese clip because that model is English.
+Ying Li is from Nanyang. The clip is the opening of Wikitongues' "Ying speaking Henan Chinese", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. The picture above was taken before Chinese lip reading was added, so its Lips row is empty.
 
 A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram under the words: low frequencies at one side of a ridge, 8 kHz at the other. On a clean spoken clip the words sit under the landscape and the quality strip is green.
 
@@ -108,7 +108,7 @@ ClearWhisper transcribes seven languages with the Whisper `small` model already 
 | Arabic | `ar` | Menu, or `--language ar` |
 | Hindi | `hi` | Menu, or `--language hi` |
 
-The review window menu also has **Detect automatically**. The command line detects the language when `--language` is left off. Lip reading runs only for English, and Read lips stays off for the other six. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times for those languages stay Whisper's own times. The English forced aligner does not run.
+The review window menu also has **Detect automatically**. The command line detects the language when `--language` is left off. Lip reading runs for English and Chinese. Read lips stays off for Spanish, Russian, French, Arabic, and Hindi. Chinese lip words go in the Lips row. The transcript keeps the words from the sound, because the Chinese lip reader is often wrong on ordinary footage. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times for those languages stay Whisper's own times. The English forced aligner does not run.
 
 ## Language packs
 
@@ -245,7 +245,7 @@ Options:
 | Option | Meaning |
 |---|---|
 | `--model small` | Whisper size (tiny / base / small / medium / large-v3). Confidence calibration exists for `small`; other sizes fall back to raw scores until refitted. |
-| `--language en` | Skip language detection. Lip reading and forced alignment are English-only. Other languages keep Whisper's own word times and Whisper's own word probability. |
+| `--language en` | Skip language detection. Forced alignment is English-only. Lip reading runs for English and Chinese. Other languages keep Whisper's own word times and Whisper's own word probability. |
 | `--lips auto\|on\|off` | `auto` (default): lip-read when there is no sound or > 2 s of poor sound. `on`: always (enables mismatch checks). |
 | `--speakers` | Label who said each word (S1, S2, …) and link speakers to on-screen faces. The face link uses Light-ASD when its weights are present. |
 | `--separate` | Keep the on-screen face's voice and reduce other sound before transcribing. Off by default. |

@@ -17,6 +17,7 @@ from cwlib.confidence import ConfidenceModel  # noqa: E402
 from cwlib.fusion import fuse  # noqa: E402
 from cwlib.outputs import cues, write_all  # noqa: E402
 from cwlib.vsr import span_words, split_windows  # noqa: E402
+from cwlib.vsr_zh import _span  # noqa: E402
 from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
 from tools.eval_french import french_tokens  # noqa: E402
 from tools.eval_language import char_tokens, word_tokens  # noqa: E402
@@ -64,6 +65,7 @@ def test_review_window_names_the_company_and_languages():
     assert "by ECLECTIC DESIGNS Inc." in page
     assert 'id="brandLogo"' in page and 'id="langSel"' in page
     assert "st.language" in page and '$("langSel").value = st.language' in page
+    assert 'st.language === "zh"' in page
     for name in ("English", "Arabic", "Chinese", "French", "Hindi", "Russian", "Spanish"):
         assert f">{name}</option>" in page
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()
@@ -221,3 +223,13 @@ def test_write_all_formats(tmp_path):
     assert (tmp_path / "clip.ctm").read_text().splitlines()[0] == "clip 1 0.500 0.400 Hello 0.910"
     q = [json.loads(line) for line in (tmp_path / "clip.quality.jsonl").read_text().splitlines()]
     assert q[1] == {"type": "mismatch", "kind": "low_agreement", "start": 0.0, "end": 30.0, "agreement": 3.0}
+
+
+def test_chinese_lip_words_keep_their_characters():
+    words = [
+        {"word": "大家", "spike_start": 0.20, "spike_end": 0.28, "timed": True},
+        {"word": "好", "spike_start": 0.40, "spike_end": 0.48, "timed": True},
+    ]
+    _span(words, 1.0)
+    assert [w["word"] for w in words] == ["大家", "好"]
+    assert words[0]["start"] < words[0]["end"] <= words[1]["start"]

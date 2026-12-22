@@ -74,7 +74,7 @@ def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("video", type=Path)
     p.add_argument("--model", default="small", help="Whisper size: tiny/base/small/medium/large-v3 (default small)")
-    p.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English only)")
+    p.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English and Chinese)")
     p.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
     p.add_argument("--compute-type", default="int8")
     p.add_argument("--lips", choices=["auto", "on", "off"], default="auto",
@@ -132,17 +132,28 @@ def main() -> int:
         log("sound: none (no audio track)", args.quiet)
 
     poor = sum(r["end"] - r["start"] for r in regions if r["label"] in ("audio_poor", "no_audio"))
-    want_lips = has_video and args.lips != "off" and (args.lips == "on" or poor >= POOR_SECONDS_FOR_LIPS)
+    spoken = info.language if audio is not None else None
+    lips_for = spoken in (None, "en", "zh")
+    want_lips = has_video and lips_for and args.lips != "off" and (args.lips == "on" or poor >= POOR_SECONDS_FOR_LIPS)
     lip_words, mismatches = [], []
-    if want_lips and not LIP_MODEL.exists():
-        log(f"note: lip-reading model not found at {LIP_MODEL}; skipping lips", args.quiet)
+    from cwlib.vsr_zh import CKPT as ZH_LIP_MODEL, available as zh_lips_available
+    model_ready = zh_lips_available() if spoken == "zh" else LIP_MODEL.exists()
+    if want_lips and not model_ready:
+        missing = ZH_LIP_MODEL if spoken == "zh" else LIP_MODEL
+        log(f"note: lip-reading model not found at {missing}; skipping lips", args.quiet)
         want_lips = False
     if want_lips:
-        lip_words, linfo = lip_path(src, models)
+        lip_words, linfo = lip_path(src, models, language="zh" if spoken == "zh" else "en")
         log(f"lips: {len(lip_words)} words (face found in {linfo['coverage']:.0%} of frames, "
             f"{linfo['faces']} face track(s))", args.quiet)
 
-    if lip_words and audio_words:
+    if spoken == "zh" and audio_words:
+        # Keep the sound transcript. Chinese lip words are written beside it only
+        # when the caller asks for the lip stream; the combined words stay the sound.
+        words = audio_words
+        if lip_words:
+            log("note: Chinese lip words were read; the transcript keeps the words from the sound", args.quiet)
+    elif lip_words and audio_words:
         from cwlib.fusion import fuse
         words, mismatches = fuse(audio_words, lip_words, regions)
     elif lip_words:
