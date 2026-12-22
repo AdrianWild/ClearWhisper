@@ -63,6 +63,7 @@ def test_review_window_names_the_company_and_languages():
     page = (ROOT / "ui" / "index.html").read_text()
     assert "by ECLECTIC DESIGNS Inc." in page
     assert 'id="brandLogo"' in page and 'id="langSel"' in page
+    assert "st.language" in page and '$("langSel").value = st.language' in page
     for name in ("English", "Arabic", "Chinese", "French", "Hindi", "Russian", "Spanish"):
         assert f">{name}</option>" in page
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()

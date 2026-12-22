@@ -400,6 +400,7 @@ function renderStatus() {
   const st = S.st, el = $("stage"), bar = $("bar");
   $("empty").style.display = st && st.open ? "none" : "flex";
   $("langSel").disabled = !!(st && st.busy);
+  if (st && st.open && st.language && [...$("langSel").options].some(o => o.value === st.language)) $("langSel").value = st.language;
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
   document.title = st.name + " – ClearWhisper";
@@ -1349,7 +1350,10 @@ $("dirIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.prevent
 
 $("brandLogo").src = "/eclectic-logo.png?k=" + encodeURIComponent(KEY);
 layoutTl(); layoutStage();
-poll().then(() => { if (S.st && S.st.default_language != null) $("langSel").value = S.st.default_language; });
+poll().then(() => {
+  if (S.st && S.st.open && S.st.language) $("langSel").value = S.st.language;
+  else if (S.st && S.st.default_language != null) $("langSel").value = S.st.default_language;
+});
 requestAnimationFrame(frameLoop);
 </script>
 </body>
