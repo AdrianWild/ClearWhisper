@@ -41,7 +41,7 @@ The LLM is likely just referencing the data from these papers. The part people a
 
 ## What is in this repository
 
-The program, the tests, the research notes, and a release note for macOS and a release note for Linux. The virtualenv, the footage, and the model weights stay on the machine that ran the measurements.
+The program, the tests, the research notes, and a release note for macOS, a release note for Linux, and a release note for Windows. The virtualenv, the footage, and the model weights stay on the machine that ran the measurements.
 
 ClearWhisper's own code is free for personal use, private study, and unpaid research. Any commercial use needs a paid licence from the copyright holder first. The terms are in `LICENSE`.
 
@@ -49,7 +49,7 @@ Create the virtualenv on the machine that will run it. Copying a `.venv` from an
 
 Test clips stay out of git. AMI is CC BY 4.0 and GRID is research use. How to obtain and import them is in `docs/DATA_SOURCES.md`. Which clips were scored, and which were only for the review window, is in `docs/FOOTAGE_AND_WEIGHTS.md`. Public G20 sessions with a distant microphone, a close-up with poor sound, or a close-up with no speech are listed in `docs/G20_CONFERENCES.md`. World Economic Forum panels and European Central Bank press conferences are in `docs/WEF_ECB.md`.
 
-Tested on Apple Silicon, macOS 15 or newer, and on Linux x86_64, Python 3.14. The pinned wheels also publish Windows x86_64 builds for that Python. They do not run on a CPU without AVX2. A Windows install has not been run yet. The Windows notes are in `releases/windows.md`.
+ClearWhisper runs on Apple Silicon with macOS 15 or newer, on Linux x86_64, and on Windows x86_64. Python 3.14 is the version used on all three. The pinned wheels need a CPU with AVX2. The Mac and the Linux machine were used for the checks below. A Windows install has not been run yet. The Windows notes are in `releases/windows.md`.
 
 ## Platforms
 
@@ -72,6 +72,7 @@ The word-error and confidence numbers in this README were measured on the Mac. T
 These pieces are in the program now. They are the same code on macOS, Linux, and Windows.
 
 - **Linux.** The command line, the review window, model setup, and the tests run on Ubuntu 24.04 x86_64 with Python 3.14. Setup is in the Linux section below and in `releases/linux.md`.
+- **Windows.** The same program is released for Windows 10 or newer, x86_64, with Python 3.14. Setup is in the Windows section below and in `releases/windows.md`. A Windows install has not been run yet.
 - **Sound-only files.** `clearwhisper.py` and the review window open WAV, MP3, and the other sound formats FFmpeg can decode. There is no picture and no lip reading. The quality file still marks `audio_good`, `audio_poor`, `no_speech`, and `no_audio`. A clean spoken clip can come back with the words and a good-sound mark. A poor clip can come back with the wrong words, low percentages, and a poor-sound mark.
 - **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram. The Faces panel says the file has sound only.
 - **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The review window has a language menu beside Open file. The scores are in the Language packs section below.
@@ -135,17 +136,28 @@ These percentages are the FLEURS read-speech check. The AMI meeting numbers are 
 .venv/bin/python clearwhisper_ui.py talk.wav --language hi
 ```
 
+On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
+
 Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. In the review window the language menu sits beside Open file: Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, or Spanish. Changing it re-transcribes the file that is already open. `--language` still sets the menu when the window starts. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
 
 ## Release archives
 
 Build them from a git checkout, on macOS, Linux, or Windows. The archives land in `releases/dist/`, which stays out of git. On Windows the interpreter is `.venv\Scripts\python`.
 
+On macOS and Linux:
+
 ```sh
 .venv/bin/python tools/make_release.py --platform macos
 .venv/bin/python tools/make_release.py --platform linux
 .venv/bin/python tools/make_release.py --platform windows
 .venv/bin/python tools/make_release.py --platform all
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python tools\make_release.py --platform windows
+.venv\Scripts\python tools\make_release.py --platform all
 ```
 
 Each archive is named `clearwhisper-<platform>-<commit>.tar.gz`. It contains the program, the tests, the notes, and the two fitted confidence files. It does not contain the virtualenv, the footage, or the downloaded weights. Unpack it and follow `BUILD.txt`, which points at `releases/macos.md`, `releases/linux.md`, or `releases/windows.md`. Windows 10 and later can unpack the archive with `tar`.
@@ -242,15 +254,26 @@ python3 -m venv .venv
 .venv/bin/python tools/setup_models.py        # face model, Light-ASD, and lip-reading model (~1 GB); --no-lips to skip
 ```
 
-`setup_models.py` also caches Whisper, the alignment model and the voiceprint model. After that ClearWhisper needs **no Internet access**: it runs offline by default (tested with all network access blocked; same output, same speed). To move it to an air-gapped machine, copy the project folder (with `.venv` and `models/`) and `~/.cache/huggingface`. If a model is missing it stops with exit code 2 and says so; `--online` lets it download instead.
+`setup_models.py` also caches Whisper, the alignment model and the voiceprint model. After that ClearWhisper needs **no Internet access**: it runs offline by default (tested with all network access blocked; same output, same speed). To move it to an air-gapped machine, copy the project folder (with `.venv` and `models/`) and the Hugging Face cache. That cache is `~/.cache/huggingface` on macOS and Linux, and `%USERPROFILE%\.cache\huggingface` on Windows. If a model is missing it stops with exit code 2 and says so; `--online` lets it download instead.
 
 ## Usage
+
+On macOS and Linux:
 
 ```sh
 .venv/bin/python clearwhisper.py video.mp4 --language en
 .venv/bin/python clearwhisper.py video.mp4 --language en --speakers --formats txt,jsonl,quality,vtt,srt,ctm
 .venv/bin/python clearwhisper.py talk.wav --language en --lips off
 .venv/bin/python clearwhisper.py silent.mp4                 # no sound track: lip reading only
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python clearwhisper.py video.mp4 --language en
+.venv\Scripts\python clearwhisper.py video.mp4 --language en --speakers --formats txt,jsonl,quality,vtt,srt,ctm
+.venv\Scripts\python clearwhisper.py talk.wav --language en --lips off
+.venv\Scripts\python clearwhisper.py silent.mp4
 ```
 
 Options:
@@ -269,8 +292,16 @@ Exit codes: 0 ok, 1 bad input, 3 nothing usable (no sound track and no readable 
 
 ## Review window
 
+On macOS and Linux:
+
 ```sh
 .venv/bin/python clearwhisper_ui.py video.mp4        # or no file: use Open file… in the window
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python clearwhisper_ui.py video.mp4
 ```
 
 Opens in your browser (served on 127.0.0.1 only, with a one-time key in the address; nothing is loaded from the Internet).
@@ -321,8 +352,16 @@ Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a bro
 
 ## Development
 
+On macOS and Linux:
+
 ```sh
 .venv/bin/python -m pytest tests -q          # fast tests, no models needed
+```
+
+On Windows:
+
+```bat
+.venv\Scripts\python -m pytest tests -q
 ```
 
 Evaluation tools (each writes a report to `docs/`):
