@@ -33,7 +33,13 @@ sys.path.insert(0, str(ROOT))
 
 # Started with some other Python (e.g. plain `python3`)? Switch to the project's own,
 # which is the one that has the libraries installed.
-_VENV_PY = ROOT / ".venv" / "bin" / "python"
+def venv_python(root: Path = ROOT) -> Path:
+    if sys.platform == "win32":
+        return root / ".venv" / "Scripts" / "python.exe"
+    return root / ".venv" / "bin" / "python"
+
+
+_VENV_PY = venv_python()
 if _VENV_PY.exists() and Path(sys.prefix).resolve() != (ROOT / ".venv").resolve():
     os.execv(str(_VENV_PY), [str(_VENV_PY), str(Path(__file__).resolve()), *sys.argv[1:]])
 

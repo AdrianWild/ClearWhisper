@@ -367,3 +367,7 @@ The sound-only landscape was reading the browser playback rate, 44.1 or 48 kHz, 
 `pytest tests -q` passed 31 tests after these changes. The licence lock discussed for the language packs has not been built.
 
 The review-window pictures and the landscape animation in the README were taken again from this window, so they show the ECLECTIC DESIGNS mark, the “by ECLECTIC DESIGNS Inc.” line, and the language menu. The Chinese picture shows the language menu set to Chinese and the Lips row filled. Opening a file in Spanish, Russian, French, Arabic, or Hindi no longer starts the English lip reader. Chinese uses its own lip reader, and those lip words stay in the Lips row. The sound-only landscape in those pictures uses the 0–8 kHz band.
+
+## 22 December 2026
+
+Windows is part of the release build. `tools/make_release.py --platform windows` writes `clearwhisper-windows-<commit>.tar.gz`, and `--platform all` writes the macOS, Linux, and Windows archives. The install notes are `releases/windows.md`. The review window looks for `.venv\Scripts\python.exe` on Windows. A Windows install, model download, and transcription have not been run. The word-error numbers are still the Mac measurements.

@@ -56,11 +56,19 @@ VV_WEIGHTS = {
 }
 
 
+def curl_command() -> str:
+    for name in ("curl", "curl.exe"):
+        found = shutil.which(name)
+        if found:
+            return found
+    raise SystemExit("error: curl is not installed. Windows 10 and later include curl.exe.")
+
+
 def fetch(url: str, dest: Path):
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp = dest.with_suffix(dest.suffix + ".part")
     print(f"downloading {url}\n         -> {dest}")
-    subprocess.run(["curl", "-fL", "-C", "-", "--retry", "20", "--retry-delay", "10", "-o", str(tmp), url],
+    subprocess.run([curl_command(), "-fL", "-C", "-", "--retry", "20", "--retry-delay", "10", "-o", str(tmp), url],
                    check=True)
     tmp.rename(dest)
 

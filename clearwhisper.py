@@ -209,7 +209,7 @@ if __name__ == "__main__":
     except Exception as e:  # noqa: BLE001
         if "--online" not in sys.argv and _offline_miss(e):
             print(f"error: a model isn't in the local cache ({type(e).__name__}).\n"
-                  "Run  .venv/bin/python tools/setup_models.py  once with Internet access, "
+                  "Run  tools/setup_models.py  with the project's Python once, with Internet access, "
                   "or rerun with --online.", file=sys.stderr)
             sys.exit(2)
         raise

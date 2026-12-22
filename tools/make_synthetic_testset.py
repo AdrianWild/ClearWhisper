@@ -90,10 +90,10 @@ else:
 
 
 def _linux_synth() -> str:
-    for name in ("espeak-ng", "espeak"):
+    for name in ("espeak-ng", "espeak", "espeak-ng.exe", "espeak.exe"):
         if shutil.which(name):
             return name
-    raise SystemExit("no speech synthesizer found: install espeak-ng (Linux) or use macOS say")
+    raise SystemExit("no speech synthesizer found: install espeak-ng, or use macOS say")
 
 
 def tts(text: str, voice: str, tmp: Path) -> np.ndarray:

@@ -1,4 +1,5 @@
 # Tested on macOS (Apple Silicon) and Linux x86_64, Python 3.14.
+# The same pins publish Windows x86_64 wheels for that Python. A Windows install has not been run.
 
 # Sound -> text
 faster-whisper==1.2.1

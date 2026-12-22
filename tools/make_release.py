@@ -1,16 +1,19 @@
 #!/usr/bin/env python3
-"""Build a source release of ClearWhisper for macOS or Linux.
+"""Build a source release of ClearWhisper for macOS, Linux, or Windows.
 
-    .venv/bin/python tools/make_release.py --platform linux
-    .venv/bin/python tools/make_release.py --platform macos
-    .venv/bin/python tools/make_release.py --platform both
+    python tools/make_release.py --platform linux
+    python tools/make_release.py --platform macos
+    python tools/make_release.py --platform windows
+    python tools/make_release.py --platform all
 
-The same program goes into both archives. The platform chooses the archive
+The same program goes into every archive. The platform chooses the archive
 name and a BUILD.txt that points at that machine's release note. The
 virtualenv, footage, and downloaded weights stay out. Create those on the
 machine that will run the release.
 
-Works on macOS and on Linux. Needs git and the Python standard library.
+The archive command runs on macOS, Linux, and Windows. Needs git and the
+Python standard library. `--platform both` still writes the macOS and Linux
+archives.
 """
 from __future__ import annotations
 
@@ -23,7 +26,12 @@ import tarfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-PLATFORMS = ("macos", "linux")
+PLATFORMS = ("macos", "linux", "windows")
+MACHINES = {
+    "macos": "Apple Silicon, macOS 15 or newer",
+    "linux": "Linux x86_64 with AVX2, Ubuntu 24.04",
+    "windows": "Windows x86_64 with AVX2, Windows 10 or newer",
+}
 REQUIRED = (
     "clearwhisper.py",
     "clearwhisper_ui.py",
@@ -35,6 +43,7 @@ REQUIRED = (
     "VERSION",
     "releases/macos.md",
     "releases/linux.md",
+    "releases/windows.md",
     "tools/setup_models.py",
     "tools/make_release.py",
     "models/confidence_small.json",
@@ -71,15 +80,15 @@ def release_version() -> str:
 
 def build_text(platform: str, commit: str) -> str:
     note = f"releases/{platform}.md"
-    other = "linux" if platform == "macos" else "macos"
-    machine = "Apple Silicon, macOS 15 or newer" if platform == "macos" else "Linux x86_64 with AVX2, Ubuntu 24.04"
+    others = [name for name in PLATFORMS if name != platform]
+    other_notes = " and ".join(f"releases/{name}.md" for name in others)
     return (
         f"ClearWhisper source release for {platform}\n"
         f"Version: {release_version()}\n"
         f"Commit: {commit}\n"
-        f"Machine: {machine}\n"
+        f"Machine: {MACHINES[platform]}\n"
         f"Install notes: {note}\n"
-        f"The same source also runs on {other}. Those notes are releases/{other}.md.\n"
+        f"The same source is also released for {' and '.join(others)}. Those notes are {other_notes}.\n"
         "This archive does not contain the virtualenv, the footage, or the downloaded model weights.\n"
     )
 
@@ -90,7 +99,7 @@ def archive_name(platform: str, commit: str) -> str:
 
 def build_one(platform: str, out_dir: Path, files: list[str], commit: str) -> Path:
     if platform not in PLATFORMS:
-        raise SystemExit(f"error: platform must be macos or linux, not {platform}")
+        raise SystemExit(f"error: platform must be macos, linux, or windows, not {platform}")
     missing = [name for name in REQUIRED if name not in files or not (ROOT / name).is_file()]
     if missing:
         raise SystemExit("error: release is missing " + ", ".join(missing))
@@ -131,17 +140,24 @@ def sha256(path: Path) -> str:
     return h.hexdigest()
 
 
+def platforms_for(choice: str) -> tuple[str, ...]:
+    if choice == "all":
+        return PLATFORMS
+    if choice == "both":
+        return ("macos", "linux")
+    return (choice,)
+
+
 def main() -> int:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--platform", choices=("macos", "linux", "both"), required=True)
+    p.add_argument("--platform", choices=("macos", "linux", "windows", "both", "all"), required=True)
     p.add_argument("--out-dir", type=Path, default=ROOT / "releases" / "dist")
     args = p.parse_args()
 
     files = git_files()
     commit = head_id()
-    platforms = PLATFORMS if args.platform == "both" else (args.platform,)
     written = []
-    for platform in platforms:
+    for platform in platforms_for(args.platform):
         dest = build_one(platform, args.out_dir, files, commit)
         written.append(dest)
         print(f"{dest}  {dest.stat().st_size} bytes  sha256 {sha256(dest)}")

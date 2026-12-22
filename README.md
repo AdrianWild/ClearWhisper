@@ -1,6 +1,6 @@
 # ClearWhisper
 
-Version 2026.12.21
+Version 2026.12.22
 
 Turns a video or a sound-only file into a transcript plus a separate per-word stream: each word with its start and end time, a calibrated likelihood that it is right, where it came from (sound, lips, or both), and optionally who said it.
 
@@ -49,33 +49,33 @@ Create the virtualenv on the machine that will run it. Copying a `.venv` from an
 
 Test clips stay out of git. AMI is CC BY 4.0 and GRID is research use. How to obtain and import them is in `docs/DATA_SOURCES.md`. Which clips were scored, and which were only for the review window, is in `docs/FOOTAGE_AND_WEIGHTS.md`. Public G20 sessions with a distant microphone, a close-up with poor sound, or a close-up with no speech are listed in `docs/G20_CONFERENCES.md`. World Economic Forum panels and European Central Bank press conferences are in `docs/WEF_ECB.md`.
 
-Tested on Apple Silicon, macOS 15 or newer, and on Linux x86_64, Python 3.14. The pinned wheels also publish Windows x86_64 builds for that Python. They do not run on a CPU without AVX2.
+Tested on Apple Silicon, macOS 15 or newer, and on Linux x86_64, Python 3.14. The pinned wheels also publish Windows x86_64 builds for that Python. They do not run on a CPU without AVX2. A Windows install has not been run yet. The Windows notes are in `releases/windows.md`.
 
 ## Platforms
 
-The same program runs on both machines. Setup, the command line, the review window, and the tests are the same code. The release notes for each machine are `releases/macos.md` and `releases/linux.md`.
+The same program is released for macOS, Linux, and Windows. Setup, the command line, the review window, and the tests are the same code. The release notes for each machine are `releases/macos.md`, `releases/linux.md`, and `releases/windows.md`.
 
-| | macOS | Linux |
-|---|---|---|
-| Machine this was run on | Apple Silicon, macOS 15 or newer | Ubuntu 24.04 x86_64, CPU with AVX2 |
-| Python | 3.14 | 3.14 |
-| Speech for the synthetic test tools | macOS `say` | `espeak-ng` |
-| What was checked | The measured sets in `docs/PLAN.md` and `docs/FOOTAGE_AND_WEIGHTS.md` | Install, model download, the test suite, one GRID clip with lips on, sound-only WAV and MP3 files, and the seven-language FLEURS check |
-| Whisper CPU threads | The library default. This is the setting the published measurements used. | One thread. On the Linux machine used here, the default thread count changed the words from one run of the same file to the next. |
-| Release archive | `tools/make_release.py --platform macos` | `tools/make_release.py --platform linux` |
-| Release notes | `releases/macos.md` | `releases/linux.md` |
+| | macOS | Linux | Windows |
+|---|---|---|---|
+| Machine | Apple Silicon, macOS 15 or newer | Ubuntu 24.04 x86_64, CPU with AVX2 | Windows 10 or newer, x86_64, CPU with AVX2 |
+| Python | 3.14 | 3.14 | 3.14 |
+| Speech for the synthetic test tools | macOS `say` | `espeak-ng` | `espeak-ng`, if it is installed |
+| What was checked | The measured sets in `docs/PLAN.md` and `docs/FOOTAGE_AND_WEIGHTS.md` | Install, model download, the test suite, one GRID clip with lips on, sound-only WAV and MP3 files, and the seven-language FLEURS check | The release archive and the test suite, on Linux. A Windows install has not been run. |
+| Whisper CPU threads | The library default. This is the setting the published measurements used. | One thread. On the Linux machine used here, the default thread count changed the words from one run of the same file to the next. | The library default. The one-thread check from Linux has not been done on Windows. |
+| Release archive | `tools/make_release.py --platform macos` | `tools/make_release.py --platform linux` | `tools/make_release.py --platform windows` |
+| Release notes | `releases/macos.md` | `releases/linux.md` | `releases/windows.md` |
 
 The word-error and confidence numbers in this README were measured on the Mac. The Linux run confirmed that the same build installs and transcribes. It is not a second measurement of those percentages. Synthetic clips made on Linux use different voices from the Mac clips, so those two sets are not scored against each other.
 
 ## What was added after the Mac measurements
 
-These pieces are in the program now. They are the same code on macOS and on Linux.
+These pieces are in the program now. They are the same code on macOS, Linux, and Windows.
 
 - **Linux.** The command line, the review window, model setup, and the tests run on Ubuntu 24.04 x86_64 with Python 3.14. Setup is in the Linux section below and in `releases/linux.md`.
 - **Sound-only files.** `clearwhisper.py` and the review window open WAV, MP3, and the other sound formats FFmpeg can decode. There is no picture and no lip reading. The quality file still marks `audio_good`, `audio_poor`, `no_speech`, and `no_audio`. A clean spoken clip can come back with the words and a good-sound mark. A poor clip can come back with the wrong words, low percentages, and a poor-sound mark.
 - **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram. The Faces panel says the file has sound only.
 - **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The review window has a language menu beside Open file. The scores are in the Language packs section below.
-- **Release archives.** `tools/make_release.py` writes one source archive for macOS and one for Linux. The program inside is the same. The archive name and `BUILD.txt` say which machine the archive is for. The command runs on either machine.
+- **Release archives.** `tools/make_release.py` writes one source archive for macOS, one for Linux, and one for Windows. The program inside is the same. The archive name and `BUILD.txt` say which machine the archive is for. The command runs on macOS, Linux, or Windows.
 - **Text that is written, not spoken.** Papers on reading a keyboard and on reading a page written with a pen or pencil were read and left out of this version. Visible printed or handwritten text is the only part worth a later version. Recovering keystrokes from sound, from the hands, or from a laser is not. The write-up is `docs/reports/Text from keyboards and handwritten pages.md`.
 
 ## Equalizer and background noise
@@ -139,15 +139,16 @@ Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. In the review window the langua
 
 ## Release archives
 
-Build them from a git checkout, on macOS or on Linux. The archives land in `releases/dist/`, which stays out of git.
+Build them from a git checkout, on macOS, Linux, or Windows. The archives land in `releases/dist/`, which stays out of git. On Windows the interpreter is `.venv\Scripts\python`.
 
 ```sh
 .venv/bin/python tools/make_release.py --platform macos
 .venv/bin/python tools/make_release.py --platform linux
-.venv/bin/python tools/make_release.py --platform both
+.venv/bin/python tools/make_release.py --platform windows
+.venv/bin/python tools/make_release.py --platform all
 ```
 
-Each archive is named `clearwhisper-<platform>-<commit>.tar.gz`. It contains the program, the tests, the notes, and the two fitted confidence files. It does not contain the virtualenv, the footage, or the downloaded weights. Unpack it and follow `BUILD.txt`, which points at `releases/macos.md` or `releases/linux.md`.
+Each archive is named `clearwhisper-<platform>-<commit>.tar.gz`. It contains the program, the tests, the notes, and the two fitted confidence files. It does not contain the virtualenv, the footage, or the downloaded weights. Unpack it and follow `BUILD.txt`, which points at `releases/macos.md`, `releases/linux.md`, or `releases/windows.md`. Windows 10 and later can unpack the archive with `tar`.
 
 ## Papers
 
@@ -222,6 +223,16 @@ python3.14 -m venv .venv
 ```
 
 On Linux the synthetic test-set tools call `espeak-ng` (or `espeak` if that is what is installed). Voice names and the audio they produce differ from macOS `say`, so those clips are for Linux runs, not for matching Mac transcripts.
+
+### Windows (x86_64)
+
+Windows 10 or newer. Install Python 3.14 and Git for Windows. CTranslate2 also needs the Visual C++ runtime. `espeak-ng` is only needed for the synthetic test tools. This install has not been run on a Windows machine yet.
+
+```bat
+py -3.14 -m venv .venv
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python tools\setup_models.py
+```
 
 ### Apple Silicon, macOS 15 or newer
 
@@ -330,6 +341,6 @@ Evaluation tools (each writes a report to `docs/`):
 | `tools/eval_fusion.py` | sound vs. lips vs. combined |
 | `tools/eval_speakers.py` | speaker labels per word |
 | `tools/eval_nbest.py` | how often the right word is already in the alternate list |
-| `tools/make_release.py --platform macos\|linux\|both` | source archives for macOS and Linux |
+| `tools/make_release.py --platform macos\|linux\|windows\|all` | source archives for macOS, Linux, and Windows |
 
 Test data importers: `tools/import_ami.py`, `tools/import_grid.py`, `tools/make_synthetic_testset.py`, `tools/make_noisy_grid.py`, `tools/make_test_videos.py`.

@@ -1,8 +1,8 @@
 # ClearWhisper release for Linux
 
-Version 2026.12.21
+Version 2026.12.22
 
-This is the Linux release of ClearWhisper. The same source also runs on macOS. The macOS notes are in `releases/macos.md`.
+This is the Linux release of ClearWhisper. The same source is also released for macOS and for Windows. Those notes are in `releases/macos.md` and `releases/windows.md`.
 
 ## Machine
 
@@ -61,7 +61,7 @@ From a git checkout, on Linux or on macOS:
 .venv/bin/python tools/make_release.py --platform linux
 ```
 
-The archive is written to `releases/dist/clearwhisper-linux-<commit>.tar.gz`. `BUILD.txt` inside it points at this note. The same command with `--platform macos` writes the macOS archive. `--platform both` writes both. The program in the two archives is the same.
+The archive is written to `releases/dist/clearwhisper-linux-<commit>.tar.gz`. `BUILD.txt` inside it points at this note. The same command with `--platform macos` or `--platform windows` writes that archive. `--platform all` writes all three. The program in the archives is the same.
 
 ## What was checked on this machine
 
