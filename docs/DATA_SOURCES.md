@@ -72,6 +72,13 @@ tar -xzf data/raw/fleurs_fr/test.tar.gz -C data/raw/fleurs_fr/audio
 
 The same commands work for another language. Replace `fr_fr` and `fleurs_fr` with that language's folder, for example `hi_in` and `fleurs_hi_in`. The archive unpacks to `test/`, so the wavs land in `audio/test/`.
 
+## Clips in the review-window pictures
+
+These stay in `data/raw/` and are not in git. The pictures made from them are in `docs/images/`.
+
+- English close-up and the two-person shot: AMI meeting IS1006a, Closeup4 and camera R, with the Mix-Headset mix. Same licence and citation as the AMI section above. Each picture uses about 16 seconds.
+- Chinese speaker: the first 18 seconds of Wikitongues, "Ying speaking Henan Chinese" (Ying Li, Nanyang). Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The local file is `data/raw/chinese_speaker/ying-henan-20s.mp4`.
+
 ## Synthetic
 
 - `data/synthetic/`: text-to-speech of Harvard sentences (IEEE 1969, public domain) with babble noise. Made by `tools/make_synthetic_testset.py` (`say` on macOS, `espeak-ng` on Linux).

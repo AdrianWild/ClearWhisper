@@ -365,3 +365,5 @@ The review window has a language menu beside Open file: Detect automatically, En
 The sound-only landscape was reading the browser playback rate, 44.1 or 48 kHz, so its ridges ran out to 22 or 24 kHz. The spectrogram is 0–8 kHz, because the sound is analysed at 16 kHz. Of 56 ridges, 37 sat above 8 kHz and stayed still. The ridges now cover that same 0–8 kHz band.
 
 `pytest tests -q` passed 31 tests after these changes. The licence lock discussed for the language packs has not been built.
+
+The review-window pictures and the landscape animation in the README were taken again from this window, so they show the ECLECTIC DESIGNS mark, the “by ECLECTIC DESIGNS Inc.” line, and the language menu. The new Chinese picture is Ying Li speaking Henan Chinese, with the menu set to Chinese. The words come back in Chinese. Opening a file in another language no longer starts the English lip reader. The sound-only landscape in those pictures uses the 0–8 kHz band.

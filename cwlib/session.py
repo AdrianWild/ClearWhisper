@@ -302,7 +302,10 @@ class Session:
                     self.notes.append(f"{len(listed)} faces found. The lips shown are from the highlighted one; "
                                       "click another face and press Read lips to change.")
                 self._bump("sel")
-                self._read_lips()
+                if self._lips_allowed():
+                    self._read_lips()
+                else:
+                    self.notes.append("Lip reading is English only, so this mouth was not read.")
 
     def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None):
         """Run the face tracker over the file, on the whole picture or on one area of
@@ -401,8 +404,12 @@ class Session:
                 self.selected = [max(new, key=lambda t: len(t.frames)).id]
             for k in ("faces", "sel", "words"):
                 self.rev[k] += 1
-        if new and LIP_MODEL.exists() and self._selection()["segments"]:
+        if new and LIP_MODEL.exists() and self._lips_allowed() and self._selection()["segments"]:
             self._read_lips()
+
+    def _lips_allowed(self) -> bool:
+        """The lip reader is an English model. A silent picture has no language yet, so it can still be read."""
+        return self.language_found in (None, "en")
 
     def read_lips(self):
         if not self.faces_done:
@@ -411,6 +418,8 @@ class Session:
             raise ValueError("lip-reading model not installed (run tools/setup_models.py)")
         if not self.selected:
             raise ValueError("pick a face first")
+        if not self._lips_allowed():
+            raise ValueError("lip reading is English only")
         self._start(self._read_lips)
 
     def _read_lips(self):

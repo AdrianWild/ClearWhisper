@@ -13,15 +13,15 @@ Status, measurements and decisions for every phase: `docs/PLAN.md`. Which footag
 
 ## What the review window looks like
 
-The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC DESIGNS Inc.” under it. The language menu is beside Open file. A chosen face plays enlarged in the corner on the same side of the picture. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
+The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC DESIGNS Inc.” under it. The language menu is beside Open file. A chosen face plays enlarged in the corner on the same side of the picture. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them. These pictures were taken from the current window.
 
-![Close-up review window, with the chosen face enlarged in the top-left corner](docs/images/review-closeup.png)
+![English close-up. The language menu says English, the chosen face is enlarged, and the lips have been read.](docs/images/review-closeup.png)
 
-![Both chosen faces enlarged: the left face at the top left and the right face at the top right](docs/images/review-both-faces.png)
+![Two people in the same meeting, filmed from the side. The faces are a small part of the frame, and the window says none was found until you focus on an area.](docs/images/review-both-faces.png)
 
-![The left face chosen, with its enlarged view in the top-left corner](docs/images/review-left-face.png)
+![Ying Li speaking Henan Chinese. The language menu says Chinese, and the words come back in Chinese.](docs/images/review-chinese.png)
 
-![The right face chosen, with its enlarged view in the top-right corner](docs/images/review-right-face.png)
+Ying Li is from Nanyang. The clip is the opening of Wikitongues' "Ying speaking Henan Chinese", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. Lip reading stays off on the Chinese clip because that model is English.
 
 A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram under the words: low frequencies at one side of a ridge, 8 kHz at the other. On a clean spoken clip the words sit under the landscape and the quality strip is green.
 
