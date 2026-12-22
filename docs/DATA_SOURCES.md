@@ -78,6 +78,7 @@ These stay in `data/raw/` and are not in git. The pictures made from them are in
 
 - English close-up and the two-person shot: AMI meeting IS1006a, Closeup4 and camera R, with the Mix-Headset mix. Same licence and citation as the AMI section above. Each picture uses about 16 seconds.
 - Chinese speaker: the first 18 seconds of Wikitongues, "Ying speaking Henan Chinese" (Ying Li, Nanyang). Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The local file is `data/raw/chinese_speaker/ying-henan-20s.mp4`.
+- Chinese lip-reading picture: Wikitongues, "Tao speaking Yunnan Mandarin with Thai and Taiwanese accent". Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Tao_speaking_Yunnan_Mandarin_with_Thai_and_Taiwanese_accent.webm. The local file is `data/raw/chinese_speaker/tao-yunnan.mp4`. The picture is `docs/images/review-chinese-lips.png`.
 
 ## Synthetic
 
