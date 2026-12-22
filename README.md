@@ -19,11 +19,9 @@ The yellow ECLECTIC DESIGNS mark sits in front of the name, with “by ECLECTIC 
 
 ![Two people in the same meeting, filmed from the side. The faces are a small part of the frame, and the window says none was found until you focus on an area.](docs/images/review-both-faces.png)
 
-![Ying Li speaking Henan Chinese. The language menu says Chinese, and the words come back in Chinese.](docs/images/review-chinese.png)
+![A Chinese speaker. The language menu says Chinese, the Sound row keeps the words from the sound, and the Lips row shows the Chinese lip reading.](docs/images/review-chinese-lips.png)
 
-![A second Chinese speaker. The language menu says Chinese, the Sound row keeps the words from the sound, and the Lips row shows the Chinese lip reading.](docs/images/review-chinese-lips.png)
-
-Ying Li is from Nanyang. The clip is the opening of Wikitongues' "Ying speaking Henan Chinese", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Ying_speaking_Henan_Chinese.webm. The second Chinese picture is Wikitongues' "Tao speaking Yunnan Mandarin", also CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Tao_speaking_Yunnan_Mandarin_with_Thai_and_Taiwanese_accent.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. The Henan picture was taken before Chinese lip reading was added, so its Lips row is empty. The Yunnan picture shows the Lips row filled. Those lip words are often wrong, and the transcript keeps the words from the sound.
+The Chinese picture is Wikitongues' "Tao speaking Yunnan Mandarin", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Tao_speaking_Yunnan_Mandarin_with_Thai_and_Taiwanese_accent.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. The Chinese lip words are often wrong, and the transcript keeps the words from the sound.
 
 A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram under the words: low frequencies at one side of a ridge, 8 kHz at the other. On a clean spoken clip the words sit under the landscape and the quality strip is green.
 
