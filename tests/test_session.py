@@ -111,6 +111,17 @@ def test_default_choice_joins_pieces_of_the_same_face_only(tmp_path):
     assert s._default_selection() == [1]
 
 
+def test_faces_can_be_shown_before_tracking_finishes(tmp_path):
+    s = make(tmp_path)
+    s.faces_done = False
+    s.faces_ready = True
+    s.select([0])
+    payload = s.selection_payload()
+    assert payload["ids"] == [0] and payload["n"] == 200
+    s.faces_ready = False
+    assert s.selection_payload() == {"ids": [], "n": 0}
+
+
 def test_small_faces_are_flagged_and_focus_area_is_checked(tmp_path):
     s = make(tmp_path, spans=((0, 100), (0, 100)))
     s.tracks[1].boxes = [(200, 80, 228, 115)] * 100                 # 28 px wide

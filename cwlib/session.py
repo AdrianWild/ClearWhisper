@@ -33,6 +33,8 @@ from .asr import SR, has_audio_stream, load_audio
 from .face import (FPS, MESH_SCALE, FaceTracker, Track, assign_detections, crop_frame, crop_quad,
                    crop_transform, read_frames, speaking_score, stable_reference)
 from .pipeline import ROOT, Models, _picture_streams, audio_path, has_video_stream, video_duration
+from .sections import (SOUND_OVERLAP, clean_sections, clip_regions, clock, merge_regions,
+                       offset_times, section_spans, word_in_span)
 
 LIP_MODEL = ROOT / "models" / "auto_avsr" / "vsr_trlrs2lrs3vox2avsp_base.pth"
 FADE = 25            # frames over which a correction fades out beyond the outermost keyframes
@@ -222,8 +224,10 @@ class Busy(Exception):
 
 
 class Session:
-    def __init__(self, path: Path, models: Models, language: str | None, workdir: Path):
+    def __init__(self, path: Path, models: Models, language: str | None, workdir: Path,
+                 sections: dict | None = None):
         self.path, self.models, self.language, self.workdir = path, models, language, workdir
+        self.sections = clean_sections(sections)
         self.lock = threading.RLock()
         self.busy, self.stage, self.progress, self.error = False, "", None, None
         self._parts: dict[str, tuple[str, float | None]] = {}
@@ -241,6 +245,8 @@ class Session:
         self.areas: dict[int, tuple] = {}                         # track id -> area it was found in
         self.n_frames, self.width, self.height = 0, 0, 0
         self.faces_done = False
+        self.faces_ready = False
+        self.user_picked = False
         self.manual: dict[int, dict[int, np.ndarray]] = {}       # id -> {frame: (4, 2)}
         self.keyframes: dict[int, dict[int, np.ndarray]] = {}    # tracked id -> {frame: (4, 2)}
         self.selected: list[int] = []
@@ -319,6 +325,8 @@ class Session:
             else:
                 self.raw_audio = audio
         self.duration = max(video_duration(p) if self.has_video else 0.0, len(audio) / SR if audio is not None else 0.0)
+        if self.has_video and self.duration > 0:
+            self.n_frames = max(1, int(round(self.duration * FPS)))
 
         if browser_playable(p):
             self.media_path = p
@@ -348,12 +356,7 @@ class Session:
             face_thread.start()
 
         if audio is not None:
-            self._report_part("sound", "Transcribing sound", 0.0)
-            words, regions, info, _ = audio_path(
-                p, self.models, self.language,
-                progress=lambda frac: self._report_part("sound", "Transcribing sound", frac))
-            self._report_part("sound", None)
-            self.audio_words, self.regions, self.language_found = words, regions, info.language
+            info = self._transcribe_sound(audio, p)
             if info.language != "en":
                 self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
             extra = getattr(info, "note", "")
@@ -361,7 +364,7 @@ class Session:
                 self.notes.append(extra)
         else:
             self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
-        self._bump("words")
+            self._bump("words")
 
         if face_thread is not None:
             face_thread.join()
@@ -378,7 +381,8 @@ class Session:
             else:
                 # Start with the face that is on screen longest (as clearwhisper.py does),
                 # plus other pieces that look like the same person; the user can change it.
-                self.selected = self._default_selection()
+                if not self.user_picked:
+                    self.selected = self._default_selection()
                 if len(listed) > len(self.selected):
                     self.notes.append(f"{len(listed)} faces found. The lips shown are from the highlighted one; "
                                       "click another face and press Read lips to change.")
@@ -418,21 +422,65 @@ class Session:
         self._set("Drawing spectrogram")
         self.spec, self.spec_dt = spectrogram(audio)
         self._bump("spec")
-        self._report_part("sound", "Transcribing sound", 0.0)
-        words, regions, info, _ = audio_path(
-            self.path, self.models, self.language, audio=audio,
-            progress=lambda frac: self._report_part("sound", "Transcribing sound", frac))
-        self._report_part("sound", None)
-        self.audio_words, self.regions, self.language_found = words, regions, info.language
+        self.audio_words, self.regions = [], []
+        self._bump("words")
+        self._transcribe_sound(audio, self.path)
         self.notes = [n for n in self.notes if not n.startswith((
             "Cancelled the ", "The reference ", "Cancelling the ", "Using the original sound."))]
         self.notes.append(note)
         self._bump("words")
 
-    def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None):
+    def _transcribe_sound(self, audio: np.ndarray, path: Path):
+        """Transcribe the sound. A section length publishes each finished stretch."""
+        duration = len(audio) / SR
+        spans = section_spans(duration, self.sections["sound"])
+        words: list[dict] = []
+        regions: list[dict] = []
+        info = None
+        language = self.language
+        n = len(spans)
+        for i, (start, end) in enumerate(spans):
+            last = i == n - 1
+            label = "Transcribing sound" if n == 1 else f"Transcribing sound {clock(start)}–{clock(end)}"
+            self._report_part("sound", label, i / n)
+            overlap = SOUND_OVERLAP if n > 1 else 0.0
+            a0 = max(0.0, start - overlap)
+            a1 = min(duration, end + (0.0 if last else overlap))
+            piece = audio[int(round(a0 * SR)):int(round(a1 * SR))]
+
+            def progress(frac, i=i, n=n, label=label):
+                self._report_part("sound", label, (i + max(0.0, min(1.0, float(frac)))) / n)
+
+            part_words, part_regions, info, _ = audio_path(
+                path, self.models, language, audio=piece, progress=progress)
+            if language is None and info is not None:
+                language = info.language
+            part_words = offset_times(part_words, a0)
+            part_regions = offset_times(part_regions, a0)
+            if n > 1:
+                part_words = [w for w in part_words if word_in_span(w, start, end, last)]
+                part_regions = clip_regions(part_regions, start, duration if last else end)
+            words.extend(part_words)
+            regions.extend(part_regions)
+            self.audio_words = list(words)
+            self.regions = merge_regions(regions)
+            if info is not None:
+                self.language_found = info.language if language is None else language
+            self._bump("words")
+        self._report_part("sound", None)
+        if info is None:
+            raise ValueError("no sound to transcribe")
+        if language is not None:
+            info.language = language
+            self.language_found = language
+        return info
+
+    def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None,
+                    section_s: float = 0, on_prefix=None):
         """Run the face tracker over the file, on the whole picture or on one area of
         it (x0, y0, x1, y1). Returns (tracks with ids 0.., thumbnails by id, frame count).
-        Track coordinates are always in whole-picture pixels."""
+        Track coordinates are always in whole-picture pixels.
+        on_prefix, if given, is called after each section_s seconds of footage."""
         import cv2
 
         report = report or self._set
@@ -443,6 +491,7 @@ class Session:
         best_area: dict[int, float] = {}
         off = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
         n = 0
+        next_at = float(section_s) if section_s else 0.0
         try:
             for i, (t, rgb) in enumerate(prefetch_frames(self.path)):
                 n = i + 1
@@ -466,20 +515,54 @@ class Session:
                                 thumbs[tr.id] = buf.tobytes()
                                 best_area[tr.id] = area
                 if i % 10 == 0:
-                    report(stage, min(1.0, (t / self.duration) if self.duration else 0.0))
+                    shown = stage if not section_s else f"{stage} {clock(t)}"
+                    report(shown, min(1.0, (t / self.duration) if self.duration else 0.0))
+                if on_prefix and section_s and t + 1e-6 >= next_at:
+                    on_prefix(tracks, thumbs, n)
+                    next_at += float(section_s)
         finally:
             tracker.close()
         return tracks, thumbs, n
 
+    def _copy_tracks(self, tracks: list[Track]) -> list[Track]:
+        copies = []
+        for tr in tracks:
+            copies.append(Track(
+                id=tr.id, frames=list(tr.frames),
+                points4=[p.copy() for p in tr.points4],
+                mouth_open=list(tr.mouth_open),
+                boxes=list(tr.boxes),
+                mesh=[m.copy() for m in tr.mesh]))
+        return copies
+
+    def _store_faces(self, tracks: list[Track], thumbs: dict[int, bytes], n: int, done: bool):
+        with self.lock:
+            self.tracks = self._copy_tracks(tracks)
+            self.thumbs = dict(thumbs)
+            self.n_frames = max(n, self.n_frames if not done else n)
+            if done:
+                self.n_frames = n
+            self.faces_ready = True
+            self.faces_done = done
+            self._sel_cache = None
+            if not self.user_picked:
+                listed = self._listed()
+                self.selected = self._default_selection() if listed else []
+        self._bump("faces")
+        self._bump("sel")
+
     def _track(self, alongside_sound: bool = False):
         report = (lambda stage, progress=None: self._report_part("faces", stage, progress)) if alongside_sound else None
-        tracks, thumbs, n = self._track_pass("Finding faces", report=report)
+        section = self.sections["faces"]
+
+        def publish(tracks, thumbs, n):
+            self._store_faces(tracks, thumbs, n, done=False)
+
+        tracks, thumbs, n = self._track_pass(
+            "Finding faces", report=report, section_s=section, on_prefix=publish if section else None)
         if alongside_sound:
             self._report_part("faces", None)
-        with self.lock:
-            self.tracks, self.thumbs, self.n_frames, self.faces_done = tracks, thumbs, n, True
-            self._sel_cache = None
-        self._bump("faces")
+        self._store_faces(tracks, thumbs, n, done=True)
 
     def focus(self, x0: float, y0: float, x1: float, y1: float):
         """Look for faces again inside one area of the picture. The tracker shrinks
@@ -600,6 +683,8 @@ class Session:
         cm = None if chinese else self.models.lip_conf()
         total = sum(b - a for a, b in segs)
         done, out = 0, []
+        lip_section = self.sections["lips"]
+        next_lip = float(lip_section) if lip_section else 0.0
         for (a, b), c in zip(segs, crops):
             n = b - a
             idx = np.flatnonzero(~np.isnan(mopen[a:b]))
@@ -613,19 +698,27 @@ class Session:
                     w["window"] = w_i
                     words.append(w)
                 done += y - x
-                self._set("Reading lips", done / total)
-            if not words:
-                continue
-            feats = vsr_word_features(words, seen[a:b], motion)
-            probs = cm.predict(feats) if cm else [w["p_dec_mean"] for w in words]
-            for w, q in zip(words, probs):
-                s, e = float(w["start"]) + a / FPS, float(w["end"]) + a / FPS
-                f = min(self.n_frames - 1, int(round((s + e) / 2 * FPS)))
-                rec = {"word": w["word"], "start": s, "end": e, "confidence": float(q),
-                       "confidence_raw": float(w["p_dec_mean"]), "source": "lips"}
-                if owner[f] >= 0:
-                    rec["face_track"] = int(owner[f])
-                out.append(rec)
+                reached = (a + y) / FPS
+                label = "Reading lips" if not lip_section else f"Reading lips {clock(reached)}"
+                self._set(label, done / total)
+            if words:
+                feats = vsr_word_features(words, seen[a:b], motion)
+                probs = cm.predict(feats) if cm else [w["p_dec_mean"] for w in words]
+                for w, q in zip(words, probs):
+                    s, e = float(w["start"]) + a / FPS, float(w["end"]) + a / FPS
+                    f = min(self.n_frames - 1, int(round((s + e) / 2 * FPS)))
+                    rec = {"word": w["word"], "start": s, "end": e, "confidence": float(q),
+                           "confidence_raw": float(w["p_dec_mean"]), "source": "lips"}
+                    if owner[f] >= 0:
+                        rec["face_track"] = int(owner[f])
+                    out.append(rec)
+            if lip_section and b / FPS + 1e-6 >= next_lip:
+                with self.lock:
+                    self.lip_cache[key] = list(out)
+                self._bump("words")
+                self._bump("sel")
+                while next_lip <= b / FPS + 1e-6:
+                    next_lip += float(lip_section)
         with self.lock:
             self.lip_cache[key] = out
         self._bump("words")
@@ -756,6 +849,7 @@ class Session:
         with self.lock:
             valid = {t.id for t in self._listed()} | set(self.manual)
             self.selected = [int(i) for i in dict.fromkeys(ids) if int(i) in valid]
+            self.user_picked = True
             self.rev["sel"] += 1
             self.rev["words"] += 1
 
@@ -818,8 +912,10 @@ class Session:
                     "progress": self.progress, "error": self.error, "notes": list(self.notes),
                     "rev": dict(self.rev), "duration": self.duration, "has_audio": self.has_audio,
                     "has_video": self.has_video, "faces_done": self.faces_done,
+                    "faces_ready": self.faces_ready,
                     "lips_available": self._lip_model_ready(), "language": self.language_found,
-                    "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None}
+                    "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None,
+                    "sections": dict(self.sections)}
 
     def faces_payload(self) -> dict:
         with self.lock:
@@ -848,7 +944,7 @@ class Session:
 
     def selection_payload(self) -> dict:
         with self.lock:
-            if not self.faces_done:
+            if not self.faces_done and not self.faces_ready:
                 return {"ids": [], "n": 0}
             sel = self._selection()
             kfs = {}
@@ -861,7 +957,8 @@ class Session:
                     "keyframes": kfs, "lips_read": sel["key"] in self.lip_cache}
 
     def _lip_words(self) -> list[dict] | None:
-        return self.lip_cache.get(self._key()) if (self.faces_done and self.selected) else None
+        ready = self.faces_done or self.faces_ready
+        return self.lip_cache.get(self._key()) if (ready and self.selected) else None
 
     def combined(self):
         """(words, mismatches) for the current selection."""
@@ -898,7 +995,7 @@ class Session:
         import cv2
 
         with self.lock:
-            if not self.faces_done or not self.selected:
+            if (not self.faces_done and not self.faces_ready) or not self.selected:
                 return None
             sel = self._selection()
             seg = next(((a, b) for a, b in sel["segments"] if a <= frame < b), None)

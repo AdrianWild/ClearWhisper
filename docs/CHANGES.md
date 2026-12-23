@@ -1,0 +1,87 @@
+# Changes after the first review window
+
+This note records the review-window and language work added after the Mac measurements. The short description is in the README. Scores that were measured stay in the files named below.
+
+## Review window
+
+The header order is **Open file**, **Language**, then **Advanced**. The language menu is grouped: Detect automatically, English, the languages already on the shipped model, Korean and Japanese, Manipuri, Tibetan, the languages near Tibet, and the Mongolian languages.
+
+The play button follows the video. After a file is paused and another file is opened, the button returns to play.
+
+Playback speed includes 1.25×. The recognizer still reads the original recording. The faster rate is only for listening and watching.
+
+While a file opens, the top right shows a percentage for transcribing sound, finding faces, and reading lips. On a video, sound and faces run together. The playable copy is published before those assessments finish, so the file can be played while the rest continues.
+
+## Assessment sections
+
+**Advanced** can set a section length for each assessment: whole file, 15 seconds, 30 seconds, 60 seconds, or 120 seconds.
+
+- **Whole file** keeps the earlier behavior. That assessment finishes before its result is complete.
+- A shorter length finishes the first stretch, shows that result, and continues with the next stretch. The file can be played while the later stretches run.
+- Sound sections overlap by 1.5 seconds. A word is kept in the section that contains the middle of the word, so the cut does not keep two copies.
+- Face tracking stays in time order. After each face section, the faces found so far are shown.
+- Lip reading starts after the faces are found. A lip section length shows the lip words as each stretch is read.
+
+**Use these lengths** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved lengths. The default remains whole file, so a time frame can be tried and compared.
+
+On one 16-second meeting clip, with every assessment set to 15 seconds, the first faces and the first sound words appeared while the window was still working, and the file could be played.
+
+## Threads
+
+This Linux machine has 4 CPU cores. The review window already uses more than one thread where the result stays the same:
+
+| Stage | What runs together | Why it stays that way |
+|---|---|---|
+| Opening a video | Sound transcription and face finding | The two assessments do not need each other's result until lip reading. |
+| Face finding and mouth cropping | Frame decode on a worker, with the next frames queued | Decode can run ahead of the tracker. |
+| Mouth cropping | Up to 4 crop threads | Each mouth patch is independent once the face points are known. |
+| Review server | One thread per request | The page can poll while an assessment runs. |
+
+These stages stay on one thread:
+
+| Stage | Why another thread is not used |
+|---|---|
+| Whisper on Linux | One CPU thread. The library default, and 2 or 4 threads, changed the words from one run of the same file to the next. macOS keeps the library default used for the published measurements. |
+| Face tracking | Each frame is linked to the face found on the frame before it. The tracker runs in video mode, so the frames stay in order. |
+| Lip reading | One lip model reads one mouth window at a time. Cropping is already parallel. A second copy of the model would use more memory. |
+| English alignment and alternate words | Both run after Whisper, on the same model. |
+| Specialist languages | The sound is already cut into 20-second pieces, read one after another. |
+
+A second Whisper model could read two sound sections at once. That would use more memory, and the words at a join could differ from a whole-file reading. It is not turned on. Drawing the spectrogram while the playable copy is made would save a small amount of time. The long stages are transcription, face finding, and lip reading.
+
+## Languages
+
+English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, and Japanese use the Whisper `small` model already in the program. North Korean uses the Korean setting. No public North Korean speech model was found.
+
+Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk download a separate model the first time that language is chosen. That first run needs `--online`. After the model is in `models/lang/`, the language runs offline.
+
+The transcript stays in the language that was spoken. This version does not translate it. Lip reading runs for English and Chinese. Chinese lip words go in the Lips row. The transcript keeps the words from the sound.
+
+Automatic detection uses the shipped Whisper model, so it will not choose Manipuri, the Tibetan dialects, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha, Chakhar, Buryat, or Kalmyk. Pick those languages in the menu.
+
+Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong.
+
+The seven-language FLEURS check is in `docs/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table.
+
+## Background music and a noise reference
+
+**Advanced**, and `--reference` on the command line, cancel a song or a same-time HVAC recording when that second file is supplied.
+
+- Background music: the song, or a recording of what the speaker played.
+- Noise reference: HVAC or central air recorded at the same time, from a microphone near the vent.
+
+ClearWhisper lines the second file up with the recording, estimates the room path, and subtracts the matched sound. The file that plays stays the original recording. The spectrogram and the words are read again from the cancelled sound. A reference that does not line up is left unused.
+
+One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the HVAC louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/reference_cancel_check.txt`. This is one synthetic clip.
+
+A song that is not in the recording does not lock. An HVAC recording from another run can share a hum and still fail the lock. Separating speech from music when only the mixed track is present was not added. Those papers are listed in the README under still usable.
+
+## Other notes kept from the longer README
+
+Windows setup is in the README and in `releases/windows.md`. A Windows install has not been run yet. On Windows the interpreter is `.venv\Scripts\python`.
+
+The equalizer and background-noise check is in `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`. The high-pass stays out of the default transcription path. Denoising stays off for transcription.
+
+Paper decisions, including the papers left for later and the papers left out, are in `docs/PAPERS.md` and `docs/PLAN.md`.
+
+The pictures in the README were taken from the current review window. The footage animation is `docs/images/review-footage.gif`. The sound-only animation is `docs/images/review-sound-landscape.gif`.

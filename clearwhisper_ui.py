@@ -57,6 +57,7 @@ class App:
     def __init__(self, model: str, language: str | None):
         self.models = Models(whisper_size=model)
         self.language = language
+        self.sections = {"sound": 0, "faces": 0, "lips": 0}
         self.token = secrets.token_urlsafe(16)
         self.session: Session | None = None
         self.lock = threading.Lock()
@@ -77,8 +78,22 @@ class App:
             work = self.tmp / str(self.count)
             work.mkdir()
             self.start_dir = path.parent
-            self.session = Session(path, self.models, language or None, work)
+            self.session = Session(path, self.models, language or None, work, sections=self.sections)
             self.session.analyze()
+
+    def set_sections(self, body: dict):
+        from cwlib.sections import clean_sections
+
+        sections = clean_sections(body)
+        with self.lock:
+            if body.get("rerun") and self.session and self.session.busy:
+                raise Busy(self.session.stage)
+            self.sections = sections
+            session = self.session
+        if body.get("rerun"):
+            if session is None:
+                raise ValueError("no file is open")
+            self.open(session.path, session.language)
 
     def listing(self, d: str | None) -> dict:
         base = Path(d).expanduser() if d else self.start_dir
@@ -219,8 +234,10 @@ def make_handler(app: App):
                     return self._send(200, (ROOT / "ui" / "eclectic-logo.png").read_bytes(), "image/png")
                 if u.path == "/api/state":
                     s = app.session
-                    return self._json({"open": s is not None, "default_language": app.language or "",
-                                       **(s.state() if s else {})})
+                    payload = {"open": s is not None, "default_language": app.language or "",
+                               **(s.state() if s else {})}
+                    payload["sections"] = dict(app.sections)
+                    return self._json(payload)
                 if u.path == "/api/ls":
                     return self._json(app.listing((q.get("dir") or [None])[0]))
                 s = self._session()
@@ -269,6 +286,9 @@ def make_handler(app: App):
                 if u.path == "/api/open":
                     app.open(Path(body["path"]), body.get("language") or None)
                     return self._json({"ok": True})
+                if u.path == "/api/sections":
+                    app.set_sections(body)
+                    return self._json({"ok": True, "sections": dict(app.sections)})
                 s = self._session()
                 if u.path == "/api/select":
                     s.select(body.get("ids") or [])

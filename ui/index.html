@@ -109,7 +109,15 @@ label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); c
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0;
   width: min(680px, 92vw); }
 dialog::backdrop { background: #000a; }
-.dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; }
+.dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; overflow-y: auto; }
+.secRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.secRow select { min-width: 9.5rem; }
+@media (max-width: 800px) {
+  main { flex-direction: column; }
+  #side { width: auto; max-height: 38vh; border-left: 0; border-top: 1px solid var(--line); }
+  .secRow { flex-direction: column; align-items: stretch; }
+  #fileName { max-width: 100%; }
+}
 .dlgIn h3 { margin: 0; font-size: 15px; }
 #dirRow { display: flex; gap: 6px; }
 #dirRow input { flex: 1; min-width: 0; }
@@ -171,7 +179,7 @@ dialog::backdrop { background: #000a; }
       </optgroup>
     </select>
   </label>
-  <button id="advBtn" title="Cancel background music or a noise reference" disabled>Advanced</button>
+  <button id="advBtn" title="Assessment sections, background music, or a noise reference">Advanced</button>
   <span id="fileName"></span>
   <div id="status"><span id="stage"></span><div id="bar"><i></i></div></div>
   <button id="exitBtn" title="Close ClearWhisper (stops the program as well as this page)">Exit</button>
@@ -260,6 +268,21 @@ dialog::backdrop { background: #000a; }
 <dialog id="advDlg">
   <div class="dlgIn">
     <h3>Advanced</h3>
+    <p class="hint">A shorter section shows that first stretch, then you can play while the next section continues. Whole file waits until that assessment finishes. These lengths apply the next time a file is assessed.</p>
+    <label class="secRow">Transcribing sound
+      <select id="secSound" aria-label="Sound section length"></select>
+    </label>
+    <label class="secRow">Finding faces
+      <select id="secFaces" aria-label="Face section length"></select>
+    </label>
+    <label class="secRow">Reading lips
+      <select id="secLips" aria-label="Lip section length"></select>
+    </label>
+    <div class="row">
+      <button class="primary" id="advApply">Use these lengths</button>
+      <button id="advAgain">Assess this file again</button>
+    </div>
+    <p class="hint" id="advSectionStatus"></p>
     <p class="hint">Cancel sound that is also in a second file. The recording you play stays the same. The words are read again from the cancelled sound.</p>
     <label class="chk"><input type="radio" name="cancelKind" value="music" checked> Background music</label>
     <p class="hint">Choose the song, or a recording of what the speaker played.</p>
@@ -422,7 +445,8 @@ async function loadFaces() {
   const F = await r.json();
   F.mesh = new Uint16Array(F.mesh_edges); F.lip = new Uint16Array(F.lip_edges);
   S.faces = F;
-  await Promise.all(F.faces.filter(f => f.kind === "tracked" && !S.meshes[f.id]).map(async f => {
+  S.meshes = {};
+  await Promise.all(F.faces.filter(f => f.kind === "tracked").map(async f => {
     const rr = await api("/api/mesh?track=" + f.id);
     if (!rr.ok) return;
     const buf = await rr.arrayBuffer(), k = new Int32Array(buf, 0, 1)[0];
@@ -449,7 +473,12 @@ function renderStatus() {
   const st = S.st, el = $("stage"), bar = $("bar");
   $("empty").style.display = st && st.open ? "none" : "flex";
   $("langSel").disabled = !!(st && st.busy);
-  $("advBtn").disabled = !(st && st.open && st.has_audio) || !!(st && st.busy);
+  $("advBtn").disabled = false;
+  const canCancel = !!(st && st.open && st.has_audio && !st.busy);
+  $("advPick").disabled = !canCancel;
+  $("advClear").disabled = !canCancel;
+  $("advAgain").disabled = !(st && st.open && !st.busy);
+  $("advApply").disabled = !!(st && st.busy);
   if (st && st.open && st.language && [...$("langSel").options].some(o => o.value === st.language)) $("langSel").value = st.language;
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
@@ -1025,7 +1054,7 @@ function drawTimeline(t) {
   let lipMsg = "";
   if (open) {
     if (!st.has_video && st.rev.media > 0) lipMsg = "no picture in this file";
-    else if (!st.faces_done) lipMsg = "waiting for faces…";
+    else if (!st.faces_done && !st.faces_ready) lipMsg = "waiting for faces…";
     else if (S.faces && !S.faces.faces.length) lipMsg = "no face found in the picture";
     else if (!S.sel || !S.sel.ids.length) lipMsg = "pick a face, then press Read lips";
     else if (!W.lips_read) lipMsg = st.busy ? "reading…" : "not read yet for this choice — press Read lips";
@@ -1395,10 +1424,42 @@ function cancelKind() {
   const picked = document.querySelector("input[name=cancelKind]:checked");
   return picked ? picked.value : "music";
 }
+const SECTION_CHOICES = [[0, "Whole file"], [15, "15 seconds"], [30, "30 seconds"], [60, "60 seconds"], [120, "120 seconds"]];
+function fillSectionMenus() {
+  for (const id of ["secSound", "secFaces", "secLips"]) {
+    const sel = $(id);
+    if (sel.options.length) continue;
+    for (const [value, label] of SECTION_CHOICES) {
+      const opt = document.createElement("option");
+      opt.value = String(value); opt.textContent = label;
+      sel.appendChild(opt);
+    }
+  }
+}
+function sectionLabel(n) {
+  const hit = SECTION_CHOICES.find(c => c[0] === +n);
+  return hit ? hit[1] : "Whole file";
+}
 function showAdvanced() {
+  fillSectionMenus();
+  const sec = (S.st && S.st.sections) || { sound: 0, faces: 0, lips: 0 };
+  $("secSound").value = String(sec.sound || 0);
+  $("secFaces").value = String(sec.faces || 0);
+  $("secLips").value = String(sec.lips || 0);
+  $("advSectionStatus").textContent = "Sound " + sectionLabel(sec.sound) + ", faces " + sectionLabel(sec.faces) + ", lips " + sectionLabel(sec.lips) + ".";
   const ref = S.st && S.st.reference;
-  $("advStatus").textContent = ref ? ref.reason : "No reference is in use.";
+  $("advStatus").textContent = ref ? ref.reason : (S.st && S.st.open && S.st.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
   $("advDlg").showModal();
+}
+async function saveSections(rerun) {
+  const body = { sound: +$("secSound").value, faces: +$("secFaces").value, lips: +$("secLips").value, rerun: !!rerun };
+  const r = await api("/api/sections", body);
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { flash(j.error || "Couldn't save those section lengths."); return; }
+  if (S.st) S.st.sections = j.sections || { sound: body.sound, faces: body.faces, lips: body.lips };
+  $("advSectionStatus").textContent = "Sound " + sectionLabel(body.sound) + ", faces " + sectionLabel(body.faces) + ", lips " + sectionLabel(body.lips) + ".";
+  $("advDlg").close();
+  poll();
 }
 function showReferencePicker() {
   browseMode = "reference";
@@ -1443,6 +1504,8 @@ $("openBtn").onclick = showOpen; $("openBtn2").onclick = showOpen;
 $("advBtn").onclick = showAdvanced;
 $("advPick").onclick = showReferencePicker;
 $("advClear").onclick = clearReference;
+$("advApply").onclick = () => saveSections(false);
+$("advAgain").onclick = () => saveSections(true);
 $("advClose").onclick = () => $("advDlg").close();
 $("langSel").onchange = () => {
   if (S.st && S.st.open && S.st.file && !S.st.busy) openFile(S.st.file);

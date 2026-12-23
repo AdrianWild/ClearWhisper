@@ -21,6 +21,7 @@ from cwlib.outputs import cues, write_all  # noqa: E402
 from cwlib.vsr import span_words, split_windows  # noqa: E402
 from cwlib.vsr_zh import _span  # noqa: E402
 from cwlib.reference import cancel_reference  # noqa: E402
+from cwlib.sections import clean_sections, section_spans, word_in_span  # noqa: E402
 from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
 from tools.eval_french import french_tokens  # noqa: E402
 from tools.eval_language import char_tokens, word_tokens  # noqa: E402
@@ -79,6 +80,24 @@ def test_review_window_names_the_company_and_languages():
                  "Mongolian, Khalkha", "Mongolian, Chakhar", "Buryat", "Kalmyk"):
         assert f">{name}</option>" in page
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()
+    assert 'id="secSound"' in page and 'id="secFaces"' in page and 'id="secLips"' in page
+    assert "Use these lengths" in page and "Assess this file again" in page
+    for label in ("Whole file", "15 seconds", "30 seconds", "60 seconds", "120 seconds"):
+        assert label in page or "SECTION_CHOICES" in page
+
+
+def test_section_lengths_split_a_file_and_keep_the_word_on_the_cut():
+    assert section_spans(70, 0) == [(0.0, 70.0)]
+    assert section_spans(20, 30) == [(0.0, 20.0)]
+    assert section_spans(70, 30) == [(0.0, 30.0), (30.0, 60.0), (60.0, 70.0)]
+    # Midpoint 30.1 belongs to the later section, so the cut does not keep both copies.
+    word = {"start": 29.8, "end": 30.4}
+    assert word_in_span(word, 0.0, 30.0, False) is False
+    assert word_in_span(word, 30.0, 60.0, False) is True
+    assert clean_sections({"sound": 30, "faces": 15, "lips": 60}) == {"sound": 30, "faces": 15, "lips": 60}
+    assert clean_sections({}) == {"sound": 0, "faces": 0, "lips": 0}
+    with pytest.raises(ValueError):
+        clean_sections({"sound": 7})
 
 
 def test_new_languages_route_to_the_right_recognizer():
