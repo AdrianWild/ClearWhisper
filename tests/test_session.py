@@ -97,6 +97,40 @@ def test_save_does_not_replace_other_files_unasked(tmp_path):
     s.save()                                                         # its own files: no question
 
 
+def test_frame_store_returns_the_same_frames_as_a_fresh_decode(tmp_path):
+    from cwlib.face import read_frames
+    from cwlib.frames import FrameStore
+
+    clip = Path(__file__).resolve().parent.parent / "data" / "raw" / "ami_shots" / "meeting-closeup.mp4"
+    if not clip.is_file():
+        pytest.skip("meeting clip is not in this checkout")
+    store = FrameStore(tmp_path)
+    store.begin()
+    decoded = []
+    for _, rgb in read_frames(clip):
+        decoded.append(rgb.copy())
+        assert store.append(rgb)
+    assert store.finish()
+    stored = [rgb for _, rgb in store]
+    assert len(stored) == len(decoded)
+    assert all(np.array_equal(a, b) for a, b in zip(stored, decoded))
+    assert np.array_equal(store.frame(0), decoded[0])
+
+
+def test_quality_speech_scan_is_reused_for_the_same_sound():
+    from cwlib.asr import load_audio
+    from cwlib.quality import speech_mask, speech_timestamps
+
+    clip = Path(__file__).resolve().parent.parent / "data" / "audio_tests" / "docs_speech.wav"
+    if not clip.is_file():
+        pytest.skip("speech clip is not in this checkout")
+    audio = load_audio(clip)
+    first = speech_timestamps(audio)
+    second = speech_timestamps(audio)
+    assert first is second
+    assert speech_mask(audio).shape[0] >= 1
+
+
 def test_spectrogram_shape_and_peak():
     t = np.arange(16000) / 16000
     img, dt = spectrogram(np.sin(2 * np.pi * 2000 * t).astype(np.float32))

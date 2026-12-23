@@ -13,7 +13,7 @@ This note is the map. The files themselves carry the step comments.
 
 ## Picture
 
-1. `cwlib/face.py` decodes frames at 25 fps, finds faces, links them into tracks, and crops the mouth.
+1. `cwlib/face.py` decodes frames at 25 fps, finds faces, links them into tracks, and crops the mouth. `cwlib/frames.py` keeps that decode so the review window can read the same frames again.
 2. Face tracking stays in frame order. Each frame is linked to the face found on the frame before it.
 3. `cwlib/vsr.py` reads English lips. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
 4. `cwlib/fusion.py` chooses sound or lips for each quality stretch. `cwlib/choose.py` may suggest a word both sources proposed.
@@ -22,7 +22,8 @@ This note is the map. The files themselves carry the step comments.
 
 `cwlib/session.py` holds one opened file. The page in `ui/index.html` polls `/api/state`.
 
-- Sound and faces run together when a video opens.
+- Sound and faces run together when a video opens. The spectrogram is drawn on its own thread during that work.
+- The first video decode writes `frames.rgb` in the window's temporary folder when the copy fits. Later steps read those frames.
 - A section length in Advanced publishes each finished stretch. Sound sections overlap by 1.5 seconds. A word is kept in the section that contains the middle of the word.
 - The page word records use short keys: `w` word, `s` start, `e` end, `c` confidence percent, `src` source.
 

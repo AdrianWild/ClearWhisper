@@ -149,10 +149,11 @@ def separate_face(audio: np.ndarray, frames, track, mouth: np.ndarray) -> np.nda
     return out[:len(audio)]
 
 
-def separate_main_face(path, audio: np.ndarray) -> np.ndarray:
+def separate_main_face(path, audio: np.ndarray, tracked=None) -> np.ndarray:
+    """Keep the main face's voice. Pass `tracked` as (tracks, frame count, frames) to reuse a face pass."""
     from .face import main_track, mouth_crops, track_faces
 
-    tracks, n, frames = track_faces(path)
+    tracks, n, frames = tracked if tracked is not None else track_faces(path)
     track = main_track(tracks, n)
     if track is None:
         return audio

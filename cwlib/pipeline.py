@@ -159,17 +159,18 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
     return words, regions, info, audio
 
 
-def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | None = "en"):
+def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | None = "en", tracked=None):
     """Lip-read the main face. Returns (words, info dict).
 
     English uses Auto-AVSR and the fitted lip confidence. Chinese uses the
     CNVSRC reader and that model's own token probability. Other languages
-    are not lip-read.
+    are not lip-read. Pass `tracked` as (tracks, frame count, frames) to reuse
+    a face pass that already ran.
     """
     from .face import main_track, mouth_crops, speaking_score, track_faces
     from .vsr import lip_read_track, vsr_word_features
 
-    tracks, frame_count, frames = track_faces(path)
+    tracks, frame_count, frames = tracked if tracked is not None else track_faces(path)
     main_face = main_track(tracks, frame_count)
     info = {"frames": frame_count, "faces": len(tracks),
             "coverage": (len(main_face.frames) / frame_count) if main_face and frame_count else 0.0}

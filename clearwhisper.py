@@ -115,6 +115,16 @@ def main() -> int:
 
     has_audio, has_video = has_audio_stream(src), has_video_stream(src)
     audio_words, regions, audio = [], [], None
+    tracked = None
+
+    def tracked_faces():
+        """Find faces once. Separation, lip reading, and speaker links reuse this pass."""
+        nonlocal tracked
+        if tracked is None:
+            from cwlib.face import track_faces
+            tracked = track_faces(src)
+        return tracked
+
     if has_audio:
         prepared = None
         if args.separate:
@@ -124,7 +134,7 @@ def main() -> int:
                 log("note: --separate needs a picture and the VisualVoice weights; using the original sound",
                     args.quiet)
             else:
-                prepared = separate_main_face(src, load_audio(src))
+                prepared = separate_main_face(src, load_audio(src), tracked=tracked_faces())
                 log("sound: separated the on-screen face's voice", args.quiet)
         if args.reference is not None:
             from cwlib.asr import load_audio
@@ -165,7 +175,8 @@ def main() -> int:
         log(f"note: lip-reading model not found at {missing}; skipping lips", args.quiet)
         want_lips = False
     if want_lips:
-        lip_words, linfo = lip_path(src, models, language="zh" if spoken == "zh" else "en")
+        lip_words, linfo = lip_path(src, models, language="zh" if spoken == "zh" else "en",
+                                    tracked=tracked_faces())
         log(f"lips: {len(lip_words)} words (face found in {linfo['coverage']:.0%} of frames, "
             f"{linfo['faces']} face track(s))", args.quiet)
 
@@ -193,9 +204,8 @@ def main() -> int:
         for w, l in zip(audio_based, labels):
             w["speaker"] = l
         if has_video:
-            from cwlib.face import track_faces
             from cwlib.speakers import link_faces
-            tracks, n, frames = track_faces(src)
+            tracks, n, frames = tracked_faces()
             links = link_faces(audio_based, labels, tracks, n, audio=audio, frames=frames)
             for w in audio_based:
                 if w.get("speaker") in links and "face_track" not in w:

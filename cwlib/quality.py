@@ -20,15 +20,32 @@ from .confidence import frame_db
 WINDOW = 1.0
 GOOD_CONF = 0.75     # mean calibrated word confidence needed for audio_good
 SPEECH_SHARE = 0.3   # share of a window the speech detector must flag to count as speech
+# Quality uses no padding. Whisper's own detector uses 400 ms of padding, so the
+# two passes are not the same and Whisper keeps its own call.
+_SPEECH_CACHE: dict[tuple, list] = {}
+
+
+def speech_timestamps(audio: np.ndarray) -> list:
+    """Silero speech stretches used by the quality labels. The same waveform is scanned once."""
+    from faster_whisper.vad import VadOptions, get_speech_timestamps
+
+    key = (len(audio), float(audio[0]) if len(audio) else 0.0, float(audio[-1]) if len(audio) else 0.0,
+           float(np.sum(audio[:: max(1, len(audio) // 64)])) if len(audio) else 0.0)
+    cached = _SPEECH_CACHE.get(key)
+    if cached is not None:
+        return cached
+    stamps = get_speech_timestamps(audio, VadOptions(speech_pad_ms=0, min_silence_duration_ms=300))
+    if len(_SPEECH_CACHE) > 8:
+        _SPEECH_CACHE.clear()
+    _SPEECH_CACHE[key] = stamps
+    return stamps
 
 
 def speech_mask(audio: np.ndarray) -> np.ndarray:
     """Per-window share of time the Silero speech detector marks as speech."""
-    from faster_whisper.vad import VadOptions, get_speech_timestamps
-
     n_win = max(1, int(np.ceil(len(audio) / SR / WINDOW)))
     share = np.zeros(n_win)
-    for ts in get_speech_timestamps(audio, VadOptions(speech_pad_ms=0, min_silence_duration_ms=300)):
+    for ts in speech_timestamps(audio):
         s, e = ts["start"] / SR, ts["end"] / SR
         for k in range(int(s // WINDOW), min(n_win, int(np.ceil(e / WINDOW)))):
             share[k] += max(0.0, min(e, (k + 1) * WINDOW) - max(s, k * WINDOW)) / WINDOW

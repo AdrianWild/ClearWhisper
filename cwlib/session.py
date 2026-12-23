@@ -32,6 +32,7 @@ import numpy as np
 from .asr import SR, has_audio_stream, load_audio
 from .face import (FPS, MESH_SCALE, FaceTracker, Track, assign_detections, crop_frame, crop_quad,
                    crop_transform, read_frames, speaking_score, stable_reference)
+from .frames import FrameStore
 from .pipeline import ROOT, Models, _picture_streams, audio_path, has_video_stream, video_duration
 from .sections import (SOUND_OVERLAP, clean_sections, clip_regions, clock, merge_regions,
                        offset_times, section_spans, word_in_span)
@@ -52,18 +53,20 @@ SPEC_BINS = 257
 SPEC_MAX_COLS = 180_000
 
 
-def prefetch_frames(path, fps: float = FPS, ahead: int = 8):
+def prefetch_frames(path, fps: float = FPS, ahead: int = 8, frames=None):
     """Decode frames on a worker thread so tracking or cropping can use the previous frame.
 
-    Yields the same (time, rgb) pairs as face.read_frames. The queue holds at most
-    `ahead` frames, so a slow consumer does not keep the whole video in memory.
+    Yields the same (time, rgb) pairs as face.read_frames. Pass `frames` to read an
+    already decoded sequence instead of opening the file again. The queue holds at
+    most `ahead` frames, so a slow consumer does not keep the whole video in memory.
     """
     pending: queue.Queue = queue.Queue(maxsize=ahead)
     failure: list[BaseException] = []
 
     def run():
         try:
-            for item in read_frames(path, fps):
+            source = frames if frames is not None else read_frames(path, fps)
+            for item in source:
                 pending.put(item)
         except BaseException as e:  # noqa: BLE001
             failure.append(e)
@@ -107,9 +110,9 @@ def browser_playable(path: Path) -> bool:
     return bool(a) and a[0] in PLAYABLE_AUDIO.get(ext, ())
 
 
-def make_preview(src: Path, dst: Path, audio: np.ndarray | None, has_video: bool, progress=None):
+def make_preview(src: Path, dst: Path, audio: np.ndarray | None, has_video: bool, progress=None, frames=None):
     """A copy any browser can play: H.264 at 25 fps (the same frames the analysis sees)
-    plus 16 kHz mono AAC."""
+    plus 16 kHz mono AAC. Pass `frames` to encode an already decoded sequence."""
     from fractions import Fraction
 
     import av
@@ -134,7 +137,8 @@ def make_preview(src: Path, dst: Path, audio: np.ndarray | None, has_video: bool
 
         if has_video:
             vs = None
-            for i, (t, rgb) in enumerate(read_frames(src)):
+            source = frames if frames is not None else read_frames(src)
+            for i, (t, rgb) in enumerate(source):
                 if vs is None:
                     h, w = rgb.shape[:2]
                     vs = out.add_stream("libx264", rate=int(FPS), options={"crf": "20", "preset": "veryfast"})
@@ -270,6 +274,7 @@ class Session:
         self.saved: list[str] = []
         self.raw_audio: np.ndarray | None = None
         self.reference: dict | None = None
+        self.frame_store: FrameStore | None = None
 
     # ---------------------------------------------------------------- jobs
 
@@ -349,6 +354,22 @@ class Session:
                             len(audio) / SR if audio is not None else 0.0)
         if self.has_video and self.duration > 0:
             self.n_frames = max(1, int(round(self.duration * FPS)))
+            self.frame_store = FrameStore(self.workdir)
+
+        spec_thread = None
+        spec_error: list[BaseException] = []
+        if audio is not None:
+            def draw_spectrogram():
+                try:
+                    spec, spec_dt = spectrogram(audio)
+                    with self.lock:
+                        self.spec, self.spec_dt = spec, spec_dt
+                    self._bump("spec")
+                except BaseException as e:  # noqa: BLE001
+                    spec_error.append(e)
+
+            spec_thread = threading.Thread(target=draw_spectrogram, daemon=True)
+            spec_thread.start()
 
         # The analysis always reads the original file. The playable copy is only for the browser.
         if browser_playable(media_path):
@@ -356,16 +377,13 @@ class Session:
         else:
             self._set("Making a playable copy", 0.0)
             preview_path = self.workdir / ("preview.mp4" if self.has_video else "preview.m4a")
+            preview_frames = self._iter_frames() if self.has_video else None
             make_preview(media_path, preview_path, audio, self.has_video,
                          lambda seconds: self._set("Making a playable copy",
-                                                   min(1.0, seconds / max(self.duration, 1e-6))))
+                                                   min(1.0, seconds / max(self.duration, 1e-6))),
+                         frames=preview_frames)
             self.media_path = preview_path
         self._bump("media")
-
-        if audio is not None:
-            self._set("Drawing spectrogram")
-            self.spec, self.spec_dt = spectrogram(audio)
-            self._bump("spec")
 
         face_thread = None
         face_error: list[BaseException] = []
@@ -394,6 +412,10 @@ class Session:
             face_thread.join()
             if face_error:
                 raise face_error[0]
+        if spec_thread is not None:
+            spec_thread.join()
+            if spec_error:
+                raise spec_error[0]
 
         if self.has_video:
             listed = self._listed()
@@ -505,6 +527,30 @@ class Session:
             self.language_found = language
         return info
 
+    def _iter_frames(self):
+        """Yield the 25 fps frames. The first pass decodes the file and keeps a copy when it fits."""
+        store = self.frame_store
+        if store is not None and store.ready:
+            yield from store
+            return
+        if store is None or store.failed:
+            yield from read_frames(self.path)
+            return
+        store.begin()
+        finished = False
+        try:
+            for time_s, rgb in read_frames(self.path):
+                if not store.failed:
+                    store.append(rgb)
+                yield time_s, rgb
+            finished = True
+        finally:
+            # A reader that stops early must not leave a partial copy marked ready.
+            if finished and not store.failed:
+                store.finish()
+            elif not store.ready:
+                store.abort()
+
     def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None,
                     section_s: float = 0, on_prefix=None):
         """Run the face tracker over the file, on the whole picture or on one area of
@@ -524,7 +570,7 @@ class Session:
         frame_count = 0
         next_section_at = float(section_s) if section_s else 0.0
         try:
-            for frame_index, (time_s, rgb) in enumerate(prefetch_frames(self.path)):
+            for frame_index, (time_s, rgb) in enumerate(prefetch_frames(self.path, frames=self._iter_frames())):
                 frame_count = frame_index + 1
                 if frame_index == 0 and not self.width:
                     self.height, self.width = rgb.shape[:2]
@@ -720,7 +766,7 @@ class Session:
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pending = []
-            for frame_index, (_, rgb) in enumerate(prefetch_frames(self.path)):
+            for frame_index, (_, rgb) in enumerate(prefetch_frames(self.path, frames=self._iter_frames())):
                 if frame_index >= last_frame:
                     break
                 while stretch_index < len(lip_stretches) and frame_index >= lip_stretches[stretch_index][1]:
@@ -1103,7 +1149,11 @@ class Session:
             M, sm = crop_transform(sel["pts"][a:b], frame - a, stable_reference())
         if M is None:
             return None
-        rgb = grab_frame(self.path, frame / FPS)
+        rgb = None
+        if self.frame_store is not None and self.frame_store.ready:
+            rgb = self.frame_store.frame(frame)
+        if rgb is None:
+            rgb = grab_frame(self.path, frame / FPS)
         if rgb is None:
             return None
         ok, buf = cv2.imencode(".png", crop_frame(rgb, M, sm))
