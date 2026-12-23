@@ -76,8 +76,8 @@ The same commands work for another language. Replace `fr_fr` and `fleurs_fr` wit
 
 These stay in `data/raw/` and are not in git. The pictures made from them are in `docs/images/`.
 
-- English close-up: AMI meeting IS1006a, Closeup4, with the Mix-Headset mix. Same licence and citation as the AMI section above. The picture uses about 16 seconds.
-- Chinese lip-reading picture: Wikitongues, "Tao speaking Yunnan Mandarin with Thai and Taiwanese accent". Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Tao_speaking_Yunnan_Mandarin_with_Thai_and_Taiwanese_accent.webm. The local file is `data/raw/chinese_speaker/tao-yunnan.mp4`. The picture is `docs/images/review-chinese-lips.png`.
+- English close-up: Wikitongues, "Sam speaking English", recorded in Cape Town during Wikimania 2018. Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. Author: Bogreudell. The local file is `data/raw/english_speaker/sam-wikimania.mp4`, a 3.5 second stretch. The pictures are `docs/images/review-closeup.png`, `docs/images/review-footage.gif`, and `docs/images/review-advanced.png`. On this stretch the Lips row matches the Sound row.
+- Chinese lip reading was checked on Wikitongues clips in `data/raw/chinese_speaker/`. Those lip words differed from the sound. The README pictures show the English stretch where the Lips row matches. Chinese lip words are often wrong, and the transcript keeps the words from the sound.
 
 ## Synthetic
 

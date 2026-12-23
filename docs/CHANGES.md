@@ -94,6 +94,6 @@ The equalizer and background-noise check is in `docs/checks/eq_noise_check.txt` 
 
 Paper decisions, including the papers left for later and the papers left out, are in `docs/PAPERS.md` and `docs/PLAN.md`.
 
-The pictures in the README were taken from the current review window. The footage animation is `docs/images/review-footage.gif`. The sound-only animation is `docs/images/review-sound-landscape.gif`.
+The pictures in the README were taken from the current review window. The English pictures use a stretch where the Lips row matches the spoken words. The footage animation is `docs/images/review-footage.gif`. The sound-only animation is `docs/images/review-sound-landscape.gif`.
 
 The map for reading the code is `docs/CODE.md`. The runtime files now name the steps, the loops, and the short review-page keys in the files themselves.

@@ -15,9 +15,9 @@ The longer record of the review-window changes, the section lengths, and the thr
 
 The header order is Open file, Language, then Advanced. A chosen face plays enlarged in a corner of the picture. A face near the middle stays in that corner. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
 
-![English close-up. The face mesh is on the speaker, the chosen face is enlarged, and the words sit above the spectrogram.](docs/images/review-closeup.png)
+![English close-up. The face mesh is on the speaker, the chosen face is enlarged, and the Lips row follows the spoken words.](docs/images/review-closeup.png)
 
-![The same meeting clip playing. The face, the caption, and the playhead move together.](docs/images/review-footage.gif)
+![The same clip playing. The face, the caption, and the playhead move together.](docs/images/review-footage.gif)
 
 A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram.
 
@@ -25,9 +25,7 @@ A sound-only file has no picture. The landscape turns with the sound while the f
 
 ![The sound-only landscape turning while the file plays](docs/images/review-sound-landscape.gif)
 
-![A Chinese speaker. The Sound row keeps the words from the sound, and the Lips row shows the Chinese lip reading.](docs/images/review-chinese-lips.png)
-
-The Chinese picture is Wikitongues' "Tao speaking Yunnan Mandarin", used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Tao_speaking_Yunnan_Mandarin_with_Thai_and_Taiwanese_accent.webm. The meeting pictures are AMI meeting IS1006a, CC BY 4.0. The Chinese lip words are often wrong, and the transcript keeps the words from the sound.
+The English pictures are a stretch of Wikitongues' "Sam speaking English", recorded at Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. The Sound row and the Lips row both read "is the fact that it contains so much knowledge." Chinese lip words are often wrong, and the transcript keeps the words from the sound.
 
 ![Advanced, with a section length for sound, faces, and lips, and the reference cancellation controls below.](docs/images/review-advanced.png)
 

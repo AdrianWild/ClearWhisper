@@ -13,3 +13,5 @@ The two-person meeting clip is 352x288. Full-frame tracking listed almost no fac
 The review window on the close-up listed 1 face, kept the mesh on the speaker during playback, and showed the same lip words. On the two-person clip it listed 2 faces, marked both too small, and left the lips unread.
 
 pytest tests -q: 47 passed.
+
+Lip reading after that change, same day. The close-up lip words above are the words from before the face-pipeline change. On 40 GRID speaker-1 clips, the lip words and the lip percentages were the same before and after the change. Word error against the GRID sentences was 63.8% on that sample. The earlier published GRID speaker-1 check was 66.2% on a different 40 clips. The meeting close-up Lips row stays low confidence because that face is about 74 px and the speech is a meeting, not a frontal sentence. A frontal stretch of "Sam speaking English" lip-read as "is the fact that it contains so much knowledge", matching the sound, with every lip word at 70% or higher. Chinese lip reading on the local Wikitongues clips produced words that differed from the sound.
