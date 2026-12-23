@@ -20,6 +20,7 @@ from cwlib.fusion import fuse  # noqa: E402
 from cwlib.outputs import cues, write_all  # noqa: E402
 from cwlib.vsr import span_words, split_windows  # noqa: E402
 from cwlib.vsr_zh import _span  # noqa: E402
+from cwlib.reference import cancel_reference  # noqa: E402
 from tools.eval_confidence import align_correct, ece, norm_tokens  # noqa: E402
 from tools.eval_french import french_tokens  # noqa: E402
 from tools.eval_language import char_tokens, word_tokens  # noqa: E402
@@ -268,6 +269,73 @@ def test_transcribe_reports_progress_as_segments_finish():
     assert info.language == "en" and len(segs) == 2
     assert seen[0] == 0.0 and seen[-1] == 1.0
     assert seen[1] == pytest.approx(0.4) and seen[2] == pytest.approx(0.8)
+
+
+def _room(x, delay, gain=0.7):
+    y = np.zeros(len(x) + delay + 120, dtype=np.float32)
+    y[delay:delay + len(x)] += gain * x
+    y[delay + 40:delay + 40 + len(x)] += 0.25 * gain * x
+    y[delay + 90:delay + 90 + len(x)] += 0.12 * gain * x
+    return y
+
+
+def _music(n, sr=16000):
+    sig = np.zeros(n, dtype=np.float32)
+    freqs = [220, 277, 330, 262, 196, 247, 294]
+    step = sr // 2
+    for i, f in enumerate(freqs * 6):
+        a = i * step
+        b = min(n, a + step)
+        if a >= n:
+            break
+        tt = np.arange(b - a) / sr
+        env = np.hanning(max(2, b - a))[:b - a]
+        sig[a:b] += (0.4 * np.sin(2 * np.pi * f * tt) + 0.2 * np.sin(2 * np.pi * 2 * f * tt)) * env
+    return sig
+
+
+def _hvac(n, seed, sr=16000):
+    rng = np.random.default_rng(seed)
+    noise = rng.normal(0, 1, n).astype(np.float32)
+    noise = np.convolve(noise, np.ones(32, dtype=np.float32) / 32, mode="same").astype(np.float32)
+    t = np.arange(n) / sr
+    return (0.6 * noise + 0.4 * np.sin(2 * np.pi * 120 * t) + 0.2 * np.sin(2 * np.pi * 240 * t)).astype(np.float32)
+
+
+def _speech_like(n, sr=16000):
+    rng = np.random.default_rng(4)
+    t = np.arange(n) / sr
+    voiced = (0.3 * np.sin(2 * np.pi * 140 * t) + 0.15 * np.sin(2 * np.pi * 280 * t)).astype(np.float32)
+    voiced *= (0.55 + 0.45 * np.sin(2 * np.pi * 3 * t)).astype(np.float32)
+    return voiced + 0.02 * rng.normal(0, 1, n).astype(np.float32)
+
+
+def test_music_reference_locks_and_a_missing_song_does_not():
+    sr = 16000
+    speech = _speech_like(sr * 4)
+    song = _music(len(speech) + sr)
+    heard = _room(song, delay=int(0.35 * sr))[:len(speech)]
+    mix = (speech / np.std(speech) + heard / np.std(heard)).astype(np.float32)
+    cancelled, info = cancel_reference(mix, song, kind="music")
+    assert info["used"]
+    assert abs(info["lag_seconds"] - 0.35) < 0.02
+    assert np.std(cancelled) < np.std(mix)
+    _same, missing = cancel_reference(speech, song, kind="music")
+    assert not missing["used"]
+
+
+def test_noise_reference_needs_the_same_hvac_run():
+    sr = 16000
+    speech = _speech_like(sr * 4)
+    air = _hvac(len(speech) + sr, 1)
+    heard = _room(air, delay=int(0.12 * sr), gain=0.8)[:len(speech)]
+    mix = (speech / np.std(speech) + heard / np.std(heard)).astype(np.float32)
+    cancelled, info = cancel_reference(mix, air, kind="noise")
+    assert info["used"]
+    assert abs(info["lag_seconds"] - 0.12) < 0.02
+    assert np.std(cancelled) < np.std(mix)
+    _same, other = cancel_reference(mix, _hvac(len(air), 99), kind="noise")
+    assert not other["used"]
 
 
 def test_chinese_lip_words_keep_their_characters():

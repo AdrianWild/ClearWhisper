@@ -84,6 +84,10 @@ def main() -> int:
     p.add_argument("--separate", action="store_true",
                    help="keep the on-screen face's voice and reduce other sound before transcribing "
                         "(VisualVoice; off by default)")
+    p.add_argument("--reference", type=Path, default=None,
+                   help="song, playback capture, or same-time HVAC recording to cancel out of the sound")
+    p.add_argument("--reference-kind", choices=["music", "noise"], default=None,
+                   help="music for a song or playback capture; noise for HVAC or central air")
     p.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
     p.add_argument("--formats", default="txt,jsonl,quality",
                    help=f"comma list from: {','.join(WRITERS)} (default txt,jsonl,quality)")
@@ -120,6 +124,19 @@ def main() -> int:
             else:
                 prepared = separate_main_face(src, load_audio(src))
                 log("sound: separated the on-screen face's voice", args.quiet)
+        if args.reference is not None:
+            from cwlib.asr import load_audio
+            from cwlib.reference import apply_reference
+            if not args.reference.is_file():
+                print(f"error: {args.reference} not found", file=sys.stderr)
+                return 1
+            base = prepared if prepared is not None else load_audio(src)
+            try:
+                prepared, ref_info = apply_reference(base, args.reference, kind=args.reference_kind)
+            except ValueError as e:
+                print(f"error: {e}", file=sys.stderr)
+                return 1
+            log(ref_info["reason"], args.quiet)
         audio_words, regions, info, audio = audio_path(src, models, args.language, align=not args.no_align,
                                                        audio=prepared)
         log(f"sound: {len(audio_words)} words, language {info.language} ({info.language_probability:.0%})",

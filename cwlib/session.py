@@ -247,6 +247,8 @@ class Session:
         self.lip_cache: dict[str, list[dict]] = {}
         self._sel_cache = None
         self.saved: list[str] = []
+        self.raw_audio: np.ndarray | None = None
+        self.reference: dict | None = None
 
     # ---------------------------------------------------------------- jobs
 
@@ -314,6 +316,8 @@ class Session:
             audio = load_audio(p)
             if not len(audio):
                 self.has_audio, audio = False, None
+            else:
+                self.raw_audio = audio
         self.duration = max(video_duration(p) if self.has_video else 0.0, len(audio) / SR if audio is not None else 0.0)
 
         if browser_playable(p):
@@ -385,6 +389,45 @@ class Session:
                         self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
                 else:
                     self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
+
+    def apply_reference(self, path: Path, kind: str):
+        self._start(self._apply_reference, Path(path).expanduser(), kind)
+
+    def clear_reference(self):
+        self._start(self._clear_reference)
+
+    def _apply_reference(self, path: Path, kind: str):
+        if kind not in ("music", "noise"):
+            raise ValueError("choose background music or a noise reference")
+        if self.raw_audio is None:
+            raise ValueError("this file has no sound to cancel against")
+        from .reference import apply_reference
+
+        self._set("Lining up the reference")
+        cleaned, info = apply_reference(self.raw_audio, path, kind=kind)
+        self.reference = info
+        self._retranscribe(cleaned if info["used"] else self.raw_audio, info["reason"])
+
+    def _clear_reference(self):
+        if self.raw_audio is None:
+            raise ValueError("this file has no sound")
+        self.reference = None
+        self._retranscribe(self.raw_audio, "Using the original sound.")
+
+    def _retranscribe(self, audio: np.ndarray, note: str):
+        self._set("Drawing spectrogram")
+        self.spec, self.spec_dt = spectrogram(audio)
+        self._bump("spec")
+        self._report_part("sound", "Transcribing sound", 0.0)
+        words, regions, info, _ = audio_path(
+            self.path, self.models, self.language, audio=audio,
+            progress=lambda frac: self._report_part("sound", "Transcribing sound", frac))
+        self._report_part("sound", None)
+        self.audio_words, self.regions, self.language_found = words, regions, info.language
+        self.notes = [n for n in self.notes if not n.startswith((
+            "Cancelled the ", "The reference ", "Cancelling the ", "Using the original sound."))]
+        self.notes.append(note)
+        self._bump("words")
 
     def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None):
         """Run the face tracker over the file, on the whole picture or on one area of
@@ -776,7 +819,7 @@ class Session:
                     "rev": dict(self.rev), "duration": self.duration, "has_audio": self.has_audio,
                     "has_video": self.has_video, "faces_done": self.faces_done,
                     "lips_available": self._lip_model_ready(), "language": self.language_found,
-                    "saved": list(self.saved)}
+                    "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None}
 
     def faces_payload(self) -> dict:
         with self.lock:

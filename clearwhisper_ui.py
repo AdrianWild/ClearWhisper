@@ -283,6 +283,11 @@ def make_handler(app: App):
                     s.focus(body["x0"], body["y0"], body["x1"], body["y1"])
                 elif u.path == "/api/lips":
                     s.read_lips()
+                elif u.path == "/api/reference":
+                    kind = body.get("kind") or ""
+                    s.apply_reference(Path(body["path"]).expanduser(), kind)
+                elif u.path == "/api/reference/clear":
+                    s.clear_reference()
                 elif u.path == "/api/save":
                     try:
                         return self._json({"ok": True, "paths": s.save(bool(body.get("overwrite")))})
@@ -307,6 +312,9 @@ def main() -> int:
     p.add_argument("--port", type=int, default=8765)
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--online", action="store_true", help="allow downloading missing models")
+    p.add_argument("--reference", type=Path, default=None,
+                   help="song, playback capture, or same-time HVAC recording to cancel")
+    p.add_argument("--reference-kind", choices=["music", "noise"], default="music")
     args = p.parse_args()
 
     language = None if args.language in ("auto", "") else args.language
@@ -322,9 +330,22 @@ def main() -> int:
         print(f"error: no free port in {args.port}-{args.port + 19}", file=sys.stderr)
         return 1
     server.daemon_threads = True
+    if args.reference and not args.video:
+        print("error: --reference needs a recording to open", file=sys.stderr)
+        return 1
     if args.video:
         try:
             app.open(args.video, language)
+            if args.reference:
+                if app.session is None:
+                    raise ValueError("no file is open")
+                # The first analysis is already running. Wait, then cancel.
+                while app.session.busy:
+                    import time
+                    time.sleep(0.2)
+                if app.session.error:
+                    raise ValueError(app.session.error)
+                app.session.apply_reference(args.reference, args.reference_kind)
         except ValueError as e:
             print(f"error: {e}", file=sys.stderr)
             return 1

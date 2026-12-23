@@ -109,8 +109,8 @@ label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); c
 dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0;
   width: min(680px, 92vw); }
 dialog::backdrop { background: #000a; }
-#dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; }
-#dlgIn h3 { margin: 0; font-size: 15px; }
+.dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; }
+.dlgIn h3 { margin: 0; font-size: 15px; }
 #dirRow { display: flex; gap: 6px; }
 #dirRow input { flex: 1; min-width: 0; }
 #list { overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; min-height: 200px; max-height: 46vh; background: var(--bg); }
@@ -131,6 +131,7 @@ dialog::backdrop { background: #000a; }
     </span>
   </a>
   <button id="openBtn">Open file…</button>
+  <button id="advBtn" title="Cancel background music or a noise reference" disabled>Advanced</button>
   <label id="langLabel">Language
     <select id="langSel" title="The transcript uses this language. Lip reading runs for English and Chinese.">
       <option value="">Detect automatically</option>
@@ -232,7 +233,7 @@ dialog::backdrop { background: #000a; }
 <div id="closed"><b>ClearWhisper has been closed.</b><span>You can close this tab. To use it again, start it from the terminal.</span></div>
 
 <dialog id="dlg">
-  <div id="dlgIn">
+  <div class="dlgIn">
     <h3>Open a video or sound file</h3>
     <div id="dirRow"><button id="upBtn" class="icon" title="Up one folder">↑</button><input type="text" id="dirIn" spellcheck="false" aria-label="Folder or file path"><button id="goBtn">Go</button></div>
     <div id="list"></div>
@@ -240,7 +241,25 @@ dialog::backdrop { background: #000a; }
       <span class="sp" style="flex:1"></span>
       <button id="cancelBtn">Cancel</button>
     </div>
-    <p class="hint">The language beside Open file is the one used for this file. Lip reading works for English and Chinese. Paste a full path above to open a file directly.</p>
+    <p class="hint" id="dlgHint">The language beside Open file is the one used for this file. Lip reading works for English and Chinese. Paste a full path above to open a file directly.</p>
+  </div>
+</dialog>
+
+<dialog id="advDlg">
+  <div class="dlgIn">
+    <h3>Advanced</h3>
+    <p class="hint">Cancel sound that is also in a second file. The recording you play stays the same. The words are read again from the cancelled sound.</p>
+    <label class="chk"><input type="radio" name="cancelKind" value="music" checked> Background music</label>
+    <p class="hint">Choose the song, or a recording of what the speaker played.</p>
+    <label class="chk"><input type="radio" name="cancelKind" value="noise"> Noise reference</label>
+    <p class="hint">Choose a recording of the HVAC or central air made at the same time, from a microphone near the vent.</p>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="advPick">Choose reference file…</button>
+      <button id="advClear">Use the original sound</button>
+      <span class="sp" style="flex:1"></span>
+      <button id="advClose">Close</button>
+    </div>
+    <p class="hint" id="advStatus" style="margin-top:8px"></p>
   </div>
 </dialog>
 
@@ -325,6 +344,7 @@ function resetFor(st) {
   S.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false };
   S.phrases = []; S.phraseShown = -2; S.view = [0, 8]; S.addMode = false; S.focusMode = false; S.focusRect = null; S.viewSet = false;
   video.removeAttribute("src"); video.load();
+  syncPlayButton();
   if (freqBins) freqBins.fill(0);
   if (timeBins) timeBins.fill(128);
   if (vizHist) vizHist.fill(0);
@@ -337,6 +357,7 @@ setInterval(() => poll(), 700);
 function loadMedia(rev) {
   video.src = `/media?k=${encodeURIComponent(KEY)}&r=${rev}&f=${encodeURIComponent(S.file)}`;
   video.playbackRate = +$("rate").value;
+  syncPlayButton();
 }
 async function loadSpec() {
   const r = await api("/api/spec");
@@ -416,6 +437,7 @@ function renderStatus() {
   const st = S.st, el = $("stage"), bar = $("bar");
   $("empty").style.display = st && st.open ? "none" : "flex";
   $("langSel").disabled = !!(st && st.busy);
+  $("advBtn").disabled = !(st && st.open && st.has_audio) || !!(st && st.busy);
   if (st && st.open && st.language && [...$("langSel").options].some(o => o.value === st.language)) $("langSel").value = st.language;
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
@@ -550,6 +572,9 @@ function seek(t) {
   S.dirty = true;
 }
 function stepFrame(d) { video.pause(); seek((curFrame() + d + 0.5) / FPS); }
+function syncPlayButton() {
+  $("playBtn").textContent = (!video.getAttribute("src") || video.paused) ? "▶" : "⏸";
+}
 function togglePlay() { if (!video.src) return; if (video.paused) video.play().catch(() => {}); else video.pause(); }
 $("playBtn").onclick = togglePlay;
 $("backBtn").onclick = () => stepFrame(-1);
@@ -557,11 +582,12 @@ $("fwdBtn").onclick = () => stepFrame(1);
 $("rate").onchange = () => { video.playbackRate = +$("rate").value; };
 $("meshChk").onchange = () => { S.dirty = true; };
 video.addEventListener("play", () => {
-  $("playBtn").textContent = "⏸";
+  syncPlayButton();
   startAudioGraph();
 });
-video.addEventListener("pause", () => { $("playBtn").textContent = "▶"; S.dirty = true; });
-video.addEventListener("loadedmetadata", () => { layoutStage(); if (!S.viewSet) { S.view = [0, Math.min(duration() || 8, 8)]; S.viewSet = true; } S.dirty = true; });
+video.addEventListener("pause", () => { syncPlayButton(); S.dirty = true; });
+video.addEventListener("ended", () => { syncPlayButton(); S.dirty = true; });
+video.addEventListener("loadedmetadata", () => { syncPlayButton(); layoutStage(); if (!S.viewSet) { S.view = [0, Math.min(duration() || 8, 8)]; S.viewSet = true; } S.dirty = true; });
 video.addEventListener("seeked", () => { S.dirty = true; });
 
 let sc = 1;   // overlay CSS pixels per video pixel
@@ -1310,7 +1336,7 @@ function drawViz() {
 window.addEventListener("resize", () => { layoutStage(); layoutTl(); });
 new ResizeObserver(() => { layoutStage(); layoutTl(); }).observe($("stageWrap"));
 document.addEventListener("keydown", e => {
-  if (e.target.matches("input, select, textarea") || $("dlg").open) return;
+  if (e.target.matches("input, select, textarea") || $("dlg").open || $("advDlg").open) return;
   if (e.code === "Space") { e.preventDefault(); togglePlay(); }
   else if (e.code === "ArrowLeft") { e.preventDefault(); e.shiftKey ? seek(video.currentTime - 1) : stepFrame(-1); }
   else if (e.code === "ArrowRight") { e.preventDefault(); e.shiftKey ? seek(video.currentTime + 1) : stepFrame(1); }
@@ -1319,6 +1345,7 @@ document.addEventListener("keydown", e => {
 
 /* ------------------------------------------------------------------ open dialog */
 const dlg = $("dlg");
+let browseMode = "open";
 async function browse(dir) {
   const r = await api("/api/ls" + (dir ? "?dir=" + encodeURIComponent(dir) : ""));
   const j = await r.json(), list = $("list");
@@ -1331,7 +1358,7 @@ async function browse(dir) {
   for (const f of j.files) {
     const b = document.createElement("button"), n = document.createElement("span"), s = document.createElement("small");
     n.textContent = f.name; s.textContent = f.size > 1e6 ? (f.size / 1e6).toFixed(1) + " MB" : Math.ceil(f.size / 1e3) + " kB";
-    b.append(n, s); b.onclick = () => openFile(j.dir + "/" + f.name); list.appendChild(b);
+    b.append(n, s); b.onclick = () => browseMode === "reference" ? useReference(j.dir + "/" + f.name) : openFile(j.dir + "/" + f.name); list.appendChild(b);
   }
   if (!j.dirs.length && !j.files.length && !j.error) { const m = document.createElement("div"); m.className = "msg"; m.textContent = "No folders or media files here."; list.appendChild(m); }
 }
@@ -1346,7 +1373,45 @@ async function openFile(path) {
   }
   dlg.close(); poll();
 }
-function showOpen() { dlg.showModal(); browse($("dirIn").value || ""); }
+function showOpen() {
+  browseMode = "open";
+  $("dlg").querySelector("h3").textContent = "Open a video or sound file";
+  $("dlgHint").textContent = "The language beside Open file is the one used for this file. Lip reading works for English and Chinese. Paste a full path above to open a file directly.";
+  dlg.showModal(); browse($("dirIn").value || "");
+}
+function cancelKind() {
+  const picked = document.querySelector("input[name=cancelKind]:checked");
+  return picked ? picked.value : "music";
+}
+function showAdvanced() {
+  const ref = S.st && S.st.reference;
+  $("advStatus").textContent = ref ? ref.reason : "No reference is in use.";
+  $("advDlg").showModal();
+}
+function showReferencePicker() {
+  browseMode = "reference";
+  $("advDlg").close();
+  $("dlg").querySelector("h3").textContent = cancelKind() === "noise" ? "Choose a noise reference" : "Choose the background music";
+  $("dlgHint").textContent = cancelKind() === "noise"
+    ? "Pick the HVAC or central-air recording made at the same time as this file."
+    : "Pick the song, or a recording of what the speaker played.";
+  dlg.showModal(); browse($("dirIn").value || "");
+}
+async function useReference(path) {
+  const r = await api("/api/reference", { path, kind: cancelKind() });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    if (r.status === 400 && /not found/.test(j.error || "")) { browse(path); return; }
+    flash(j.error || "Couldn't use that reference."); dlg.close(); return;
+  }
+  dlg.close(); poll();
+}
+async function clearReference() {
+  const r = await api("/api/reference/clear", {});
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { flash(j.error || "Couldn't restore the original sound."); return; }
+  $("advDlg").close(); poll();
+}
 $("exitBtn").onclick = async () => {
   const st = S.st, unsaved = st && st.open && S.words.combined.length && !(st.saved && st.saved.length);
   let msg = "Close ClearWhisper?";
@@ -1363,12 +1428,16 @@ $("exitBtn").onclick = async () => {
   window.close();   // works only if the browser allows it; otherwise the message stays
 };
 $("openBtn").onclick = showOpen; $("openBtn2").onclick = showOpen;
+$("advBtn").onclick = showAdvanced;
+$("advPick").onclick = showReferencePicker;
+$("advClear").onclick = clearReference;
+$("advClose").onclick = () => $("advDlg").close();
 $("langSel").onchange = () => {
   if (S.st && S.st.open && S.st.file && !S.st.busy) openFile(S.st.file);
 };
-$("cancelBtn").onclick = () => dlg.close();
-$("goBtn").onclick = () => openFile($("dirIn").value.trim());
-$("dirIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); openFile($("dirIn").value.trim()); } });
+$("cancelBtn").onclick = () => { browseMode = "open"; dlg.close(); };
+$("goBtn").onclick = () => browseMode === "reference" ? useReference($("dirIn").value.trim()) : openFile($("dirIn").value.trim());
+$("dirIn").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("goBtn").click(); } });
 
 $("brandLogo").src = "/eclectic-logo.png?k=" + encodeURIComponent(KEY);
 layoutTl(); layoutStage();

@@ -77,6 +77,7 @@ These pieces are in the program now. They are the same code on macOS, Linux, and
 - **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram. The Faces panel says the file has sound only.
 - **Spoken languages.** The review window has a language menu beside Open file. The original seven scores are in the Language packs section below. The languages added after that are listed under Supported languages.
 - **Release archives.** `tools/make_release.py` writes one source archive for macOS, one for Linux, and one for Windows. The program inside is the same. The archive name and `BUILD.txt` say which machine the archive is for. The command runs on macOS, Linux, or Windows.
+- **Background music and a noise reference.** Advanced in the review window, and `--reference` on the command line, cancel a song or a same-time HVAC recording when that second file is supplied. The score is in Background music and a noise reference below.
 - **Text that is written, not spoken.** Papers on reading a keyboard and on reading a page written with a pen or pencil were read and left out of this version. Visible printed or handwritten text is the only part worth a later version. Recovering keystrokes from sound, from the hands, or from a laser is not. The write-up is `docs/reports/Text from keyboards and handwritten pages.md`.
 
 ## Equalizer and background noise
@@ -93,7 +94,30 @@ Noise cancellation raised the word error. At 0 dB, noisereduce scored 11.8% and 
 
 The high-pass stays out of the default transcription path. The gain is on these six clips, and two of the noises moved the other way. Denoising stays off for transcription. `cwlib/enhance.py` remains available for listening. The recordings stay out of git. Sources and licences are in `docs/DATA_SOURCES.md`. The command is `tools/eval_eq_noise.py`.
 
-Speech with music playing was not in that check. The papers for canceling a known playback signal, and for separating speech from background music, are on the still-usable list below.
+Speech with music playing was not in that check. A later check cancels a known song or a same-time HVAC recording when that second file is supplied. The papers for separating speech from background music when only the mixture is present stay on the still-usable list below.
+
+## Background music and a noise reference
+
+The review window has an **Advanced** button. It stays off until a file with sound is open. Advanced asks whether to cancel background music or a noise reference, then asks for the second file.
+
+- **Background music.** Choose the song, or a recording of what the speaker played.
+- **Noise reference.** Choose a recording of the HVAC or central air made at the same time, from a microphone near the vent.
+
+ClearWhisper lines that file up with the recording, estimates the room path, and subtracts the matched sound. The file you play stays the original recording. The spectrogram and the words are read again from the cancelled sound. **Use the original sound** puts the first transcript back.
+
+A reference that does not line up is left unused, and the original sound is kept. A song that is not in the recording does not lock. An HVAC recording from another run can share a hum and still fail the lock, because the check also compares the sharper waveform. A library clip of central air from another hour is not a usable reference.
+
+The command line takes the same second file:
+
+```sh
+.venv/bin/python clearwhisper.py talk.wav --language en --lips off --reference song.wav --reference-kind music
+.venv/bin/python clearwhisper.py talk.wav --language en --lips off --reference vent.wav --reference-kind noise
+.venv/bin/python clearwhisper_ui.py talk.wav --reference song.wav --reference-kind music
+```
+
+On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
+
+One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the HVAC louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/reference_cancel_check.txt`. This is one synthetic clip. It is not a score on a real room recording.
 
 ## Supported languages
 
@@ -200,6 +224,7 @@ Three tables. **In the program** is running code. **Still usable** was read and 
 | Platt, 1999, then a 10-feature logistic fitted here | `models/confidence_small.json`, `models/confidence_vsr.json` | On these clips: AMI confidence error fell from 0.066 to 0.017 on close mics and from 0.065 to 0.017 on the room mic. One global curve made −5 dB babble worse, 0.254 to 0.411. The 10-feature model brought that case to 0.075. | One curve is honest on clean speech and dishonest in heavy noise. |
 | Hu and Ramanan, Finding Tiny Faces, CVPR 2017, with Cheng et al. and Kumar et al. [1907.13255](https://arxiv.org/abs/1907.13255) | The review window crops a region and leaves the picture at its own size | On these clips: cropping a two-person side view raised tracking from 0% and 5% of frames to 56% and 48%. Enlarging the frame left it near 0–5%. A tracked 28 px face still had 141% word error; the same speaker at about 70 px had 67%. The paper's number: surroundings improved small-face detection by 18.9 points. | Cropping changes how large the face is inside the detector's fixed window. Enlarging the whole frame does not. |
 | Carletta et al., AMI, 2005. Cooke et al., GRID, 2006. IEEE Harvard sentences, 1969 | The three test sets | The sets behind the percentages above: 42 AMI clips, 80 GRID clips, and 40 synthetic sentences at known noise levels. | Meetings, front-facing lab sentences, and synthetic speech. Write-up: `docs/FOOTAGE_AND_WEIGHTS.md`. |
+| Ichikawa and Nishimura, Interspeech 2005. Pichevar, Wung, Giacobello, and Atkins, 2014. [1405.1379](https://arxiv.org/abs/1405.1379) | Advanced, and `--reference`, cancel a song or a same-time HVAC recording when that second file is supplied | The papers' numbers. Ichikawa and Nishimura, with the car radio or CD as the reference: digit word error with music was 9.8% after spectral subtraction, 2.4% after a conventional echo canceller, and 1.2% with their method. Without music it was 0.8%. On one synthetic clip here, an equal-level music mix was 1 of 21 words wrong and the cancelled sound was 0 of 21. A same-time HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. Summary: `docs/reference_cancel_check.txt`. | The reference has to be the signal that was playing. A song that is not in the recording, and an HVAC recording from another run, are left unused. |
 
 Per-word lip timestamps and a calibrated lip confidence were written here. No open lip-reading repository that was found supplies both.
 
@@ -216,7 +241,6 @@ Weights for these were not downloaded.
 | Radford et al., larger Whisper (`medium`, `large-v3`) | The same transcriber, a bigger checkpoint | No score. `medium` and `large-v3-turbo` were downloaded and left uncompared. | Each size needs its own confidence file. |
 | pyannote diarisation | Speakers who talk over each other | The model's published number: community-1 diarisation error is 17.0% against 18.8% for version 3.1 on AMI headset audio, and 19.9% against 22.7% on the AMI single distant microphone. On these clips the face link still needs a face on screen. One test clip had a face in 8% of frames. | Needs a Hugging Face account and accepted model terms. |
 | Li et al., TrOCR, AAAI 2023. [2109.10282](https://arxiv.org/abs/2109.10282). Lee, Chung, and Lee, GNHK, ICDAR 2021. ICDAR 2021 video text. [2107.11919](https://arxiv.org/abs/2107.11919). PP-OCRv5 | Read printed or handwritten text that is visible in the picture | The papers' numbers. TrOCR character error on scanned IAM lines: 2.89% large. GNHK whole-word accuracy on cropped handwritten words: 50.2%. Video text tracking and reading mostly stays below 0.55 F-score. PP-OCRv5 lists 85.25% line accuracy on printed text. | Not in this version. A page in a video frame still has to be found and cut into lines. Faint pencil is harder to see than ink. Write-up: `docs/reports/Text from keyboards and handwritten pages.md`. |
-| Ichikawa and Nishimura, Interspeech 2005. Pichevar, Wung, Giacobello, and Atkins, 2014. [1405.1379](https://arxiv.org/abs/1405.1379) | Cancel music when the playback signal is available | The papers' numbers. Ichikawa and Nishimura, with the car radio or CD as the reference: digit word error with music was 9.8% after spectral subtraction, 2.4% after a conventional echo canceller, and 1.2% with their method. Without music it was 0.8%. Pichevar et al.: phone accuracy on noisy TIMIT was 10.1% unigram and 15.7% bigram with no front end. With the front end, music-noise phone accuracy was 22.2% and 36.3%. Real four-word commands at −35 to −30 dB speech-to-music scored 70% to 80%. No score on these clips. | The reference has to be the signal the speaker played. A downloaded copy of the same song is a different waveform after the room, the delay, and the volume. ClearWhisper's recordings do not include that playback track. |
 | Woo, Mimura, Yoshii, and Kawahara, 2020. [2008.12048](https://arxiv.org/abs/2008.12048). Bai et al., JRSV, 2024. [2404.11275](https://arxiv.org/abs/2404.11275) | Separate speech from background music when only the mixed microphone track is present | The papers' numbers. Woo et al., Japanese animation speech mixed with music: a clean recognizer scored 73.0% word error, a recognizer trained on the mixtures scored 22.2%, and joint separation plus recognition scored 15.5%. JRSV cut character error by 41% for speech and 57% for singing, against the best cascade system. No score on these clips. | Not run here. The earlier denoising tests raised Whisper's word error, so a music separator needs the same transcript score before it belongs in the program. |
 
 ### Left out
@@ -303,6 +327,8 @@ Options:
 | `--lips auto\|on\|off` | `auto` (default): lip-read when there is no sound or > 2 s of poor sound. `on`: always (enables mismatch checks). |
 | `--speakers` | Label who said each word (S1, S2, …) and link speakers to on-screen faces. The face link uses Light-ASD when its weights are present. |
 | `--separate` | Keep the on-screen face's voice and reduce other sound before transcribing. Off by default. |
+| `--reference` | Song, playback capture, or same-time HVAC recording to cancel out of the sound. |
+| `--reference-kind music\|noise` | `music` for a song or playback capture. `noise` for HVAC or central air. |
 | `--formats` | Any of `txt,jsonl,quality,vtt,srt,ctm` (default `txt,jsonl,quality`). |
 | `--no-align` | Keep Whisper's own word times. |
 
@@ -333,7 +359,7 @@ The pictures and the landscape animation are at the top of this page.
 - **Quality** strip: green good sound, amber poor sound, grey no speech; a red outline marks stretches where sound and lips disagree.
 - **Save files** writes `video.txt`, `video.words.jsonl` and `video.quality.jsonl` next to the video (it asks before replacing files it didn't write).
 
-Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses the spoken language, or automatic detection. Changing it re-transcribes the open file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
+Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses the spoken language, or automatic detection. Changing it re-transcribes the open file. **Advanced** cancels background music or a noise reference when you supply that second file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
 
 Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a browser can't play (e.g. `.mpg`, `.mkv`) get a temporary playable copy. Analysis is not live: sound is transcribed and faces are found when the file opens, and lips are re-read when you press the button. The top right shows a percentage while the sound is transcribed, while faces are found, and while lips are read. On a video those first two run together.
 

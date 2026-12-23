@@ -1,0 +1,26 @@
+Reference cancellation check. Whisper small, one clip, Linux, one CPU thread.
+Speech: data/audio_tests/docs_speech.wav
+Script: The birch canoe slid on the smooth planks. Please put the lamp beside the window. We were away a year ago.
+Words wrong is against that script. Each condition was transcribed three times.
+
+The music reference is a synthetic song, delayed 0.35 s and passed through a short room path.
+The noise reference is a synthetic HVAC run, delayed 0.12 s and passed through the same kind of room path.
+0 dB mixes speech and the heard reference at equal level. The louder mix uses speech at 0.45 and the heard reference at 0.90.
+
+condition                 words wrong     transcript
+clean                     0/21, 0/21, 0/21
+music 0 dB mix            1/21, 1/21, 1/21   The birch canoe slid on the smooth blanks. ...
+music 0 dB cancelled      0/21, 0/21, 0/21
+music louder mix          4/21, 4/21, 4/21   The bird can who slid on the smooth blanks. ...
+music louder cancelled    0/21, 0/21, 0/21
+noise 0 dB mix            2/21, 2/21, 1/21   The birch can you slid on the smooth planks? ...
+noise 0 dB cancelled      0/21, 0/21, 0/21
+noise louder mix          4/21, 4/21, 4/21   The merch can use it on the smooth planks. ...
+noise louder cancelled    0/21, 0/21, 0/21
+
+Locks on the 0 dB mixes: music lag 0.3499 s, correlation 0.69; noise lag 0.12 s, correlation 0.70.
+A song that is not in the recording was left unused. An HVAC recording from a different run was left unused, even though its raw correlation was 0.64. The pre-emphasized check rejected that lock.
+
+SI-SDR against the scaled clean speech, 0 dB mixes: music mix 0.0 dB, music cancelled 14.9 dB; noise mix 0.0 dB, noise cancelled 11.2 dB.
+
+This is one synthetic clip. A downloaded song that has been through a different room, and an HVAC recording from another hour, are not the same reference.
