@@ -54,6 +54,12 @@ class Models:
             self._cache["whisper"] = load_model(self.whisper_size, self.device, self.compute_type)
         return self._cache["whisper"]
 
+    def specialist(self):
+        if "specialist" not in self._cache:
+            from .specialist import Specialist
+            self._cache["specialist"] = Specialist()
+        return self._cache["specialist"]
+
     def audio_conf(self):
         if "aconf" not in self._cache:
             p = ROOT / "models" / f"confidence_{self.whisper_size}.json"
@@ -98,7 +104,15 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
         audio = load_audio(path)
     note(0.0)
     # Leave room on the bar for English alignment and alternate words, which run after Whisper.
-    segs, info = transcribe(models.whisper(), audio, language, progress=lambda f: note(0.70 * f))
+    from .languages import get, uses_shipped_whisper, whisper_code
+    chosen = get(language)
+    if chosen is not None and not uses_shipped_whisper(language):
+        segs, info = models.specialist().transcribe(chosen, audio, progress=lambda f: note(0.70 * f))
+    else:
+        segs, info = transcribe(
+            models.whisper(), audio, whisper_code(language), progress=lambda f: note(0.70 * f))
+        if chosen is not None:
+            info.language = chosen.code
     raw = [w for s in segs for w in s["words"]]
     cm = models.audio_conf()
     # The fitted confidence file was trained on English clips. Other languages

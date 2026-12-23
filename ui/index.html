@@ -28,7 +28,7 @@ select, input[type=text] { background: var(--panel2); border: 1px solid var(--li
 header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line);
   background: var(--panel); flex: none; flex-wrap: wrap; }
 #langLabel { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
-#langSel { max-width: 12rem; }
+#langSel { max-width: 16rem; }
 #brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
 #brandLogo { width: 36px; height: 36px; display: block; border-radius: 6px; flex: none; }
 #brandText { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
@@ -141,6 +141,22 @@ dialog::backdrop { background: #000a; }
       <option value="hi">Hindi</option>
       <option value="ru">Russian</option>
       <option value="es">Spanish</option>
+      <option value="ko">South Korean</option>
+      <option value="kp">North Korean</option>
+      <option value="ja">Japanese</option>
+      <option value="mni">Manipuri</option>
+      <option value="bo">Tibetan, Lhasa</option>
+      <option value="adx">Tibetan, Amdo</option>
+      <option value="khg">Tibetan, Kham</option>
+      <option value="sgs">Tibetan, Shigatse</option>
+      <option value="bft">Balti</option>
+      <option value="dzo">Dzongkha</option>
+      <option value="lbj">Ladakhi</option>
+      <option value="xsr">Sherpa</option>
+      <option value="mn">Mongolian, Khalkha</option>
+      <option value="mvf">Mongolian, Chakhar</option>
+      <option value="bxr">Buryat</option>
+      <option value="xal">Kalmyk</option>
     </select>
   </label>
   <span id="fileName"></span>
@@ -1319,7 +1335,7 @@ async function browse(dir) {
   }
   if (!j.dirs.length && !j.files.length && !j.error) { const m = document.createElement("div"); m.className = "msg"; m.textContent = "No folders or media files here."; list.appendChild(m); }
 }
-const LANG_NAMES = { en: "English", ar: "Arabic", zh: "Chinese", fr: "French", hi: "Hindi", ru: "Russian", es: "Spanish" };
+const LANG_NAMES = { en: "English", ar: "Arabic", zh: "Chinese", fr: "French", hi: "Hindi", ru: "Russian", es: "Spanish", ko: "South Korean", kp: "North Korean", ja: "Japanese", mni: "Manipuri", bo: "Tibetan, Lhasa", adx: "Tibetan, Amdo", khg: "Tibetan, Kham", sgs: "Tibetan, Shigatse", bft: "Balti", dzo: "Dzongkha", lbj: "Ladakhi", xsr: "Sherpa", mn: "Mongolian, Khalkha", mvf: "Mongolian, Chakhar", bxr: "Buryat", xal: "Kalmyk" };
 function langName(code) { return LANG_NAMES[code] || code; }
 async function openFile(path) {
   const r = await api("/api/open", { path, language: $("langSel").value });

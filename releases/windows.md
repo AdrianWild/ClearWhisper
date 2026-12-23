@@ -45,7 +45,7 @@ py -3.14 -m venv .venv
 
 A sound-only file opens in the same review window. There is no face to read. A blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram.
 
-The review window language menu offers Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, and Spanish. Lip reading runs for English and Chinese. The header shows the ECLECTIC DESIGNS mark in front of ClearWhisper, with “by ECLECTIC DESIGNS Inc.” under the name.
+The review window language menu offers Detect automatically and the spoken languages listed in the README, including Korean, Japanese, Manipuri, the Tibetan dialects, and the Mongolian languages. Lip reading runs for English and Chinese. The header shows the ECLECTIC DESIGNS mark in front of ClearWhisper, with “by ECLECTIC DESIGNS Inc.” under the name.
 
 The synthetic test tools use `espeak-ng` if that command is installed. Those voices differ from macOS `say` and from the Linux check.
 

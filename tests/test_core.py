@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from cwlib.align import ctc_viterbi  # noqa: E402
+from cwlib.languages import UNAVAILABLE, get, uses_shipped_whisper, whisper_code  # noqa: E402
 from cwlib.asr import transcribe  # noqa: E402
 from cwlib.light_asd import face_crops, mfcc  # noqa: E402
 from cwlib.confidence import ConfidenceModel  # noqa: E402
@@ -67,9 +68,23 @@ def test_review_window_names_the_company_and_languages():
     assert 'id="brandLogo"' in page and 'id="langSel"' in page
     assert "st.language" in page and '$("langSel").value = st.language' in page
     assert 'st.language === "zh"' in page
-    for name in ("English", "Arabic", "Chinese", "French", "Hindi", "Russian", "Spanish"):
+    for name in ("English", "Arabic", "Chinese", "French", "Hindi", "Russian", "Spanish",
+                 "South Korean", "North Korean", "Japanese", "Manipuri",
+                 "Tibetan, Lhasa", "Tibetan, Amdo", "Tibetan, Kham", "Tibetan, Shigatse",
+                 "Balti", "Dzongkha", "Ladakhi", "Sherpa",
+                 "Mongolian, Khalkha", "Mongolian, Chakhar", "Buryat", "Kalmyk"):
         assert f">{name}</option>" in page
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()
+
+
+def test_new_languages_route_to_the_right_recognizer():
+    assert whisper_code("ko") == "ko" and whisper_code("kp") == "ko" and whisper_code("ja") == "ja"
+    assert uses_shipped_whisper("ko") and uses_shipped_whisper("ja") and uses_shipped_whisper("en")
+    assert not uses_shipped_whisper("mn") and get("mn").repo.endswith("whisper-small-mn-v2")
+    assert get("bft").whisper_lang == "ur"
+    assert get("mni").backend == "meitei" and get("mni").repo.endswith("meiteilon-stt")
+    assert get("khg").note.startswith("Kham")
+    assert "Bishnupriya Manipuri" in UNAVAILABLE and "Zangskari" in UNAVAILABLE
 
 
 def test_language_tokens_keep_script_and_chinese_characters():

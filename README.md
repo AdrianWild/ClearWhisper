@@ -7,7 +7,7 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Sound first.** Whisper (faster-whisper) transcribes the audio; word times are refined by forced alignment; a noise-aware model turns raw scores into honest percentages.
 - **Lips when the sound fails.** Where the sound is missing or poor, the speaker's mouth is tracked and lip-read (Auto-AVSR), and the two sources are combined word by word.
 - **Says how sure it is.** A quality file marks good / poor / no-speech / no-audio stretches, and flags places where sound and lips confidently disagree.
-- **Seven spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep Whisper's own times and Whisper's own word probability.
+- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run.
 
 Status, measurements and decisions for every phase: `docs/PLAN.md`. Which footage and which weight files those measurements used: `docs/FOOTAGE_AND_WEIGHTS.md`. The design brief: `docs/Lip reading to text research.md`. The same paper list, with citations gathered in one place: `docs/PAPERS.md`.
 
@@ -75,7 +75,7 @@ These pieces are in the program now. They are the same code on macOS, Linux, and
 - **Windows.** The same program is released for Windows 10 or newer, x86_64, with Python 3.14. Setup is in the Windows section below and in `releases/windows.md`. A Windows install has not been run yet.
 - **Sound-only files.** `clearwhisper.py` and the review window open WAV, MP3, and the other sound formats FFmpeg can decode. There is no picture and no lip reading. The quality file still marks `audio_good`, `audio_poor`, `no_speech`, and `no_audio`. A clean spoken clip can come back with the words and a good-sound mark. A poor clip can come back with the wrong words, low percentages, and a poor-sound mark.
 - **Review window for a sound file.** Where the picture would be, a blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram. The Faces panel says the file has sound only.
-- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, and Hindi. The review window has a language menu beside Open file. The scores are in the Language packs section below.
+- **Spoken languages.** The review window has a language menu beside Open file. The original seven scores are in the Language packs section below. The languages added after that are listed under Supported languages.
 - **Release archives.** `tools/make_release.py` writes one source archive for macOS, one for Linux, and one for Windows. The program inside is the same. The archive name and `BUILD.txt` say which machine the archive is for. The command runs on macOS, Linux, or Windows.
 - **Text that is written, not spoken.** Papers on reading a keyboard and on reading a page written with a pen or pencil were read and left out of this version. Visible printed or handwritten text is the only part worth a later version. Recovering keystrokes from sound, from the hands, or from a laser is not. The write-up is `docs/reports/Text from keyboards and handwritten pages.md`.
 
@@ -97,7 +97,7 @@ Speech with music playing was not in that check. The papers for canceling a know
 
 ## Supported languages
 
-ClearWhisper transcribes seven languages with the Whisper `small` model already in the program. There is no separate weight file for a language, and no lock on a language yet. The transcript is the language that was spoken. A French file comes back in French. This version does not translate that transcript into English or into any other language.
+ClearWhisper transcribes the languages below. English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, and Japanese use the Whisper `small` model already in the program. North Korean uses that same Korean setting, because no public North Korean speech model was found. The other added languages download a separate model the first time that language is chosen. That first run needs `--online`. After the model is in `models/lang/`, the same language runs offline. The transcript is the language that was spoken. This version does not translate that transcript into English or into any other language.
 
 | Language | Code | Where to set it |
 |---|---|---|
@@ -108,8 +108,26 @@ ClearWhisper transcribes seven languages with the Whisper `small` model already 
 | French | `fr` | Menu, or `--language fr` |
 | Arabic | `ar` | Menu, or `--language ar` |
 | Hindi | `hi` | Menu, or `--language hi` |
+| South Korean | `ko` | Menu, or `--language ko` |
+| North Korean | `kp` | Menu, or `--language kp` |
+| Japanese | `ja` | Menu, or `--language ja` |
+| Manipuri | `mni` | Menu, or `--language mni` |
+| Tibetan, Lhasa | `bo` | Menu, or `--language bo` |
+| Tibetan, Amdo | `adx` | Menu, or `--language adx` |
+| Tibetan, Kham | `khg` | Menu, or `--language khg` |
+| Tibetan, Shigatse | `sgs` | Menu, or `--language sgs` |
+| Balti | `bft` | Menu, or `--language bft` |
+| Dzongkha | `dzo` | Menu, or `--language dzo` |
+| Ladakhi | `lbj` | Menu, or `--language lbj` |
+| Sherpa | `xsr` | Menu, or `--language xsr` |
+| Mongolian, Khalkha | `mn` | Menu, or `--language mn` |
+| Mongolian, Chakhar | `mvf` | Menu, or `--language mvf` |
+| Buryat | `bxr` | Menu, or `--language bxr` |
+| Kalmyk | `xal` | Menu, or `--language xal` |
 
-The review window menu also has **Detect automatically**. The command line detects the language when `--language` is left off. Lip reading runs for English and Chinese. Read lips stays off for Spanish, Russian, French, Arabic, and Hindi. Chinese lip words go in the Lips row. The transcript keeps the words from the sound, because the Chinese lip reader is often wrong on ordinary footage. The fitted confidence file was trained on English clips, so a run in another language keeps Whisper's own word probability and prints a note that the English scores are not used. Word times for those languages stay Whisper's own times. The English forced aligner does not run.
+The review window menu also has **Detect automatically**. Automatic detection uses the shipped Whisper model, so it will not choose Manipuri, the Tibetan dialects, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha, Chakhar, Buryat, or Kalmyk. Pick those languages in the menu. The command line detects the language when `--language` is left off. Lip reading runs for English and Chinese. Read lips stays off for every other language. Chinese lip words go in the Lips row. The transcript keeps the words from the sound, because the Chinese lip reader is often wrong on ordinary footage. The fitted confidence file was trained on English clips, so a run in another language keeps the recognizer's own word probability and prints a note that the English scores are not used. Word times for those languages stay the recognizer's own times. The English forced aligner does not run.
+
+Manipuri is written in Meitei Mayek. Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer that this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic, because no Chakhar checkpoint could be run. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong. The Dzongkha checkpoint that returned only blank output is not used.
 
 ## Language packs
 
@@ -138,7 +156,7 @@ These percentages are the FLEURS read-speech check. The AMI meeting numbers are 
 
 On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
 
-Use `ar`, `zh`, `ru`, `es`, `fr`, `hi`, or `en`. In the review window the language menu sits beside Open file: Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, or Spanish. Changing it re-transcribes the file that is already open. `--language` still sets the menu when the window starts. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
+Use one of the codes in the table above. In the review window the language menu sits beside Open file. Changing it re-transcribes the file that is already open. `--language` still sets the menu when the window starts. The FLEURS files stay in `data/raw/` and stay out of git. Source, licence, and citation are in `docs/DATA_SOURCES.md`. The command is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`. The seven-language scores above are that FLEURS check. Korean, Japanese, and the other added languages were not part of that 40-sentence table.
 
 ## Release archives
 
@@ -254,7 +272,7 @@ python3 -m venv .venv
 .venv/bin/python tools/setup_models.py        # face model, Light-ASD, and lip-reading model (~1 GB); --no-lips to skip
 ```
 
-`setup_models.py` also caches Whisper, the alignment model and the voiceprint model. After that ClearWhisper needs **no Internet access**: it runs offline by default (tested with all network access blocked; same output, same speed). To move it to an air-gapped machine, copy the project folder (with `.venv` and `models/`) and the Hugging Face cache. That cache is `~/.cache/huggingface` on macOS and Linux, and `%USERPROFILE%\.cache\huggingface` on Windows. If a model is missing it stops with exit code 2 and says so; `--online` lets it download instead.
+`setup_models.py` also caches Whisper, the alignment model and the voiceprint model. After that ClearWhisper needs **no Internet access**: it runs offline by default (tested with all network access blocked; same output, same speed). To move it to an air-gapped machine, copy the project folder (with `.venv` and `models/`) and the Hugging Face cache. That cache is `~/.cache/huggingface` on macOS and Linux, and `%USERPROFILE%\.cache\huggingface` on Windows. If a model is missing it stops with exit code 2 and says so; `--online` lets it download instead. Manipuri, the Tibetan dialects, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha, Chakhar, Buryat, and Kalmyk each download their own model on that first `--online` run.
 
 ## Usage
 
@@ -315,7 +333,7 @@ The pictures and the landscape animation are at the top of this page.
 - **Quality** strip: green good sound, amber poor sound, grey no speech; a red outline marks stretches where sound and lips disagree.
 - **Save files** writes `video.txt`, `video.words.jsonl` and `video.quality.jsonl` next to the video (it asks before replacing files it didn't write).
 
-Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses English, Spanish, Russian, Chinese, French, Arabic, Hindi, or automatic detection. Changing it re-transcribes the open file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
+Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses the spoken language, or automatic detection. Changing it re-transcribes the open file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
 
 Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a browser can't play (e.g. `.mpg`, `.mkv`) get a temporary playable copy. Analysis is not live: sound is transcribed and faces are found when the file opens, and lips are re-read when you press the button. The top right shows a percentage while the sound is transcribed, while faces are found, and while lips are read. On a video those first two run together.
 

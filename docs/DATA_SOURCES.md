@@ -89,6 +89,14 @@ These stay in `data/raw/` and are not in git. The pictures made from them are in
 | Model | Used for | Licence / terms | Source |
 |---|---|---|---|
 | Whisper `small` via faster-whisper (CTranslate2 conversion) | sound → text | MIT | huggingface.co/Systran/faster-whisper-small |
+| Chingkheinganba/meiteilon-stt | Manipuri sound → Meitei Mayek text | Apache-2.0 | huggingface.co/Chingkheinganba/meiteilon-stt |
+| hf-audio/omniasr-ctc-1b-v2 processor files | audio preparation for the Manipuri model | Apache-2.0 | huggingface.co/hf-audio/omniasr-ctc-1b-v2 |
+| billingsmoore Tibetan Whisper small checkpoints | Lhasa, Amdo, Kham, and Shigatse sound → text | Apache-2.0 | huggingface.co/collections/billingsmoore/tibetan-asr |
+| mohdali1/whisper-small-balti | Balti sound → text | Apache-2.0 | huggingface.co/mohdali1/whisper-small-balti |
+| facebook/mms-1b-all | Dzongkha, Ladakhi, Sherpa, and Chakhar sound → text | CC-BY-NC 4.0 | huggingface.co/facebook/mms-1b-all |
+| Blgn94/whisper-small-mn-v2 | Khalkha Mongolian sound → text | Apache-2.0 | huggingface.co/Blgn94/whisper-small-mn-v2 |
+| kibaraki/wav2vec2-large-xlsr-53-shinekhen-buryat | Buryat sound → text | See the model card | huggingface.co/kibaraki/wav2vec2-large-xlsr-53-shinekhen-buryat |
+| tugstugi/wav2vec2-large-xlsr-53-kalmyk | Kalmyk sound → text | See the model card | huggingface.co/tugstugi/wav2vec2-large-xlsr-53-kalmyk |
 | facebook/wav2vec2-base-960h | forced alignment of word times | Apache-2.0 | huggingface.co/facebook/wav2vec2-base-960h |
 | Silero VAD (bundled with faster-whisper) | speech detection | MIT | github.com/snakers4/silero-vad |
 | MediaPipe Face Landmarker | face tracking, mouth points | Apache-2.0 | storage.googleapis.com/mediapipe-models |

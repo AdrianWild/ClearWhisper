@@ -351,7 +351,10 @@ class Session:
             self._report_part("sound", None)
             self.audio_words, self.regions, self.language_found = words, regions, info.language
             if info.language != "en":
-                self.notes.append("Confidence is Whisper's own word probability. The fitted English scores are not used.")
+                self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
+            extra = getattr(info, "note", "")
+            if extra:
+                self.notes.append(extra)
         else:
             self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
         self._bump("words")
