@@ -138,6 +138,44 @@ def test_spectrogram_shape_and_peak():
     assert abs(int(img[:, 50].argmax()) - 64) <= 1                   # 2 kHz of 8 kHz -> row 64 of 256
 
 
+def test_broken_tracks_of_one_person_become_one_face(tmp_path):
+    s = make(tmp_path, spans=((0, 40), (50, 100)))
+    s._join_broken_tracks()
+    listed = s._listed()
+    assert len(listed) == 1
+    assert listed[0].frames[0] == 0 and listed[0].frames[-1] == 99
+    assert len(listed[0].frames) == 90
+
+
+def test_two_people_in_different_places_stay_two_faces(tmp_path):
+    s = make(tmp_path, spans=((0, 80), (0, 80)))
+    s.tracks[1].boxes = [(220, 80, 300, 170)] * 80
+    s._join_broken_tracks()
+    assert len(s._listed()) == 2
+
+
+def test_the_main_voice_selects_its_linked_face(tmp_path):
+    s = make(tmp_path, spans=((0, 40), (0, 80)))
+    s.tracks[1].boxes = [(220, 80, 300, 170)] * 80
+    s.speakers_pinned = True
+    s.face_speakers = {1: "S1", 0: "S2"}
+    s.speaker_words = {"S1": 12, "S2": 4}
+    assert s._default_selection() == [1]
+    assert s._face_speaker_label(1) == "S1"
+    assert s._face_speaking(0) is True
+    assert s._face_speaking(1) is True
+
+
+def test_one_face_split_into_several_voices_is_not_given_a_speaker_id(tmp_path):
+    s = make(tmp_path)
+    s.speakers_pinned = True
+    s.face_speakers = {0: "S2"}
+    s.speaker_words = {"S1": 7, "S2": 6, "S3": 5}
+    assert s._face_speaker_label(0) is None
+    assert s._face_speaking(0) is None
+    assert s._default_selection() == [0]
+
+
 def test_default_choice_joins_pieces_of_the_same_face_only(tmp_path):
     s = make(tmp_path, spans=((0, 40), (50, 150), (60, 90)))    # 0 and 1: same place, never together; 2 overlaps 1
     assert s._default_selection() == [0, 1]

@@ -53,6 +53,7 @@ Later speed work, with the same words and the same frames:
 
 - The review window decodes a video once and keeps the 25 fps frames when that copy fits in 4 GB. Face finding, mouth cropping, a playable copy, and the mouth preview read that copy.
 - The command line finds faces once. `--separate`, lip reading, and `--speakers` reuse that pass.
+- The review window joins pieces of the same face, groups the words by voice, and labels the face that is talking while that voice is heard. A face that was not talking stays in the list.
 - The spectrogram is drawn while the playable copy is made, or while sound and faces are assessed.
 - The quality speech scan is kept for a second look at the same waveform. Whisper still runs its own speech detector, with 400 ms of padding. The quality labels use no padding, so those two scans stay separate.
 - English alignment still runs wav2vec2 on each Whisper segment. One pass over the whole file was measured on the 16-second meeting clip: word edges moved by 0.04 s on average and by 0.14 s at most. The segment windows stay, so the published times stay the same.

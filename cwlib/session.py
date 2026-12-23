@@ -275,6 +275,10 @@ class Session:
         self.raw_audio: np.ndarray | None = None
         self.reference: dict | None = None
         self.frame_store: FrameStore | None = None
+        self.face_speakers: dict[int, str] = {}   # track id -> speaker label, after voices are matched
+        self.speaker_words: dict[str, int] = {}
+        self.speakers_pinned = False
+        self.sound_audio: np.ndarray | None = None  # the waveform the current words were read from
 
     # ---------------------------------------------------------------- jobs
 
@@ -350,6 +354,7 @@ class Session:
                 self.has_audio, audio = False, None
             else:
                 self.raw_audio = audio
+                self.sound_audio = audio
         self.duration = max(video_duration(media_path) if self.has_video else 0.0,
                             len(audio) / SR if audio is not None else 0.0)
         if self.has_video and self.duration > 0:
@@ -418,6 +423,8 @@ class Session:
                 raise spec_error[0]
 
         if self.has_video:
+            if audio is not None and self.audio_words:
+                self._pin_speakers(audio)
             listed = self._listed()
             if not listed:
                 self.notes.append("No face was found in the picture. If you can see one, use Focus on an area "
@@ -425,13 +432,15 @@ class Session:
             elif not self._lip_model_ready():
                 self.notes.append("Lip-reading model not installed (run tools/setup_models.py); showing sound only.")
             else:
-                # Start with the face that is on screen longest (as clearwhisper.py does),
-                # plus other pieces that look like the same person; the user can change it.
+                # Start with the face linked to the main voice, or the face on screen longest.
+                # The user can change it.
                 if not self.user_picked:
                     self.selected = self._default_selection()
                 if len(listed) > len(self.selected):
                     self.notes.append(f"{len(listed)} faces found. The lips shown are from the highlighted one; "
                                       "click another face and press Read lips to change.")
+                if self._voices_match_faces() and len(listed) > len(self.face_speakers):
+                    self.notes.append("A face that was not talking stays in the list. Click it and press Read lips to use it.")
                 self._bump("sel")
                 if self._lips_allowed():
                     self._read_lips()
@@ -470,7 +479,13 @@ class Session:
         self._bump("spec")
         self.audio_words, self.regions = [], []
         self._bump("words")
+        self.sound_audio = audio
         self._transcribe_sound(audio, self.path)
+        if self.has_video and self.faces_done and self.audio_words:
+            self._pin_speakers(audio)
+            if not self.user_picked:
+                self.selected = self._default_selection()
+                self._bump("sel")
         self.notes = [n for n in self.notes if not n.startswith((
             "Cancelled the ", "The reference ", "Cancelling the ", "Using the original sound."))]
         self.notes.append(note)
@@ -632,6 +647,8 @@ class Session:
                 self.n_frames = n
             self.faces_ready = True
             self.faces_done = done
+            if done:
+                self._join_broken_tracks()
             self._sel_cache = None
             if not self.user_picked:
                 listed = self._listed()
@@ -707,6 +724,8 @@ class Session:
                 self.selected = [max(new, key=lambda t: len(t.frames)).id]
             for k in ("faces", "sel", "words"):
                 self.rev[k] += 1
+        if self.sound_audio is not None and self.audio_words:
+            self._pin_speakers(self.sound_audio, choose=False)
         if new and self._lip_model_ready() and self._lips_allowed() and self._selection()["segments"]:
             self._read_lips()
 
@@ -839,6 +858,140 @@ class Session:
     def _listed(self) -> list[Track]:
         return [t for t in self.tracks if len(t.frames) >= MIN_TRACK]
 
+    def _track_place(self, track: Track):
+        """Average centre and width of one track, used to decide whether two pieces are the same person."""
+        boxes = np.array(track.boxes)
+        center_x = (boxes[:, 0] + boxes[:, 2]).mean() / 2
+        center_y = (boxes[:, 1] + boxes[:, 3]).mean() / 2
+        width = (boxes[:, 2] - boxes[:, 0]).mean()
+        return center_x, center_y, width
+
+    def _join_broken_tracks(self):
+        """Join pieces of one person into one listed face.
+
+        The tracker starts a new track when a face is lost for more than a second
+        or jumps. Pieces that never share a frame, and sit in about the same place
+        at about the same size, are treated as that same person.
+        """
+        listed = sorted(self._listed(), key=lambda track: -len(track.frames))
+        short = [track for track in self.tracks if len(track.frames) < MIN_TRACK]
+        groups: list[list[Track]] = []
+        claimed: set[int] = set()
+        for seed in listed:
+            if seed.id in claimed:
+                continue
+            group = [seed]
+            claimed.add(seed.id)
+            used_frames = set(seed.frames)
+            seed_x, seed_y, seed_width = self._track_place(seed)
+            for track in listed:
+                if track.id in claimed:
+                    continue
+                center_x, center_y, width = self._track_place(track)
+                same_place = np.hypot(center_x - seed_x, center_y - seed_y) < seed_width
+                similar_size = 0.5 < width / max(seed_width, 1e-6) < 2.0
+                if used_frames.isdisjoint(track.frames) and same_place and similar_size:
+                    group.append(track)
+                    claimed.add(track.id)
+                    used_frames.update(track.frames)
+            groups.append(group)
+
+        joined = []
+        id_map = {}
+        for group in groups:
+            keeper = max(group, key=lambda track: len(track.frames))
+            for track in group:
+                id_map[track.id] = keeper.id
+            if len(group) == 1:
+                joined.append(keeper)
+                continue
+            one = Track(id=keeper.id)
+            seen = set()
+            order = sorted(
+                (frame, piece_index, point_index)
+                for piece_index, track in enumerate(group)
+                for point_index, frame in enumerate(track.frames)
+            )
+            for frame, piece_index, point_index in order:
+                if frame in seen:
+                    continue
+                seen.add(frame)
+                piece = group[piece_index]
+                one.frames.append(frame)
+                one.points4.append(piece.points4[point_index])
+                one.mouth_open.append(piece.mouth_open[point_index])
+                one.boxes.append(piece.boxes[point_index])
+                if point_index < len(piece.mesh):
+                    one.mesh.append(piece.mesh[point_index])
+            if keeper.id not in self.thumbs:
+                thumb = next((self.thumbs[track.id] for track in group if track.id in self.thumbs), None)
+                if thumb:
+                    self.thumbs[keeper.id] = thumb
+            for track in group:
+                if track.id != keeper.id:
+                    self.thumbs.pop(track.id, None)
+                    if track.id in self.areas and keeper.id not in self.areas:
+                        self.areas[keeper.id] = self.areas.pop(track.id)
+                    else:
+                        self.areas.pop(track.id, None)
+            joined.append(one)
+        self.tracks = joined + short
+        self.selected = list(dict.fromkeys(id_map.get(track_id, track_id) for track_id in self.selected))
+        self.face_speakers = {id_map.get(track_id, track_id): speaker
+                              for track_id, speaker in self.face_speakers.items()}
+
+    def _all_frames(self) -> list[np.ndarray]:
+        """Every 25 fps frame, for matching a voice to the face that is talking."""
+        frames = []
+        for _, rgb in self._iter_frames():
+            frames.append(rgb)
+        return frames
+
+    def _pin_speakers(self, audio: np.ndarray, choose: bool = True):
+        """Group the words by voice, then link each voice to the face talking at that time.
+
+        A face that is not linked stays in the list. The user can still pick it.
+        """
+        words = [word for word in self.audio_words if word.get("source", "audio") == "audio"]
+        listed = self._listed()
+        if audio is None or not words or not listed:
+            return
+        self._set("Matching voices to faces")
+        self.notes = [note for note in self.notes if not note.startswith("Voices could not be matched")]
+        try:
+            from .speakers import label_words, link_faces
+
+            labels = label_words(audio, words)
+            frames = self._all_frames()
+            links = link_faces(words, labels, listed, max(self.n_frames, len(frames)),
+                               audio=audio, frames=frames)
+        except Exception as e:  # noqa: BLE001
+            # A missing speaker model leaves the face list as the tracker found it.
+            self.notes.append("Voices could not be matched to faces: " + str(e))
+            return
+        with self.lock:
+            self.face_speakers = {track_id: speaker for speaker, track_id in links.items()}
+            self.speaker_words = {}
+            for label in labels:
+                if label:
+                    self.speaker_words[label] = self.speaker_words.get(label, 0) + 1
+            self.speakers_pinned = True
+            for word, label in zip(words, labels):
+                word["speaker"] = label
+                if label in links:
+                    word["face_track"] = links[label]
+            chosen = self._linked_face()
+            if choose and not self.user_picked and chosen is not None:
+                self.selected = [chosen]
+        self._bump("faces")
+        self._bump("sel")
+
+    def _linked_face(self) -> int | None:
+        """The linked face whose speaker said the most words. None when no face was linked."""
+        if not self.speakers_pinned or not self.face_speakers:
+            return None
+        return max(self.face_speakers, key=lambda track_id: self.speaker_words.get(self.face_speakers[track_id], 0))
+
     def _default_selection(self, among: list[Track] | None = None) -> list[int]:
         """The face on screen longest, plus tracks that never overlap it in time and sit
         in about the same place at about the same size (the tracker lost and re-found it)."""
@@ -853,6 +1006,10 @@ class Session:
             width = (boxes[:, 2] - boxes[:, 0]).mean()
             return center_x, center_y, width
 
+        if among is None:
+            pinned = self._linked_face()
+            if pinned is not None and any(track.id == pinned for track in listed):
+                return [pinned]
         main = max(listed, key=lambda track: len(track.frames))
         main_x, main_y, main_width = where(main)
         chosen, used_frames = [main], set(main.frames)
@@ -1047,6 +1204,24 @@ class Session:
                     "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None,
                     "sections": dict(self.sections)}
 
+    def _voices_match_faces(self) -> bool:
+        """True when each found voice was linked to its own face."""
+        if not self.speakers_pinned or not self.face_speakers or not self.speaker_words:
+            return False
+        return len(self.speaker_words) == len(self.face_speakers) == len(set(self.face_speakers.values()))
+
+    def _face_speaker_label(self, track_id: int) -> str | None:
+        """Speaker id for a face. Hidden when the voices and the faces do not line up."""
+        if not self._voices_match_faces():
+            return None
+        return self.face_speakers.get(track_id)
+
+    def _face_speaking(self, track_id: int) -> bool | None:
+        """True when this face was linked to a voice. False only when the voice match is clean."""
+        if not self._voices_match_faces():
+            return None
+        return track_id in self.face_speakers
+
     def faces_payload(self) -> dict:
         """Listed faces, picture size, and the mesh edges used to draw them."""
         with self.lock:
@@ -1056,7 +1231,9 @@ class Session:
                 faces.append({"id": t.id, "kind": "tracked", "first": t.frames[0], "last": t.frames[-1],
                               "count": len(t.frames), "thumb": t.id in self.thumbs, "width": round(width),
                               "small": width < SMALL_FACE_PX,
-                              "area": list(self.areas[t.id]) if t.id in self.areas else None})
+                              "area": list(self.areas[t.id]) if t.id in self.areas else None,
+                              "speaker": self._face_speaker_label(t.id),
+                              "speaking": self._face_speaking(t.id)})
             for tid, kf in sorted(self.manual.items()):
                 fs = sorted(kf)
                 first, last = (0, self.n_frames - 1) if len(fs) == 1 else (fs[0], fs[-1])

@@ -531,9 +531,10 @@ function renderSide() {
       if (f.thumb) { const im = document.createElement("img"); im.alt = ""; im.src = `/api/thumb?track=${f.id}&k=${encodeURIComponent(KEY)}&f=${encodeURIComponent(S.file)}`; b.appendChild(im); }
       else { const ph = document.createElement("span"); ph.className = "ph"; ph.textContent = "✎"; b.appendChild(ph); }
       const d = document.createElement("div"), nm = document.createElement("b"), sm = document.createElement("small");
-      nm.textContent = faceName(f, F.faces);
+      nm.textContent = faceName(f, F.faces) + (f.speaker ? " · " + f.speaker : "");
       const share = F.n_frames ? Math.round(100 * f.count / F.n_frames) : 0;
       sm.textContent = `${fmt(f.first / FPS, 1)} – ${fmt((f.last + 1) / FPS, 1)} · on screen ${share}%`;
+      if (f.speaking === false) sm.textContent += " · not speaking";
       d.append(nm, sm);
       if (f.area) sm.textContent += " · focused area";
       if (f.small) {
