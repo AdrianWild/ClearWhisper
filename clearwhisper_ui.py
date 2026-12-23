@@ -352,7 +352,7 @@ def main() -> int:
     p.add_argument("--no-browser", action="store_true")
     p.add_argument("--online", action="store_true", help="allow downloading missing models")
     p.add_argument("--reference", type=Path, default=None,
-                   help="song, playback capture, or same-time HVAC recording to cancel")
+                   help="song, playback capture, or same-time background or atmosphere noise to cancel")
     p.add_argument("--reference-kind", choices=["music", "noise"], default="music")
     args = p.parse_args()
 

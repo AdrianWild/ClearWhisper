@@ -287,7 +287,7 @@ dialog::backdrop { background: #000a; }
     <label class="chk"><input type="radio" name="cancelKind" value="music" checked> Background music</label>
     <p class="hint">Choose the song, or a recording of what the speaker played.</p>
     <label class="chk"><input type="radio" name="cancelKind" value="noise"> Noise reference</label>
-    <p class="hint">Choose a recording of the HVAC or central air made at the same time, from a microphone near the vent.</p>
+    <p class="hint">Choose a same-time recording of the background or atmosphere noise.</p>
     <div class="row" style="margin-top:10px">
       <button class="primary" id="advPick">Choose reference file…</button>
       <button id="advClear">Use the original sound</button>
@@ -1488,7 +1488,7 @@ function showReferencePicker() {
   $("advDlg").close();
   $("dlg").querySelector("h3").textContent = cancelKind() === "noise" ? "Choose a noise reference" : "Choose the background music";
   $("dlgHint").textContent = cancelKind() === "noise"
-    ? "Pick the HVAC or central-air recording made at the same time as this file."
+    ? "Pick the background or atmosphere noise recorded at the same time as this file."
     : "Pick the song, or a recording of what the speaker played.";
   dlg.showModal(); browse($("dirIn").value || "");
 }

@@ -106,8 +106,8 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
 | `--lips auto\|on\|off` | `auto` lip-reads when there is no sound or more than 2 s of poor sound. |
 | `--speakers` | Label who said each word and link speakers to on-screen faces. |
 | `--separate` | Keep the on-screen face's voice before transcribing. Off by default. |
-| `--reference` | Song, playback capture, or same-time HVAC recording to cancel. |
-| `--reference-kind music\|noise` | `music` for a song. `noise` for HVAC or central air. |
+| `--reference` | Song, playback capture, or same-time background or atmosphere noise to cancel. |
+| `--reference-kind music\|noise` | `music` for a song. `noise` for background or atmosphere noise. |
 | `--formats` | Any of `txt,jsonl,quality,vtt,srt,ctm`. Default `txt,jsonl,quality`. |
 | `--no-align` | Keep Whisper's own word times. |
 
@@ -144,9 +144,9 @@ The language codes, the grouped menu, and the model notes are in `docs/SUPPORTED
 
 ## Background music, noise, and the equalizer
 
-A supplied song, or a same-time HVAC recording, can be cancelled from Advanced or with `--reference`. The reference has to be the signal that was playing. A song that is not in the recording, and an HVAC recording from another run, are left unused.
+A supplied song, or a same-time recording of background or atmosphere noise, can be cancelled from Advanced or with `--reference`. The reference has to be the signal that was playing. A song that is not in the recording, and a background-noise recording from another run, are left unused.
 
-On one synthetic clip, Linux, Whisper `small`, one thread: the clean reading was 0 of 21 words wrong. An equal-level music mix was 1 of 21, and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`.
+On one synthetic clip, Linux, Whisper `small`, one thread: the clean reading was 0 of 21 words wrong. An equal-level music mix was 1 of 21, and the cancelled sound was 0 of 21. The background-noise mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`.
 
 On six LibriSpeech clips mixed with real noise, a 100 Hz high-pass helped at 0 dB: words wrong went from 5.5% to 4.5%. Noise cancellation raised the word error, so denoising stays off for transcription. Tables: `docs/checks/eq_noise_check.txt` and `docs/checks/eq_noise_check_0db.txt`.
 

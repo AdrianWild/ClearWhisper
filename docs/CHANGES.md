@@ -75,16 +75,16 @@ The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summar
 
 ## Background music and a noise reference
 
-**Advanced**, and `--reference` on the command line, cancel a song or a same-time HVAC recording when that second file is supplied.
+**Advanced**, and `--reference` on the command line, cancel a song or a same-time recording of background or atmosphere noise when that second file is supplied.
 
 - Background music: the song, or a recording of what the speaker played.
-- Noise reference: HVAC or central air recorded at the same time, from a microphone near the vent.
+- Noise reference: background or atmosphere noise recorded at the same time.
 
 ClearWhisper lines the second file up with the recording, estimates the room path, and subtracts the matched sound. The file that plays stays the original recording. The spectrogram and the words are read again from the cancelled sound. A reference that does not line up is left unused.
 
-One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the HVAC louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`. This is one synthetic clip.
+One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The background-noise mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the background noise louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`. This is one synthetic clip.
 
-A song that is not in the recording does not lock. An HVAC recording from another run can share a hum and still fail the lock. Separating speech from music when only the mixed track is present was not added. Those papers are listed in the README under still usable.
+A song that is not in the recording does not lock. A background-noise recording from another run can share a hum and still fail the lock. Separating speech from music when only the mixed track is present was not added. Those papers are listed in the README under still usable.
 
 ## Other notes kept from the longer README
 

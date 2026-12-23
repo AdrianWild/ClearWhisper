@@ -4,7 +4,7 @@ Script: The birch canoe slid on the smooth planks. Please put the lamp beside th
 Words wrong is against that script. Each condition was transcribed three times.
 
 The music reference is a synthetic song, delayed 0.35 s and passed through a short room path.
-The noise reference is a synthetic HVAC run, delayed 0.12 s and passed through the same kind of room path.
+The noise reference is synthetic background noise, delayed 0.12 s and passed through the same kind of room path.
 0 dB mixes speech and the heard reference at equal level. The louder mix uses speech at 0.45 and the heard reference at 0.90.
 
 condition                 words wrong     transcript
@@ -19,8 +19,8 @@ noise louder mix          4/21, 4/21, 4/21   The merch can use it on the smooth 
 noise louder cancelled    0/21, 0/21, 0/21
 
 Locks on the 0 dB mixes: music lag 0.3499 s, correlation 0.69; noise lag 0.12 s, correlation 0.70.
-A song that is not in the recording was left unused. An HVAC recording from a different run was left unused, even though its raw correlation was 0.64. The pre-emphasized check rejected that lock.
+A song that is not in the recording was left unused. A background-noise recording from a different run was left unused, even though its raw correlation was 0.64. The pre-emphasized check rejected that lock.
 
 SI-SDR against the scaled clean speech, 0 dB mixes: music mix 0.0 dB, music cancelled 14.9 dB; noise mix 0.0 dB, noise cancelled 11.2 dB.
 
-This is one synthetic clip. A downloaded song that has been through a different room, and an HVAC recording from another hour, are not the same reference.
+This is one synthetic clip. A downloaded song that has been through a different room, and a background-noise recording from another hour, are not the same reference.

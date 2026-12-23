@@ -87,9 +87,9 @@ def main() -> int:
                    help="keep the on-screen face's voice and reduce other sound before transcribing "
                         "(VisualVoice; off by default)")
     parser.add_argument("--reference", type=Path, default=None,
-                   help="song, playback capture, or same-time HVAC recording to cancel out of the sound")
+                   help="song, playback capture, or same-time background or atmosphere noise to cancel out of the sound")
     parser.add_argument("--reference-kind", choices=["music", "noise"], default=None,
-                   help="music for a song or playback capture; noise for HVAC or central air")
+                   help="music for a song or playback capture; noise for background or atmosphere noise")
     parser.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
     parser.add_argument("--formats", default="txt,jsonl,quality",
                    help=f"comma list from: {','.join(WRITERS)} (default txt,jsonl,quality)")

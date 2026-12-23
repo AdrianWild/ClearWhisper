@@ -31,6 +31,6 @@ This note is the map. The files themselves carry the step comments.
 ## Other files
 
 - `cwlib/languages.py` is the language menu and the model each language uses.
-- `cwlib/reference.py` cancels a supplied song or a same-time HVAC recording.
+- `cwlib/reference.py` cancels a supplied song or a same-time recording of background or atmosphere noise.
 - `cwlib/outputs.py` writes the transcript files.
 - `cwlib/sections.py` splits a file into assessment sections.

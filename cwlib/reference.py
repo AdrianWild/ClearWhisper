@@ -1,9 +1,9 @@
-"""Cancel music, HVAC, or central-air sound when a reference recording is supplied.
+"""Cancel music, or background or atmosphere noise, when a reference recording is supplied.
 
-The reference is a second file: the song or playback capture, or a microphone
-near the vent recorded with the speech. The recording is aligned to that file,
-the room path is estimated, and the matched sound is subtracted. A reference
-that does not lock is left unused, and the original sound is kept.
+The reference is a second file: the song or playback capture, or the background
+or atmosphere noise recorded with the speech. The recording is aligned to that
+file, the room path is estimated, and the matched sound is subtracted. A
+reference that does not lock is left unused, and the original sound is kept.
 """
 from __future__ import annotations
 
@@ -86,7 +86,7 @@ def apply_reference(mix: np.ndarray, path, kind: str | None = None) -> tuple[np.
 
 
 def _kind(reference: np.ndarray) -> str:
-    """Music changes from moment to moment. HVAC and central air stay steadier."""
+    """Music changes from moment to moment. Background or atmosphere noise stays steadier."""
     hop, win = 160, 400
     if len(reference) < win * 4:
         return "music"
@@ -97,8 +97,8 @@ def _kind(reference: np.ndarray) -> str:
         energy[i] = float(np.dot(sl, sl))
     energy = np.sqrt(energy + 1e-12)
     cv = float(np.std(energy) / (np.mean(energy) + 1e-9))
-    # Spectral change: HVAC holds its tone, music moves.
-    # Frame-to-frame spectral flux on a short excerpt. HVAC holds its tone.
+    # Spectral change: background noise holds its tone, music moves.
+    # Frame-to-frame spectral flux on a short excerpt. Background noise holds its tone.
     flux = []
     prev = None
     excerpt = reference[: min(len(reference), SR * 6)]
@@ -159,7 +159,7 @@ def _envelope(x: np.ndarray, hop: int = 160, win: int = 400) -> np.ndarray:
     for i in range(n):
         sl = x[i * hop:i * hop + win]
         out[i] = float(np.sqrt(np.dot(sl, sl) / win))
-    # Onset strength helps music; keep the level too so HVAC still has a shape
+    # Onset strength helps music; keep the level too so background noise still has a shape
     # when the compressor or fan changes.
     onset = np.maximum(np.diff(out, prepend=out[:1]), 0.0)
     return (out + onset).astype(np.float32)
@@ -357,7 +357,7 @@ def _subtract(mix: np.ndarray, aligned_ref: np.ndarray) -> np.ndarray:
     frames = min(len(mix_spec), len(ref_spec))
     mix_spec, ref_spec = mix_spec[:frames], ref_spec[:frames]
     # Smooth the transfer function over time. Speech is poorly correlated with
-    # the reference, so the average path follows the music or the HVAC.
+    # the reference, so the average path follows the music or the background noise.
     pxy = np.zeros(mix_spec.shape[1], dtype=np.complex128)
     pxx = np.zeros(mix_spec.shape[1], dtype=np.float64)
     out = np.zeros_like(mix_spec)
