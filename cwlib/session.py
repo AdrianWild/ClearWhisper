@@ -20,8 +20,11 @@ from __future__ import annotations
 
 import base64
 import json
+import os
+import queue
 import threading
 import traceback
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -45,6 +48,30 @@ FOCUS_MIN = 48       # pixels; smaller areas are refused
 SMALL_FACE_PX = 50
 SPEC_BINS = 257
 SPEC_MAX_COLS = 180_000
+
+
+def prefetch_frames(path, fps: float = FPS, ahead: int = 8):
+    """Decode frames on a worker thread so tracking or cropping can use the previous frame."""
+    pending: queue.Queue = queue.Queue(maxsize=ahead)
+    failure: list[BaseException] = []
+
+    def run():
+        try:
+            for item in read_frames(path, fps):
+                pending.put(item)
+        except BaseException as e:  # noqa: BLE001
+            failure.append(e)
+        finally:
+            pending.put(None)
+
+    threading.Thread(target=run, daemon=True).start()
+    while True:
+        item = pending.get()
+        if item is None:
+            if failure:
+                raise failure[0]
+            return
+        yield item
 
 PLAYABLE_VIDEO = {".mp4", ".m4v", ".mov", ".webm"}
 # Sound files every current browser plays as they are: extension -> codecs. Anything
@@ -199,6 +226,7 @@ class Session:
         self.path, self.models, self.language, self.workdir = path, models, language, workdir
         self.lock = threading.RLock()
         self.busy, self.stage, self.progress, self.error = False, "", None, None
+        self._parts: dict[str, tuple[str, float | None]] = {}
         self.notes: list[str] = []
         self.rev = {"media": 0, "spec": 0, "words": 0, "faces": 0, "sel": 0}
         self.has_audio = self.has_video = False
@@ -240,7 +268,32 @@ class Session:
         threading.Thread(target=run, daemon=True).start()
 
     def _set(self, stage: str, progress=None):
-        self.stage, self.progress = stage, progress
+        with self.lock:
+            self._parts.clear()
+            self.stage, self.progress = stage, progress
+
+    def _report_part(self, key: str, label: str | None, progress=None):
+        """Show one stage, or several stages that are running together."""
+        with self.lock:
+            if label is None:
+                self._parts.pop(key, None)
+            else:
+                self._parts[key] = (label, progress)
+            parts = list(self._parts.values())
+            if not parts:
+                return
+            if len(parts) == 1:
+                self.stage, self.progress = parts[0]
+                return
+            bits, values = [], []
+            for name, frac in parts:
+                if frac is None:
+                    bits.append(name)
+                else:
+                    bits.append(f"{name} {round(frac * 100)}%")
+                    values.append(frac)
+            self.stage = " · ".join(bits)
+            self.progress = sum(values) / len(values) if values else None
 
     def _bump(self, key: str):
         with self.lock:
@@ -277,8 +330,25 @@ class Session:
             self._set("Drawing spectrogram")
             self.spec, self.spec_dt = spectrogram(audio)
             self._bump("spec")
-            self._set("Transcribing sound")
-            words, regions, info, _ = audio_path(p, self.models, self.language)
+
+        face_thread = None
+        face_error: list[BaseException] = []
+        if self.has_video:
+            def find_faces():
+                try:
+                    self._track(alongside_sound=audio is not None)
+                except BaseException as e:  # noqa: BLE001
+                    face_error.append(e)
+
+            face_thread = threading.Thread(target=find_faces, daemon=True)
+            face_thread.start()
+
+        if audio is not None:
+            self._report_part("sound", "Transcribing sound", 0.0)
+            words, regions, info, _ = audio_path(
+                p, self.models, self.language,
+                progress=lambda frac: self._report_part("sound", "Transcribing sound", frac))
+            self._report_part("sound", None)
             self.audio_words, self.regions, self.language_found = words, regions, info.language
             if info.language != "en":
                 self.notes.append("Confidence is Whisper's own word probability. The fitted English scores are not used.")
@@ -286,8 +356,12 @@ class Session:
             self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
         self._bump("words")
 
+        if face_thread is not None:
+            face_thread.join()
+            if face_error:
+                raise face_error[0]
+
         if self.has_video:
-            self._track()
             listed = self._listed()
             if not listed:
                 self.notes.append("No face was found in the picture. If you can see one, use Focus on an area "
@@ -309,13 +383,14 @@ class Session:
                 else:
                     self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
 
-    def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None):
+    def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None):
         """Run the face tracker over the file, on the whole picture or on one area of
         it (x0, y0, x1, y1). Returns (tracks with ids 0.., thumbnails by id, frame count).
         Track coordinates are always in whole-picture pixels."""
         import cv2
 
-        self._set(stage, 0.0)
+        report = report or self._set
+        report(stage, 0.0)
         tracker = FaceTracker(4)
         tracks: list[Track] = []
         thumbs: dict[int, bytes] = {}
@@ -323,7 +398,7 @@ class Session:
         off = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
         n = 0
         try:
-            for i, (t, rgb) in enumerate(read_frames(self.path)):
+            for i, (t, rgb) in enumerate(prefetch_frames(self.path)):
                 n = i + 1
                 if i == 0 and not self.width:
                     self.height, self.width = rgb.shape[:2]
@@ -345,13 +420,16 @@ class Session:
                                 thumbs[tr.id] = buf.tobytes()
                                 best_area[tr.id] = area
                 if i % 10 == 0:
-                    self._set(stage, min(1.0, (t / self.duration) if self.duration else 0.0))
+                    report(stage, min(1.0, (t / self.duration) if self.duration else 0.0))
         finally:
             tracker.close()
         return tracks, thumbs, n
 
-    def _track(self):
-        tracks, thumbs, n = self._track_pass("Finding faces")
+    def _track(self, alongside_sound: bool = False):
+        report = (lambda stage, progress=None: self._report_part("faces", stage, progress)) if alongside_sound else None
+        tracks, thumbs, n = self._track_pass("Finding faces", report=report)
+        if alongside_sound:
+            self._report_part("faces", None)
         with self.lock:
             self.tracks, self.thumbs, self.n_frames, self.faces_done = tracks, thumbs, n, True
             self._sel_cache = None
@@ -446,18 +524,29 @@ class Session:
         crops = [np.zeros((b - a, 96, 96), dtype=np.uint8) for a, b in segs]
         last, k = segs[-1][1], 0
         self._set("Cropping the mouth", 0.0)
-        for i, (_, rgb) in enumerate(read_frames(self.path)):
-            if i >= last:
-                break
-            while k < len(segs) and i >= segs[k][1]:
-                k += 1
-            if k < len(segs) and segs[k][0] <= i:
-                a, b = segs[k]
-                M, sm = crop_transform(pts[a:b], i - a, ref)
-                if M is not None:
-                    crops[k][i - a] = crop_frame(rgb, M, sm)
-            if i % 10 == 0:
-                self._set("Cropping the mouth", i / last)
+        workers = max(1, min(4, os.cpu_count() or 1))
+
+        def crop_one(seg_i, frame_i, rgb):
+            a, b = segs[seg_i]
+            M, sm = crop_transform(pts[a:b], frame_i - a, ref)
+            if M is not None:
+                crops[seg_i][frame_i - a] = crop_frame(rgb, M, sm)
+
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            pending = []
+            for i, (_, rgb) in enumerate(prefetch_frames(self.path)):
+                if i >= last:
+                    break
+                while k < len(segs) and i >= segs[k][1]:
+                    k += 1
+                if k < len(segs) and segs[k][0] <= i:
+                    pending.append(pool.submit(crop_one, k, i, rgb))
+                if len(pending) >= workers * 3:
+                    pending.pop(0).result()
+                if i % 10 == 0:
+                    self._set("Cropping the mouth", i / last)
+            for fut in pending:
+                fut.result()
 
         self._set("Reading lips", 0.0)
         chinese = self.language_found == "zh"

@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from cwlib.align import ctc_viterbi  # noqa: E402
+from cwlib.asr import transcribe  # noqa: E402
 from cwlib.light_asd import face_crops, mfcc  # noqa: E402
 from cwlib.confidence import ConfidenceModel  # noqa: E402
 from cwlib.fusion import fuse  # noqa: E402
@@ -223,6 +224,35 @@ def test_write_all_formats(tmp_path):
     assert (tmp_path / "clip.ctm").read_text().splitlines()[0] == "clip 1 0.500 0.400 Hello 0.910"
     q = [json.loads(line) for line in (tmp_path / "clip.quality.jsonl").read_text().splitlines()]
     assert q[1] == {"type": "mismatch", "kind": "low_agreement", "start": 0.0, "end": 30.0, "agreement": 3.0}
+
+
+def test_transcribe_reports_progress_as_segments_finish():
+    class Word:
+        def __init__(self):
+            self.word, self.start, self.end, self.probability = "hi", 0.0, 0.4, 0.9
+
+    class Seg:
+        def __init__(self, start, end):
+            self.start, self.end, self.text = start, end, "hi"
+            self.avg_logprob, self.no_speech_prob, self.compression_ratio = -0.1, 0.01, 1.0
+            self.words = [Word()]
+
+    class Info:
+        language, language_probability = "en", 1.0
+
+    class Model:
+        def transcribe(self, audio, **kwargs):
+            def segments():
+                yield Seg(0.0, 0.8)
+                yield Seg(0.8, 1.6)
+            return segments(), Info()
+
+    seen = []
+    audio = np.zeros(32000, dtype=np.float32)  # 2 seconds at 16 kHz
+    segs, info = transcribe(Model(), audio, "en", progress=seen.append)
+    assert info.language == "en" and len(segs) == 2
+    assert seen[0] == 0.0 and seen[-1] == 1.0
+    assert seen[1] == pytest.approx(0.4) and seen[2] == pytest.approx(0.8)
 
 
 def test_chinese_lip_words_keep_their_characters():

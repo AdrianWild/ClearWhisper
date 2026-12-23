@@ -317,7 +317,7 @@ The pictures and the landscape animation are at the top of this page.
 
 Sound-only files work the same way without the picture: WAV, MP3, M4A/AAC, FLAC, OGG, Opus, AIFF, CAF, Apple Lossless and anything else the bundled FFmpeg can decode (both here and in `clearwhisper.py`). Cover art embedded in a sound file is ignored. The Faces panel says the file has sound only, and Read lips stays unused. Where the picture would be, a glowing blue and orange landscape follows the sound and turns while the file plays. The ridges use the same 0–8 kHz band as the spectrogram. The quality strip still marks good sound green, poor sound amber, and silence grey. The language menu beside Open file chooses English, Spanish, Russian, Chinese, French, Arabic, Hindi, or automatic detection. Changing it re-transcribes the open file. The name in the header is ClearWhisper, with the ECLECTIC DESIGNS mark in front of it and “by ECLECTIC DESIGNS Inc.” underneath.
 
-Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a browser can't play (e.g. `.mpg`, `.mkv`) get a temporary playable copy. Analysis is not live: sound is transcribed and faces are found when the file opens, and lips are re-read when you press the button.
+Keys: Space play/pause, ←/→ one frame, shift+←/→ one second. Files a browser can't play (e.g. `.mpg`, `.mkv`) get a temporary playable copy. Analysis is not live: sound is transcribed and faces are found when the file opens, and lips are re-read when you press the button. The top right shows a percentage while the sound is transcribed, while faces are found, and while lips are read. On a video those first two run together.
 
 ## Outputs
 

@@ -86,12 +86,19 @@ class Models:
         return self._cache["lconf"]
 
 
-def audio_path(path, models: Models, language: str | None = None, align: bool = True, audio=None):
+def audio_path(path, models: Models, language: str | None = None, align: bool = True, audio=None, progress=None):
     """Returns (words, regions, info, audio). words carry segment index.
-    Pass `audio` to transcribe a waveform that has already been separated."""
+    Pass `audio` to transcribe a waveform that has already been separated.
+    progress, if given, is called with a fraction from 0 to 1."""
+    def note(frac):
+        if progress:
+            progress(max(0.0, min(1.0, float(frac))))
+
     if audio is None:
         audio = load_audio(path)
-    segs, info = transcribe(models.whisper(), audio, language)
+    note(0.0)
+    # Leave room on the bar for English alignment and alternate words, which run after Whisper.
+    segs, info = transcribe(models.whisper(), audio, language, progress=lambda f: note(0.70 * f))
     raw = [w for s in segs for w in s["words"]]
     cm = models.audio_conf()
     # The fitted confidence file was trained on English clips. Other languages
@@ -100,10 +107,11 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
     probs = cm.predict(word_features(segs, audio)) if use_fitted else [w["probability"] for w in raw]
     regions = assess(audio, len(audio) / SR,
                      [{"start": w["start"], "end": w["end"], "conf": float(q)} for w, q in zip(raw, probs)])
+    note(0.75)
     aligned = False
     if align and info.language == "en" and raw:
         try:
-            segs = models.aligner().align(audio, segs)
+            segs = models.aligner().align(audio, segs, progress=lambda f: note(0.75 + 0.15 * f))
             aligned = True
         except ImportError:
             pass
@@ -117,7 +125,9 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
             k += 1
     if info.language == "en" and words:
         from .nbest import add_audio_alternates
-        add_audio_alternates(models.whisper(), audio, segs, words, "en")
+        add_audio_alternates(models.whisper(), audio, segs, words, "en",
+                             progress=lambda f: note(0.90 + 0.10 * f))
+    note(1.0)
     return words, regions, info, audio
 
 

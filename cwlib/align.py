@@ -103,8 +103,11 @@ class Aligner:
         _fill_unaligned(out)
         return out
 
-    def align(self, audio: np.ndarray, segments: list[dict]) -> list[dict]:
+    def align(self, audio: np.ndarray, segments: list[dict], progress=None) -> list[dict]:
         out = []
+        n = max(len(segments), 1)
+        if progress:
+            progress(0.0)
         for k, seg in enumerate(segments):
             prev_end = segments[k - 1]["end"] if k > 0 else 0.0
             next_start = segments[k + 1]["start"] if k + 1 < len(segments) else len(audio) / SR
@@ -114,6 +117,10 @@ class Aligner:
             if words:
                 s["start"], s["end"] = words[0]["start"], words[-1]["end"]
             out.append(s)
+            if progress:
+                progress((k + 1) / n)
+        if progress:
+            progress(1.0)
         return out
 
 

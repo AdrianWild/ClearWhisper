@@ -406,7 +406,12 @@ function renderStatus() {
   document.title = st.name + " – ClearWhisper";
   if (flashMsg) { el.textContent = flashMsg; el.className = "err"; }
   else if (st.error) { el.textContent = "Stopped: " + st.error; el.className = "err"; }
-  else if (st.busy) { el.textContent = st.stage + (st.progress != null ? ` ${Math.round(st.progress * 100)}%` : "…"); el.className = ""; }
+  else if (st.busy) {
+    const shown = st.stage || "";
+    const hasPct = shown.includes("%");
+    el.textContent = shown + (hasPct ? "" : (st.progress != null ? ` ${Math.round(st.progress * 100)}%` : "…"));
+    el.className = "";
+  }
   else { el.textContent = st.language ? "Ready · " + langName(st.language) : "Ready"; el.className = ""; }
   bar.style.display = st.busy ? "block" : "none";
   bar.className = st.progress == null ? "indet" : "";

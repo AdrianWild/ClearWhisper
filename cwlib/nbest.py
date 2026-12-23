@@ -70,18 +70,24 @@ def whisper_hypotheses(model, audio, start: float, end: float, language: str, n:
     return out
 
 
-def add_audio_alternates(model, audio, segments: list[dict], words: list[dict], language: str) -> None:
+def add_audio_alternates(model, audio, segments: list[dict], words: list[dict], language: str, progress=None) -> None:
     """Fill word['alternates'] from the other Whisper hypotheses of the same segment."""
     by_seg: dict[int, list[dict]] = {}
     for word in words:
         by_seg.setdefault(word.get("segment", 0), []).append(word)
+    n = max(len(segments), 1)
+    if progress:
+        progress(0.0)
     for index, segment in enumerate(segments):
         group = by_seg.get(index) or []
-        if not group:
-            continue
-        hyps = whisper_hypotheses(model, audio, segment["start"], segment["end"], language)
-        segment["nbest"] = hyps
-        attach_alternates(group, hyps, "audio")
+        if group:
+            hyps = whisper_hypotheses(model, audio, segment["start"], segment["end"], language)
+            segment["nbest"] = hyps
+            attach_alternates(group, hyps, "audio")
+        if progress:
+            progress((index + 1) / n)
+    if progress:
+        progress(1.0)
 
 
 def lip_hypotheses(reader, hyps) -> list[str]:

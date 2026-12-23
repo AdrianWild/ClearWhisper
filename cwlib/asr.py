@@ -43,9 +43,13 @@ def load_model(model_size: str = "small", device: str = "cpu", compute_type: str
     )
 
 
-def transcribe(model, audio: np.ndarray, language: str | None = None, vad_pad_ms: int = 400):
+def transcribe(model, audio: np.ndarray, language: str | None = None, vad_pad_ms: int = 400, progress=None):
     """Return (segments, info). Each segment: start, end, text, avg_logprob, no_speech_prob,
-    compression_ratio, words[{word, start, end, probability}]."""
+    compression_ratio, words[{word, start, end, probability}].
+
+    progress, if given, is called with a fraction from 0 to 1 as each segment finishes.
+    The fraction is that segment's end time divided by the length of the sound.
+    """
     segments, info = model.transcribe(
         audio,
         language=language,
@@ -53,6 +57,9 @@ def transcribe(model, audio: np.ndarray, language: str | None = None, vad_pad_ms
         vad_filter=True,  # Silero VAD: skips silence, reduces hallucinated words
         vad_parameters={"speech_pad_ms": vad_pad_ms},
     )
+    duration = max(len(audio) / SR, 1e-6)
+    if progress:
+        progress(0.0)
     out = []
     for seg in segments:
         out.append({
@@ -62,6 +69,10 @@ def transcribe(model, audio: np.ndarray, language: str | None = None, vad_pad_ms
             "words": [{"word": w.word.strip(), "start": w.start, "end": w.end, "probability": w.probability}
                       for w in (seg.words or [])],
         })
+        if progress:
+            progress(min(1.0, float(seg.end) / duration))
+    if progress:
+        progress(1.0)
     return out, info
 
 
