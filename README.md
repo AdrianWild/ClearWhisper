@@ -9,7 +9,7 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Says how sure it is.** A quality file marks good, poor, no-speech, and no-audio stretches, and flags places where sound and lips confidently disagree.
 - **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run. The codes, the grouped menu, and the model notes are in Supported languages below.
 
-The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. How to read the code: `docs/CODE.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`.
+The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. How to read the code: `docs/CODE.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`. The rest of the notes are listed in `docs/README.md`.
 
 ## What the review window looks like
 
@@ -46,7 +46,7 @@ The word-error and confidence numbers in this README were measured on the Mac. T
 
 ClearWhisper's own code is free for personal use, private study, and unpaid research. Any commercial use needs a paid licence from the copyright holder first. The terms are in `LICENSE`.
 
-Create the virtualenv on the machine that will run it. Copying a `.venv` from another machine does not work. `tools/setup_models.py` downloads the face model, the Light-ASD speaker weights, clones Auto-AVSR at commit `182b628`, and fetches the lip-reading weights. The two fitted confidence files, `models/confidence_small.json` and `models/confidence_vsr.json`, are included.
+Create the virtualenv on the machine that will run it. Copying a `.venv` from another machine does not work. `tools/setup_models.py` downloads the face model, the YuNet small-face detector, the Light-ASD speaker weights, clones Auto-AVSR at commit `182b628`, and fetches the lip-reading weights. The two fitted confidence files, `models/confidence_small.json` and `models/confidence_vsr.json`, are included.
 
 Test clips stay out of git. How to obtain AMI, GRID, and FLEURS is in `docs/DATA_SOURCES.md`.
 
@@ -180,9 +180,9 @@ Manipuri is written in Meitei Mayek. Bishnupriya Manipuri is not offered. The sp
 
 A supplied song, or a same-time HVAC recording, can be cancelled from Advanced or with `--reference`. The reference has to be the signal that was playing. A song that is not in the recording, and an HVAC recording from another run, are left unused.
 
-On one synthetic clip, Linux, Whisper `small`, one thread: the clean reading was 0 of 21 words wrong. An equal-level music mix was 1 of 21, and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. Summary: `docs/reference_cancel_check.txt`.
+On one synthetic clip, Linux, Whisper `small`, one thread: the clean reading was 0 of 21 words wrong. An equal-level music mix was 1 of 21, and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`.
 
-On six LibriSpeech clips mixed with real noise, a 100 Hz high-pass helped at 0 dB: words wrong went from 5.5% to 4.5%. Noise cancellation raised the word error, so denoising stays off for transcription. Tables: `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`.
+On six LibriSpeech clips mixed with real noise, a 100 Hz high-pass helped at 0 dB: words wrong went from 5.5% to 4.5%. Noise cancellation raised the word error, so denoising stays off for transcription. Tables: `docs/checks/eq_noise_check.txt` and `docs/checks/eq_noise_check_0db.txt`.
 
 ## Threads
 

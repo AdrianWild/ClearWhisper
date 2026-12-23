@@ -31,7 +31,7 @@ Extra AMI clips chosen by what is in the picture, for trying things in the revie
 
 ## Equalizer and background-noise check
 
-These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py` mixes the speech with the noise and writes `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`.
+These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py` mixes the speech with the noise and writes `docs/checks/eq_noise_check.txt` and `docs/checks/eq_noise_check_0db.txt`.
 
 ### LibriSpeech test-clean
 
@@ -54,7 +54,7 @@ These downloads stay in `data/raw/` and are not in git. `tools/eval_eq_noise.py`
 
 ## FLEURS test speech
 
-- Use: read-speech clips for the language pack checks. `tools/eval_french.py` scored French's own first 40 sentences and wrote `docs/french_pack_check.txt`. `tools/eval_language.py --all` scored 40 sentence IDs that English, French, Arabic, Chinese, Russian, Spanish, and Hindi all have, and wrote `docs/language_pack_check.txt`. The check is read speech. It is not a meeting and not a noisy street.
+- Use: read-speech clips for the language pack checks. `tools/eval_french.py` scored French's own first 40 sentences and wrote `docs/checks/french_pack_check.txt`. `tools/eval_language.py --all` scored 40 sentence IDs that English, French, Arabic, Chinese, Russian, Spanish, and Hindi all have, and wrote `docs/checks/language_pack_check.txt`. The check is read speech. It is not a meeting and not a noisy street.
 - Source: https://huggingface.co/datasets/google/fleurs, test split. Language folders: `en_us`, `fr_fr`, `ar_eg`, `cmn_hans_cn`, `ru_ru`, `es_419`, `hi_in`. Each folder has `test.tsv` and `audio/test.tar.gz`.
 - Local copy, not in git: French is in `data/raw/fleurs_fr/`. The other languages are in `data/raw/fleurs_<folder>/`.
 - Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Credit is required if clips or results derived from them are shared.

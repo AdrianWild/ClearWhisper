@@ -159,40 +159,81 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
     return words, regions, info, audio
 
 
-def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | None = "en", tracked=None):
-    """Lip-read the main face. Returns (words, info dict).
+def _speaking_face(tracks, frame_count, frames, audio, words):
+    """The face linked to the voice with the most words, or the face on screen longest."""
+    from .face import main_track
+
+    if audio is None or not words or not tracks:
+        return main_track(tracks, frame_count)
+    try:
+        from .speakers import label_words, link_faces
+
+        labels = label_words(audio, words)
+        links = link_faces(words, labels, tracks, frame_count, audio=audio, frames=frames)
+    except Exception:
+        return main_track(tracks, frame_count)
+    if not links:
+        return main_track(tracks, frame_count)
+    counts = {}
+    for label in labels:
+        if label:
+            counts[label] = counts.get(label, 0) + 1
+    speaker = max(links, key=lambda label: counts.get(label, 0))
+    chosen = next((track for track in tracks if track.id == links[speaker]), None)
+    return chosen if chosen is not None else main_track(tracks, frame_count)
+
+
+def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | None = "en", tracked=None,
+             audio=None, words=None):
+    """Lip-read the speaking face. Returns (words, info dict).
 
     English uses Auto-AVSR and the fitted lip confidence. Chinese uses the
     CNVSRC reader and that model's own token probability. Other languages
     are not lip-read. Pass `tracked` as (tracks, frame count, frames) to reuse
-    a face pass that already ran.
+    a face pass that already ran. Pass `audio` and `words` to lip-read the face
+    linked to the main voice.
     """
-    from .face import main_track, mouth_crops, speaking_score, track_faces
+    from .face import (READ_FACE_PX, face_width, join_broken_tracks, mouth_crops_from_points,
+                       seen_stretches, speaking_score, track_faces)
     from .vsr import lip_read_track, vsr_word_features
 
     tracks, frame_count, frames = tracked if tracked is not None else track_faces(path)
-    main_face = main_track(tracks, frame_count)
+    tracks = join_broken_tracks(tracks)
+    main_face = _speaking_face(tracks, frame_count, frames, audio, words)
     info = {"frames": frame_count, "faces": len(tracks),
             "coverage": (len(main_face.frames) / frame_count) if main_face and frame_count else 0.0}
     if main_face is None or info["coverage"] < min_coverage:
         return [], info
-    crops = mouth_crops(frames, main_face)
-    motion = speaking_score(main_face, frame_count)
+    if face_width(main_face) < READ_FACE_PX:
+        info["skipped"] = "face too small to lip-read"
+        return [], info
     chinese = language == "zh"
     reader = models.zh_lip_reader() if chinese else models.lip_reader()
-    words = lip_read_track(reader, crops, motion)
+    lip_confidence = None if chinese else models.lip_conf()
     seen = np.zeros(frame_count, dtype=bool)
     seen[np.array(main_face.frames)] = True
-    lip_confidence = None if chinese else models.lip_conf()
-    features = vsr_word_features(words, seen, motion)
-    probabilities = (lip_confidence.predict(features) if (lip_confidence and words)
-                     else [word["p_dec_mean"] for word in words])
+    motion = speaking_score(main_face, frame_count)
     out = []
-    for word, probability in zip(words, probabilities):
-        record = {"word": word["word"], "start": float(word["start"]), "end": float(word["end"]),
-                  "confidence": float(probability), "confidence_raw": float(word["p_dec_mean"]),
-                  "source": "lips", "face_track": main_face.id}
-        if word.get("alternates"):
-            record["alternates"] = word["alternates"]
-        out.append(record)
+    # Read only the frames where the face was found. A gap stays unread.
+    for start, end in seen_stretches(main_face):
+        stretch_frames = [frames[frame] for frame in main_face.frames[start:end]]
+        points = np.stack(main_face.points4[start:end])
+        crops = mouth_crops_from_points(stretch_frames, points)
+        stretch_motion = motion[main_face.frames[start]:main_face.frames[end - 1] + 1]
+        words_here = lip_read_track(reader, crops, stretch_motion)
+        if not words_here:
+            continue
+        features = vsr_word_features(words_here, seen[main_face.frames[start]:main_face.frames[end - 1] + 1],
+                                     stretch_motion)
+        probabilities = (lip_confidence.predict(features) if (lip_confidence and words_here)
+                         else [word["p_dec_mean"] for word in words_here])
+        offset = main_face.frames[start] / 25.0
+        for word, probability in zip(words_here, probabilities):
+            record = {"word": word["word"], "start": float(word["start"]) + offset,
+                      "end": float(word["end"]) + offset,
+                      "confidence": float(probability), "confidence_raw": float(word["p_dec_mean"]),
+                      "source": "lips", "face_track": main_face.id}
+            if word.get("alternates"):
+                record["alternates"] = word["alternates"]
+            out.append(record)
     return out, info

@@ -149,8 +149,8 @@ def report_path(language: str) -> Path:
     # The first French check used that language's own first 40 sentences.
     # This check uses the sentences shared by every language, so it gets its own file.
     if language == "fr":
-        return ROOT / "docs" / "french_shared_pack_check.txt"
-    return ROOT / "docs" / f"{name}_pack_check.txt"
+        return ROOT / "docs" / "checks" / "french_shared_pack_check.txt"
+    return ROOT / "docs" / "checks" / f"{name}_pack_check.txt"
 
 
 def run_language(model, language: str, sentence_ids: list[str]) -> dict:
@@ -212,7 +212,7 @@ def run_language(model, language: str, sentence_ids: list[str]) -> dict:
 
 
 def write_summary(rows: list[dict]) -> Path:
-    path = ROOT / "docs" / "language_pack_check.txt"
+    path = ROOT / "docs" / "checks" / "language_pack_check.txt"
     lines = [
         "Language pack check.",
         "Speech: FLEURS test, one recording of each of 40 sentences that every language in this check has.",
@@ -220,7 +220,7 @@ def write_summary(rows: list[dict]) -> Path:
         "English, French, Arabic, Russian, Spanish, and Hindi are words wrong.",
         "Chinese is characters wrong, because the writing has no spaces between words.",
         "Chinese characters are compared after Traditional writing is converted to Simplified.",
-        "The first French check used French's own first 40 sentences. See docs/french_pack_check.txt.",
+        "The first French check used French's own first 40 sentences. See docs/checks/french_pack_check.txt.",
         "Confidence is not scored. The English confidence file was fitted on English clips.",
         "Lower is better.",
         "",

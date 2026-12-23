@@ -23,7 +23,7 @@ python3 -m venv .venv
 .venv/bin/python tools/setup_models.py
 ```
 
-`setup_models.py` downloads the face model, the Light-ASD weights, Auto-AVSR, the lip-reading weights, and the VisualVoice weights, and it caches Whisper, wav2vec2, and the speaker model. After that the program runs offline.
+`setup_models.py` downloads the face model, the YuNet small-face detector, the Light-ASD weights, Auto-AVSR, the lip-reading weights, and the VisualVoice weights, and it caches Whisper, wav2vec2, and the speaker model. After that the program runs offline.
 
 ## Run
 

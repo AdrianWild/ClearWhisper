@@ -13,8 +13,9 @@ Picking lips
   * manual face: a face the tracker missed. Its keyframes are the points themselves;
     between keyframes they move linearly. With one keyframe it covers the whole file,
     otherwise first keyframe to last.
-Lip reading runs per stretch where the selection is on screen (gaps up to GAP frames
-are bridged), so nothing is read from frames where the face isn't there.
+The overlay bridges gaps of up to GAP frames so the mouth outline stays visible.
+Lip reading uses only the frames where the face was actually seen. A face
+narrower than READ_FACE_PX is not lip-read.
 """
 from __future__ import annotations
 
@@ -30,8 +31,9 @@ from pathlib import Path
 import numpy as np
 
 from .asr import SR, has_audio_stream, load_audio
-from .face import (FPS, MESH_SCALE, FaceTracker, Track, assign_detections, crop_frame, crop_quad,
-                   crop_transform, read_frames, speaking_score, stable_reference)
+from .face import (FPS, MESH_SCALE, READ_FACE_PX, CropFaceFinder, FaceTracker, Track, assign_detections,
+                   crop_frame, crop_quad, crop_transform, detect_faces, face_width, read_frames,
+                   speaking_score, stable_reference)
 from .frames import FrameStore
 from .pipeline import ROOT, Models, _picture_streams, audio_path, has_video_stream, video_duration
 from .sections import (SOUND_OVERLAP, clean_sections, clip_regions, clock, merge_regions,
@@ -443,7 +445,10 @@ class Session:
                     self.notes.append("A face that was not talking stays in the list. Click it and press Read lips to use it.")
                 self._bump("sel")
                 if self._lips_allowed():
-                    self._read_lips()
+                    try:
+                        self._read_lips()
+                    except ValueError as e:
+                        self.notes.append(str(e))
                     if self.language_found == "zh":
                         self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
                 else:
@@ -577,6 +582,8 @@ class Session:
         report = report or self._set
         report(stage, 0.0)
         tracker = FaceTracker(4)
+        # A user focus area is already a crop. The automatic small-face search is for the whole picture.
+        crops = None if box else CropFaceFinder()
         tracks: list[Track] = []
         thumbs: dict[int, bytes] = {}
         best_area: dict[int, float] = {}
@@ -591,7 +598,8 @@ class Session:
                     self.height, self.width = rgb.shape[:2]
                 view = np.ascontiguousarray(rgb[box[1]:box[3], box[0]:box[2]]) if box else rgb
                 detections = []
-                for points4, mouth_gap, bounds, mesh in tracker.faces(view, time_s):
+                found = detect_faces(tracker, view, time_s, crops) if box is None else tracker.faces(view, time_s)
+                for points4, mouth_gap, bounds, mesh in found:
                     detections.append((
                         points4 + crop_offset,
                         mouth_gap,
@@ -623,6 +631,8 @@ class Session:
                     next_section_at += float(section_s)
         finally:
             tracker.close()
+            if crops is not None:
+                crops.close()
         return tracks, thumbs, frame_count
 
     def _copy_tracks(self, tracks: list[Track]) -> list[Track]:
@@ -726,8 +736,11 @@ class Session:
                 self.rev[k] += 1
         if self.sound_audio is not None and self.audio_words:
             self._pin_speakers(self.sound_audio, choose=False)
-        if new and self._lip_model_ready() and self._lips_allowed() and self._selection()["segments"]:
-            self._read_lips()
+        if new and self._lip_model_ready() and self._lips_allowed() and self._selection()["lip_segments"]:
+            try:
+                self._read_lips()
+            except ValueError as e:
+                self.notes.append(str(e))
 
     def _lip_model_ready(self) -> bool:
         if self.language_found == "zh":
@@ -763,8 +776,11 @@ class Session:
         with self.lock:
             selection = self._selection()
             cache_key = selection["key"]
-        lip_stretches = selection["segments"]
+        lip_stretches = selection["lip_segments"]
         if not lip_stretches:
+            widths = [face_width(track) for track in (self._track_by_id(i) for i in self.selected) if track]
+            if widths and max(widths) < READ_FACE_PX:
+                raise ValueError("the picked face is too small to lip-read")
             raise ValueError("the picked face is on screen too briefly to lip-read")
         alignment_points = selection["pts"]
         face_seen = selection["seen"]
@@ -888,7 +904,7 @@ class Session:
                 if track.id in claimed:
                     continue
                 center_x, center_y, width = self._track_place(track)
-                same_place = np.hypot(center_x - seed_x, center_y - seed_y) < seed_width
+                same_place = np.hypot(center_x - seed_x, center_y - seed_y) < 1.5 * max(seed_width, width)
                 similar_size = 0.5 < width / max(seed_width, 1e-6) < 2.0
                 if used_frames.isdisjoint(track.frames) and same_place and similar_size:
                     group.append(track)
@@ -1016,7 +1032,7 @@ class Session:
         for track in sorted((track for track in listed if track is not main),
                             key=lambda track: -len(track.frames)):
             center_x, center_y, width = where(track)
-            same_place = np.hypot(center_x - main_x, center_y - main_y) < main_width
+            same_place = np.hypot(center_x - main_x, center_y - main_y) < 1.5 * max(main_width, width)
             similar_size = 0.5 < width / main_width < 2.0
             if used_frames.isdisjoint(track.frames) and same_place and similar_size:
                 chosen.append(track)
@@ -1074,9 +1090,10 @@ class Session:
     def _selection(self) -> dict:
         """Per-frame points, crop outline, and owner for the picked face or faces.
 
-        Short gaps of at most GAP frames are bridged by interpolating the points.
-        A stretch shorter than MIN_STRETCH frames is dropped, because there is too
-        little mouth movement to lip-read.
+        Short gaps of at most GAP frames are bridged by interpolating the points
+        for the overlay. Lip reading uses `lip_segments`: consecutive frames
+        where the face was seen. A stretch shorter than MIN_STRETCH frames is
+        dropped, because there is too little mouth movement to lip-read.
         """
         key = self._key()
         if self._sel_cache and self._sel_cache["key"] == key:
@@ -1107,13 +1124,30 @@ class Session:
                 if end_i - start_i + 1 >= MIN_STRETCH:
                     stretches.append((start, end))
                     present = seen_frames[start_i:end_i + 1]
-                    if len(present) < end - start:  # bridge short gaps
+                    if len(present) < end - start:  # bridge short gaps for the overlay only
                         for point in range(4):
                             for axis in range(2):
                                 points[start:end, point, axis] = np.interp(
                                     np.arange(start, end), present, points[present, point, axis])
                 else:
                     points[start:end] = np.nan
+        # Lip reading uses only frames where the face was actually seen.
+        lip_segments = []
+        run_start = None
+        previous = None
+        for frame in seen_frames:
+            frame = int(frame)
+            if previous is None or frame != previous + 1:
+                if run_start is not None and previous - run_start + 1 >= MIN_STRETCH:
+                    lip_segments.append((run_start, previous + 1))
+                run_start = frame
+            previous = frame
+        if run_start is not None and previous - run_start + 1 >= MIN_STRETCH:
+            lip_segments.append((run_start, previous + 1))
+        selected_tracks = [self._track_by_id(track_id) for track_id in self.selected]
+        widths = [face_width(track) for track in selected_tracks if track is not None]
+        if widths and max(widths) < READ_FACE_PX:
+            lip_segments = []
         quads = np.full((frame_count, 4, 2), np.nan)
         average_face = stable_reference()
         for start, end in stretches:
@@ -1127,7 +1161,7 @@ class Session:
             inside[start:end] = True
         points[~inside] = np.nan
         self._sel_cache = {"key": key, "pts": points, "quads": quads, "owner": owner, "seen": seen,
-                           "mouth_open": mouth_open, "segments": stretches}
+                           "mouth_open": mouth_open, "segments": stretches, "lip_segments": lip_segments}
         return self._sel_cache
 
     def select(self, ids: list[int]):

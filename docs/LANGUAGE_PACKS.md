@@ -2,9 +2,9 @@
 
 The scores below are the check of English, Spanish, Russian, Chinese, French, Arabic, and Hindi. Lip reading was off. The language list, the grouped menu, and the model notes are in the README.
 
-The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/french_pack_check.txt`.
+The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/checks/french_pack_check.txt`.
 
-The later check scored the same 40 sentence IDs in each language. Those clips are read speech. The check ran on Linux with one CPU thread, and the language was set to the clip language. Words wrong keeps the letters of that language. Chinese is scored by character, after Traditional characters are converted to Simplified, because Whisper often wrote Traditional characters and the FLEURS reference is Simplified. A digit and a spoken number are counted as different words. Summary: `docs/language_pack_check.txt`.
+The later check scored the same 40 sentence IDs in each language. Those clips are read speech. The check ran on Linux with one CPU thread, and the language was set to the clip language. Words wrong keeps the letters of that language. Chinese is scored by character, after Traditional characters are converted to Simplified, because Whisper often wrote Traditional characters and the FLEURS reference is Simplified. A digit and a spoken number are counted as different words. Summary: `docs/checks/language_pack_check.txt`.
 
 | Language | Score | Clips at or under 10% | What the check showed |
 |---|---|---|---|

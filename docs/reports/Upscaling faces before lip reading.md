@@ -44,7 +44,7 @@ Courts and forensic bodies have reached the same view of generative enhancement.
 
 ## One local test: cropping fixed tracking, and 28-pixel faces stayed unreadable
 
-*This section reports a single measurement made in this project on 19 December 2026, on one clip. It is not from the literature and carries no error bars. Source: `docs/research_notes/Upscaling faces before lip reading/local_experiment.md`.*
+*This section reports a single measurement made in this project on 19 December 2026, on one clip. It is not from the literature and carries no error bars. Source: `docs/notes/research/Upscaling faces before lip reading/local_experiment.md`.*
 
 The clip is a 74-second, silent, 352x288 side-camera view of two seated men from the AMI meeting recordings, with faces about 28 to 35 pixels wide. A human transcript gives 100 words for the left-hand speaker. The current pipeline was run unchanged. Only plain resizing (bicubic and Lanczos) was tried; **no learned upscaler was tested**. Accuracy is given as word error rate: the share of reference words the output got wrong, where values above 1 mean the output bears no relation to the speech.
 

@@ -1,6 +1,6 @@
 # WEF and ECB, matched to the test conditions
 
-Same question as `docs/G20_CONFERENCES.md`: where a public conference resembles a close microphone, a distant or poor microphone, or a close-up with the speech removed. The World Economic Forum's Annual Meeting in Davos, and the European Central Bank's press conferences and Sintra forum, are the two that are worth opening next.
+Same question as `docs/notes/G20_CONFERENCES.md`: where a public conference resembles a close microphone, a distant or poor microphone, or a close-up with the speech removed. The World Economic Forum's Annual Meeting in Davos, and the European Central Bank's press conferences and Sintra forum, are the two that are worth opening next.
 
 Neither publishes the AMI pair, one picture with a close mic and the same picture with a room mic. The files stay out of this repository.
 

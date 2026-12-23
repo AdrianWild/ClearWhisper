@@ -3,7 +3,7 @@
 
 Usage:
   tools/eval_lipreading.py data/grid/s1 data/grid/s4 data/real/clean data/real/no_audio \
-      --out models/confidence_vsr.json --report docs/lipreading_check.txt
+      --out models/confidence_vsr.json --report docs/checks/lipreading_check.txt
 
 Uses only the picture (sound is ignored even if present). Reference = the words of
 the person on camera: for AMI clips, the speaker with the most words in the clip

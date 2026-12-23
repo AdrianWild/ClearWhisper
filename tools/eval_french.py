@@ -4,7 +4,7 @@
 The clips and transcripts stay in data/raw/fleurs_fr/. This script picks one
 recording of each of the first 40 sentences, transcribes each clip with
 Whisper small and language French, and writes words wrong to
-docs/french_pack_check.txt.
+docs/checks/french_pack_check.txt.
 
 French scoring keeps accented letters. The English scorer drops them.
 
@@ -25,7 +25,7 @@ from cwlib.asr import load_audio, load_model, transcribe  # noqa: E402
 
 TSV = ROOT / "data" / "raw" / "fleurs_fr" / "test.tsv"
 AUDIO = ROOT / "data" / "raw" / "fleurs_fr" / "audio"
-REPORT = ROOT / "docs" / "french_pack_check.txt"
+REPORT = ROOT / "docs" / "checks" / "french_pack_check.txt"
 N_CLIPS = 40
 
 

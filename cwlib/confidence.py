@@ -2,7 +2,7 @@
 "chance this word is right".
 
 Why features: the raw Whisper word probability is underconfident on clean speech
-and overconfident in heavy noise (docs/baseline_real_confidence.txt). A single
+and overconfident in heavy noise (docs/checks/baseline_real_confidence.txt). A single
 correction curve can't fix both directions, so the model also sees how loud the
 word was compared with the background, and segment-level signals.
 """

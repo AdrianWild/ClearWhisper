@@ -3,7 +3,7 @@
 
 Usage:
   tools/fit_confidence.py data/real data/synthetic data/grid --model small \
-      --out models/confidence_small.json --report docs/confidence_model_small.txt
+      --out models/confidence_small.json --report docs/checks/confidence_model_small.txt
 
 For each labelled clip (media + .txt), recognises it, computes per-word features
 (cwlib/confidence.py) and marks each word right/wrong against the reference.

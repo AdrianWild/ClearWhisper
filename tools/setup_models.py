@@ -10,6 +10,7 @@
                                                   Chinese lip-reading weights (~1 GB)
   models/auto_avsr/20words_mean_face.npy          average face used for mouth alignment
   models/light_asd/pretrain_AVA_CVPR.model        Light-ASD active-speaker weights (MIT)
+  models/yunet/face_detection_yunet_2023mar.onnx  small-face detector used before a crop (MIT)
   third_party/VisualVoice/                        VisualVoice code (CC BY-NC), pinned commit
   models/visualvoice/*.pth                        VisualVoice separation weights (CC BY-NC)
 
@@ -46,6 +47,9 @@ ZH_VSR_URL = ("https://huggingface.co/DataoceanAI/CNVSRC2023Baseline/resolve/mai
 ZH_VSR_SHA256 = "2bb457b96935efb8505c2386e64f61f1f55293d70de311a61fd35210a5ecfd85"
 ASD_URL = "https://github.com/Junhua-Liao/Light-ASD/raw/main/weight/pretrain_AVA_CVPR.model"
 ASD_SHA256 = "d44bc3ea7baa8e0946fa3921311714a630ed8b90a1928fab0dbe30d918909317"
+YUNET_URL = ("https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/"
+             "face_detection_yunet_2023mar.onnx")
+YUNET_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
 VV_REPO = "https://github.com/facebookresearch/VisualVoice.git"
 VV_COMMIT = "e57e126"
 VV_BASE = "http://dl.fbaipublicfiles.com/VisualVoice/av-speech-separation-model/"
@@ -111,6 +115,15 @@ def main() -> None:
         sys.exit(f"Light-ASD weights checksum {digest} doesn't match {ASD_SHA256}; "
                  f"moved aside to {asd.with_suffix('.bad')}")
     print(f"ok: Light-ASD weights sha256 {digest}")
+    yunet = ROOT / "models/yunet/face_detection_yunet_2023mar.onnx"
+    if not yunet.exists():
+        fetch(YUNET_URL, yunet)
+    digest = hashlib.sha256(yunet.read_bytes()).hexdigest()
+    if digest != YUNET_SHA256:
+        yunet.rename(yunet.with_suffix(".bad"))
+        sys.exit(f"YuNet weights checksum {digest} doesn't match {YUNET_SHA256}; "
+                 f"moved aside to {yunet.with_suffix('.bad')}")
+    print(f"ok: YuNet weights sha256 {digest}")
     vv = ROOT / "third_party/VisualVoice"
     if not vv.exists():
         subprocess.run(["git", "clone", "-q", VV_REPO, str(vv)], check=True)

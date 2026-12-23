@@ -4,7 +4,7 @@ Model: Whisper small, language set to the clip language. Lip reading off.
 English, French, Arabic, Russian, Spanish, and Hindi are words wrong.
 Chinese is characters wrong, because the writing has no spaces between words.
 Chinese characters are compared after Traditional writing is converted to Simplified.
-The first French check used French's own first 40 sentences. See docs/french_pack_check.txt.
+The first French check used French's own first 40 sentences. See docs/checks/french_pack_check.txt.
 Confidence is not scored. The English confidence file was fitted on English clips.
 Lower is better.
 

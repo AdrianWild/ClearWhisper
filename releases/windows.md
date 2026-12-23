@@ -30,7 +30,7 @@ py -3.14 -m venv .venv
 .venv\Scripts\python tools\setup_models.py
 ```
 
-`setup_models.py` downloads the face model, the Light-ASD weights, Auto-AVSR, the lip-reading weights, the Chinese lip-reading weights, and the VisualVoice weights, and it caches Whisper, wav2vec2, and the speaker model. It uses `curl` and `git`. After that the program runs offline.
+`setup_models.py` downloads the face model, the YuNet small-face detector, the Light-ASD weights, Auto-AVSR, the lip-reading weights, the Chinese lip-reading weights, and the VisualVoice weights, and it caches Whisper, wav2vec2, and the speaker model. It uses `curl` and `git`. After that the program runs offline.
 
 `python_speech_features==0.6` is published only as source, so pip builds that small package during install.
 

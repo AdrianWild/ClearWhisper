@@ -6,7 +6,7 @@ The weights are CC BY-NC. This stage is off unless --separate is passed.
 On eight GRID mixtures, Whisper small word error fell from 0.62 to 0.35.
 On four AMI room-mic clips the full-meeting transcript did not improve
 (0.53 to 0.56), because those references include people who are not the
-face being separated. Report: docs/separation_check.txt.
+face being separated. Report: docs/checks/separation_check.txt.
 """
 from __future__ import annotations
 

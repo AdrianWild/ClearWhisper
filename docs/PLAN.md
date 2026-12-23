@@ -19,7 +19,7 @@ All figures are rough estimates, not measured. The biggest unknowns are how real
 
 - `clearwhisper.py`: audio → transcript + `words.jsonl` (faster-whisper, word timestamps, raw confidence).
 - `tools/make_synthetic_testset.py`, `tools/eval_confidence.py`: confidence check harness.
-- Finding: raw confidence is right on average, but overconfident in heavy noise and underconfident on clean audio (`docs/confidence_check_synthetic.txt`).
+- Finding: raw confidence is right on average, but overconfident in heavy noise and underconfident on clean audio (`docs/checks/confidence_check_synthetic.txt`).
 
 Not yet tested: an actual video file (only audio clips so far).
 
@@ -42,7 +42,7 @@ Progress (2026-12-16)
 - [x] Footage: instead of hand-transcribing, used public corpora that come with human transcripts (see `docs/DATA_SOURCES.md`):
   - AMI meetings ES2004a, IS1009a, TS3003a → `data/real/`: 42 one-minute clips × {clean close mics, distant room mic}, plus 13 no-audio clips of one dominant speaker (for Phase 5). Four-person meetings, close-up camera of the main speaker.
   - GRID talkers s1, s4 → `data/grid/`: 80 short front-facing clips with word timings (lab speech, tiny vocabulary).
-- [x] Baseline (model `small`), reports in `docs/baseline_real_confidence.txt`, `docs/baseline_real_timing.txt`, `docs/confidence_grid_small.txt`, `docs/timing_grid_small.txt`.
+- [x] Baseline (model `small`), reports in `docs/checks/baseline_real_confidence.txt`, `docs/checks/baseline_real_timing.txt`, `docs/checks/confidence_grid_small.txt`, `docs/checks/timing_grid_small.txt`.
 
 Baseline results, AMI meetings, 84 clips:
 
@@ -86,7 +86,7 @@ Processing: 2–4 runs over the footage, 10–30 min each.
 
 ### Phase 2 results (2026-12-17) — done
 
-Confidence (`cwlib/confidence.py`, `tools/fit_confidence.py`, model `models/confidence_small.json`, report `docs/confidence_model_small.txt`):
+Confidence (`cwlib/confidence.py`, `tools/fit_confidence.py`, model `models/confidence_small.json`, report `docs/checks/confidence_model_small.txt`):
 - Logistic regression on 10 per-word signals: raw probability, neighbours' probability, segment log-prob / no-speech / compression, word duration, word loudness above the noise floor, clip SNR, and a probability × loudness interaction. Fitted on half the clips of AMI + synthetic + GRID (5,887 words), tested on the other half (6,482 words).
 - ECE on held-out clips (0 = honest), raw → one global curve → noise-aware model:
 
@@ -106,7 +106,7 @@ Confidence (`cwlib/confidence.py`, `tools/fit_confidence.py`, model `models/conf
 - A gradient-boosted model was tried: slightly better ranking (AUC 0.842 vs 0.834) but less honest on small/odd groups (GRID 0.11–0.13, −5 dB 0.16). Kept the simpler model.
 - `clearwhisper.py` now writes `confidence` (noise-aware, %) and `confidence_raw`.
 
-Timing (`cwlib/align.py`, report `docs/timing_real_aligned.txt`):
+Timing (`cwlib/align.py`, report `docs/checks/timing_real_aligned.txt`):
 - Words re-timed with a character-level wav2vec2 model (facebook/wav2vec2-base-960h, Apache-2.0) and our own CTC Viterbi alignment, plus a 0.04 s widening tuned on GRID. English only; other languages keep Whisper's times.
 - AMI meetings (independent of the tuning), share within 0.1 s of reference: word starts 68% → **90%**, first word of a clip 7% → **88%**, word ends 67% → **77%**. Ends still have a long tail (90th percentile 0.45 s).
 - New dependencies: torch 2.15, transformers 5.27.
@@ -129,7 +129,7 @@ Processing: 1–2 hours in total (the noise-removal comparison needs full runs w
 
 ### Phase 3 results (2026-12-17) — done
 
-Quality gate (`cwlib/quality.py`, `tools/eval_quality.py`, report `docs/quality_gate_small.txt`):
+Quality gate (`cwlib/quality.py`, `tools/eval_quality.py`, report `docs/checks/quality_gate_small.txt`):
 - Per 1-second window: Silero speech detector share, loudness above the noise floor, mean noise-aware word confidence → `audio_good` (mean confidence ≥ 75%), `audio_poor`, `no_speech`, or `no_audio`; merged into regions. `clearwhisper.py` writes them to `<name>.quality.jsonl`.
 - Check on clips of known quality (12 per group):
 
@@ -141,7 +141,7 @@ Quality gate (`cwlib/quality.py`, `tools/eval_quality.py`, report `docs/quality_
 | AMI close mics | 59% | 11% | 29% | 94% | 74% |
 | AMI room mic | 51% | 12% | 36% | 90% | 56% |
 
-Noise removal experiment (`cwlib/enhance.py`, `tools/eval_enhancement.py`, report `docs/enhancement_small.txt`). Words wrong:
+Noise removal experiment (`cwlib/enhance.py`, `tools/eval_enhancement.py`, report `docs/checks/enhancement_small.txt`). Words wrong:
 
 | Group | None | noisereduce | noisereduce + 30% original | MetricGAN+ | MetricGAN+ + 30% original |
 |---|---|---|---|---|---|
@@ -153,7 +153,7 @@ Noise removal experiment (`cwlib/enhance.py`, `tools/eval_enhancement.py`, repor
 
 Decision: **no noise removal before transcription.** It made results worse in 4 of 5 groups, as the research predicted; the single gain (MetricGAN+ mixed, babble 0 dB) is on 40 short clips. DeepFilterNet3 (the research's favourite) could not be installed: its build pins an old NumPy that doesn't compile on this Mac/Python 3.14. `cwlib/enhance.py` stays available for audio meant for human listening.
 
-Equalizer and real background noise, later, on Linux (`tools/eval_eq_noise.py`, reports `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`). Six LibriSpeech clips mixed with DEMAND noise, a table fan, and an air-conditioner hum. At 5 dB the untouched mixes were 2.6% words wrong, against 2.3% on the clean clips. At 0 dB the untouched mixes were 5.5%. A 100 Hz high-pass brought that to 4.5% and raised SI-SDR from 0.00 dB to 7.86 dB. The speech-band lift scored 5.9%, the high cut 5.4%, and the three together 5.2%. noisereduce scored 11.8% and MetricGAN+ 13.6%. The high-pass stays out of the default path: the cafeteria went from 4.7% to 6.2%, and the kitchen from 3.9% to 4.7%.
+Equalizer and real background noise, later, on Linux (`tools/eval_eq_noise.py`, reports `docs/checks/eq_noise_check.txt` and `docs/checks/eq_noise_check_0db.txt`). Six LibriSpeech clips mixed with DEMAND noise, a table fan, and an air-conditioner hum. At 5 dB the untouched mixes were 2.6% words wrong, against 2.3% on the clean clips. At 0 dB the untouched mixes were 5.5%. A 100 Hz high-pass brought that to 4.5% and raised SI-SDR from 0.00 dB to 7.86 dB. The speech-band lift scored 5.9%, the high cut 5.4%, and the three together 5.2%. noisereduce scored 11.8% and MetricGAN+ 13.6%. The high-pass stays out of the default path: the cafeteria went from 4.7% to 6.2%, and the kitchen from 3.9% to 4.7%.
 
 Not done: comparing larger Whisper models (medium / large-v3-turbo). Deferred to Phase 8 (speed + accuracy together), since each run over the footage takes ~30–60 min on CPU.
 
@@ -178,7 +178,7 @@ Processing: roughly the length of the footage or longer (face tracking on every 
 
 ### Phase 4 results (2026-12-17) — done
 
-Code: `cwlib/face.py`, `tools/eval_faces.py`, report `docs/faces_check.txt`, debug videos in `data/debug/faces/`.
+Code: `cwlib/face.py`, `tools/eval_faces.py`, report `docs/checks/faces_check.txt`, debug videos in `data/debug/faces/`.
 - MediaPipe Face Landmarker 1.4 (478 points/face, up to 4 faces), frames resampled to 25 fps, detections linked into per-person tracks. From the points: the 4 alignment points Auto-AVSR uses (two eyes, nose, mouth centre) and a mouth-opening signal.
 - Mouth crops follow Auto-AVSR's MediaPipe preprocessing (Apache-2.0): 12-frame smoothing, similarity warp to their average face, 96×96 grey crop. Checked by eye: GRID crops are centred mouths with the nose tip at the top, as Auto-AVSR expects; AMI close-ups are small (~50 px faces) and the headset mic sometimes covers the mouth.
 - Speed: ~80 frames/s on CPU (≈3× faster than real time at 25 fps).
@@ -205,7 +205,7 @@ Processing: unknown until tried; lip reading on a Mac CPU may run several times 
 
 ### Phase 5 results (2026-12-17) — done, with a licensing decision still open
 
-Code: `cwlib/vsr.py`, `tools/eval_lipreading.py`, model `models/confidence_vsr.json`, report `docs/lipreading_check.txt`.
+Code: `cwlib/vsr.py`, `tools/eval_lipreading.py`, model `models/confidence_vsr.json`, report `docs/checks/lipreading_check.txt`.
 - **Licensing:** I went ahead for testing because ClearWhisper isn't distributed or sold yet. The weights' training data is research-only. **Decide before any commercial use** (see README and `docs/DATA_SOURCES.md`).
 - Model: Auto-AVSR `vsr_trlrs2lrs3vox2avsp_base.pth` (20.3% WER on LRS3 per its authors). Google Drive refused the download ("quota exceeded"); a Hugging Face copy was used, MD5 49f770f2… matching the README's published prefix. Runs on the Mac CPU with the bundled `espnet` code; about 0.6× real time (1.7 s for a 3 s clip), beam size 10.
 - Long videos are cut into ~10 s windows at the stillest mouth moment.
@@ -241,7 +241,7 @@ Processing: a few full runs, each roughly the lip-reading time from Phase 5.
 
 ### Phase 6 results (2026-12-17) — done
 
-Code: `cwlib/fusion.py`, `cwlib/pipeline.py`, `tools/eval_fusion.py`, report `docs/fusion_check.txt`. New test material: `data/grid_noisy/` (GRID video with babble at 0 / −5 dB: clear lips, bad sound).
+Code: `cwlib/fusion.py`, `cwlib/pipeline.py`, `tools/eval_fusion.py`, report `docs/checks/fusion_check.txt`. New test material: `data/grid_noisy/` (GRID video with babble at 0 / −5 dB: clear lips, bad sound).
 - First try, word by word (lip word replaces or adds to sound words): barely helped (−5 dB: 110% → 102%).
 - **Adopted: choose the source per stretch.** In each `audio_poor` / `no_audio` stretch, the source with the larger expected net gain Σ(2·confidence − 1) supplies the words; elsewhere sound is kept. Words both sources agree on become `"source": "both"` with confidence 1 − (1−p_audio)(1−p_lips). No tuned settings.
 
@@ -277,7 +277,7 @@ Processing: speaker detection adds roughly 10–50% to a run.
 
 ### Phase 7 results (2026-12-17) — done
 
-Code: `cwlib/speakers.py`, `tools/eval_speakers.py`, report `docs/speakers_check.txt`.
+Code: `cwlib/speakers.py`, `tools/eval_speakers.py`, report `docs/checks/speakers_check.txt`.
 - **pyannote not used:** it needs a Hugging Face account and accepting its terms, which is your call. Instead: SpeechBrain ECAPA voiceprints (Apache-2.0, no account) on stretches of speech between pauses, grouped by cosine distance. The grouping threshold (0.8) was tuned on half the AMI clips and tested on the other half.
 - Results on 21 held-out AMI clips (2,715 words), scored strictly (each found speaker may match only one real speaker):
 
@@ -288,7 +288,7 @@ Code: `cwlib/speakers.py`, `tools/eval_speakers.py`, report `docs/speakers_check
 | Speakers per clip, actual vs found | 2.4 vs 2.2 |
 
 - Linking speakers to on-screen faces (`face_track` field) needs a face in view while they talk. In AMI's close-up camera views people are often off camera (one test clip had a face in 8% of frames), so the link is often left empty. That is correct behaviour, not a failure.
-- The face link now uses Light-ASD (Liao et al., CVPR 2023) when `models/light_asd/pretrain_AVA_CVPR.model` is present. On 15 GRID clips, telling talking frames from silent frames went from 0.84 AUC with mouth-opening spread to 0.99. On 12 AMI close-mic clips it went from 0.56 to 0.82. Report: `docs/asd_check.txt`. Mouth-opening spread remains the fallback.
+- The face link now uses Light-ASD (Liao et al., CVPR 2023) when `models/light_asd/pretrain_AVA_CVPR.model` is present. On 15 GRID clips, telling talking frames from silent frames went from 0.84 AUC with mouth-opening spread to 0.99. On 12 AMI close-mic clips it went from 0.56 to 0.82. Report: `docs/checks/asd_check.txt`. Mouth-opening spread remains the fallback.
 - Adds about 3 s per minute of audio.
 
 ---
@@ -358,7 +358,7 @@ The open question from Phase 1, which languages to support, is answered for this
 | Arabic | `ar` | 35.3% words wrong (269 of 762) | Off | Whisper's own word probability |
 | Hindi | `hi` | 56.4% words wrong (582 of 1032) | Off | Whisper's own word probability |
 
-An earlier French-only check, on French's own first 40 sentences, was 25.0% words wrong (`docs/french_pack_check.txt`). The table above uses the same 40 sentence IDs in every language (`docs/language_pack_check.txt`). Chinese is characters wrong because the writing has no spaces. Whisper often wrote Traditional characters, and the reference is Simplified, so both sides were converted to Simplified before scoring. Before that conversion the same clips were 23.4% characters wrong. These clips are read speech, one speaker, short sentences. They are not the AMI meeting numbers above. Hindi is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored. FLEURS has no Indian English split.
+An earlier French-only check, on French's own first 40 sentences, was 25.0% words wrong (`docs/checks/french_pack_check.txt`). The table above uses the same 40 sentence IDs in every language (`docs/checks/language_pack_check.txt`). Chinese is characters wrong because the writing has no spaces. Whisper often wrote Traditional characters, and the reference is Simplified, so both sides were converted to Simplified before scoring. Before that conversion the same clips were 23.4% characters wrong. These clips are read speech, one speaker, short sentences. They are not the AMI meeting numbers above. Hindi is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored. FLEURS has no Indian English split.
 
 The review window has a language menu beside Open file: Detect automatically, English, Arabic, Chinese, French, Hindi, Russian, and Spanish. Changing the menu re-transcribes the file that is already open. The header shows the ECLECTIC DESIGNS mark in front of the name, with “by ECLECTIC DESIGNS Inc.” under it. The mark is the site icon from https://Eclecticdesigns.ca.
 

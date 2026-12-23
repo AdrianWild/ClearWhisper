@@ -1,0 +1,15 @@
+Face pipeline check, 23 December 2026, Linux.
+
+Close-up meeting clip, 400 frames. The face was found in every frame before and after the change. Median face width 73.7 px. Lip words after the change match the words recorded before it:
+
+i don't know i don't know i just think it's a good idea i think it's a good idea i think it's a good idea i think it's a good idea i think it's one of the most important things i think so we're going to talk a little bit about what we're going to talk about today
+
+The same close-up pasted into the corner of a 1280x720 picture. Full-frame tracking found the face in 0 of 400 frames. With the crop search the face was found in 400 of 400 frames. The lip words from that wide picture were not the same as the close-up words.
+
+A scaled copy with a face about 27 px wide was found in 400 of 400 frames by the crop search, and lip reading skipped it as too small.
+
+The two-person meeting clip is 352x288. Full-frame tracking listed almost no face. The crop search listed 2 faces after pieces of the same person were joined. Both faces are about 24 to 28 px wide, so they are shown and not lip-read. Landmark finding on those small faces is intermittent: the longer face is on screen for 218 of 400 frames.
+
+The review window on the close-up listed 1 face, kept the mesh on the speaker during playback, and showed the same lip words. On the two-person clip it listed 2 faces, marked both too small, and left the lips unread.
+
+pytest tests -q: 47 passed.

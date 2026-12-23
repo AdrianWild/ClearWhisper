@@ -1,6 +1,6 @@
 # G20 conferences, matched to the test conditions
 
-The same matching for the World Economic Forum and the European Central Bank is in `docs/WEF_ECB.md`.
+The same matching for the World Economic Forum and the European Central Bank is in `docs/notes/WEF_ECB.md`.
 
 ClearWhisper's meeting tests use one picture three ways: a close microphone, the same picture with a distant room microphone, and the same picture with the sound removed. Public G20 coverage does not publish those three tracks. A livestream is usually a podium microphone cut against wide shots, so a face at the far side of the table can be on screen while the sound is still a clean lectern mic.
 

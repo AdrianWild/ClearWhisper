@@ -23,7 +23,7 @@ from .asr import SR
 PAUSE = 0.3          # split at gaps between words longer than this (s)
 MAX_STRETCH = 4.0    # and keep stretches at most this long (s)
 MIN_STRETCH = 0.6    # shorter stretches take the label of their nearest neighbour
-DIST_THRESHOLD = 0.8   # cosine distance threshold for merging groups (tuned on AMI, docs/speakers_check.txt)
+DIST_THRESHOLD = 0.8   # cosine distance threshold for merging groups (tuned on AMI, docs/checks/speakers_check.txt)
 
 _enc = None
 

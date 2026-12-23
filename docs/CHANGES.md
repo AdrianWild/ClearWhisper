@@ -54,6 +54,7 @@ Later speed work, with the same words and the same frames:
 - The review window decodes a video once and keeps the 25 fps frames when that copy fits in 4 GB. Face finding, mouth cropping, a playable copy, and the mouth preview read that copy.
 - The command line finds faces once. `--separate`, lip reading, and `--speakers` reuse that pass.
 - The review window joins pieces of the same face, groups the words by voice, and labels the face that is talking while that voice is heard. A face that was not talking stays in the list.
+- Lip reading uses only the frames where the face was seen. The overlay still bridges a short gap. A face narrower than 32 px is not lip-read. When the whole picture finds no face, or only a face narrower than 50 px, the tracker crops around a YuNet detection and reads the landmarks there. The command line lip-reads the face linked to the main voice, the same choice the review window makes.
 - The spectrogram is drawn while the playable copy is made, or while sound and faces are assessed.
 - The quality speech scan is kept for a second look at the same waveform. Whisper still runs its own speech detector, with 400 ms of padding. The quality labels use no padding, so those two scans stay separate.
 - English alignment still runs wav2vec2 on each Whisper segment. One pass over the whole file was measured on the 16-second meeting clip: word edges moved by 0.04 s on average and by 0.14 s at most. The segment windows stay, so the published times stay the same.
@@ -70,7 +71,7 @@ Automatic detection uses the shipped Whisper model, so it will not choose Manipu
 
 Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong.
 
-The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summary is `docs/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The README keeps the language list, the grouped menu, and the model notes. The score table is not repeated there.
+The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summary is `docs/checks/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The README keeps the language list, the grouped menu, and the model notes. The score table is not repeated there.
 
 ## Background music and a noise reference
 
@@ -81,7 +82,7 @@ The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summar
 
 ClearWhisper lines the second file up with the recording, estimates the room path, and subtracts the matched sound. The file that plays stays the original recording. The spectrogram and the words are read again from the cancelled sound. A reference that does not line up is left unused.
 
-One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the HVAC louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/reference_cancel_check.txt`. This is one synthetic clip.
+One synthetic clip was scored on Linux with Whisper `small` and one CPU thread. The clean reading was 0 of 21 words wrong on each of three runs. At equal level, the music mix was 1 of 21 and the cancelled sound was 0 of 21. The HVAC mix was 2, 2, and 1 of 21, and the cancelled sound was 0 of 21. With the music or the HVAC louder than the speech, each mix was 4 of 21 and each cancelled sound was 0 of 21. Summary: `docs/checks/reference_cancel_check.txt`. This is one synthetic clip.
 
 A song that is not in the recording does not lock. An HVAC recording from another run can share a hum and still fail the lock. Separating speech from music when only the mixed track is present was not added. Those papers are listed in the README under still usable.
 
@@ -89,7 +90,7 @@ A song that is not in the recording does not lock. An HVAC recording from anothe
 
 Windows setup is in the README and in `releases/windows.md`. A Windows install has not been run yet. On Windows the interpreter is `.venv\Scripts\python`.
 
-The equalizer and background-noise check is in `docs/eq_noise_check.txt` and `docs/eq_noise_check_0db.txt`. The high-pass stays out of the default transcription path. Denoising stays off for transcription.
+The equalizer and background-noise check is in `docs/checks/eq_noise_check.txt` and `docs/checks/eq_noise_check_0db.txt`. The high-pass stays out of the default transcription path. Denoising stays off for transcription.
 
 Paper decisions, including the papers left for later and the papers left out, are in `docs/PAPERS.md` and `docs/PLAN.md`.
 

@@ -14,9 +14,10 @@ This note is the map. The files themselves carry the step comments.
 ## Picture
 
 1. `cwlib/face.py` decodes frames at 25 fps, finds faces, links them into tracks, and crops the mouth. `cwlib/frames.py` keeps that decode so the review window can read the same frames again.
-2. Face tracking stays in frame order. Each frame is linked to the face found on the frame before it.
-3. `cwlib/vsr.py` reads English lips. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
-4. `cwlib/fusion.py` chooses sound or lips for each quality stretch. `cwlib/choose.py` may suggest a word both sources proposed.
+2. Face tracking stays in frame order. Each frame is linked to the face found on the frame before it. When the whole-picture search finds no face, or only a face narrower than 50 px, YuNet finds the face and MediaPipe reads the landmarks inside a crop around it.
+3. Lip reading uses only the frames where the face was seen. A face narrower than 32 px is left unread. The command line and the review window both lip-read the face linked to the main voice when that link can be made.
+4. `cwlib/vsr.py` reads English lips. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
+5. `cwlib/fusion.py` chooses sound or lips for each quality stretch. `cwlib/choose.py` may suggest a word both sources proposed.
 
 ## Review window
 

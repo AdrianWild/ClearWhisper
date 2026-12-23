@@ -24,6 +24,12 @@ ROOT = Path(__file__).resolve().parent.parent
 FPS = 25.0
 LANDMARKER = ROOT / "models" / "mediapipe" / "face_landmarker.task"
 MEAN_FACE = ROOT / "models" / "auto_avsr" / "20words_mean_face.npy"
+YUNET = ROOT / "models" / "yunet" / "face_detection_yunet_2023mar.onnx"
+# Below this face width the local lip-reading check produced unrelated words.
+READ_FACE_PX = 32
+# MediaPipe shrinks the whole frame to 128 px. A face narrower than this is
+# searched again inside a crop, where it fills more of the detector input.
+CROP_SEARCH_PX = 50
 
 # FaceMesh indices
 EYE_IMG_LEFT = [33, 133, 160, 159, 158, 144, 145, 153]
@@ -121,6 +127,117 @@ class FaceTracker:
             self.landmarker.close()
 
 
+def _points_from_landmarks(landmarks, width: int, height: int):
+    """Turn one MediaPipe face into the alignment points, mouth opening, box, and mesh."""
+    points = np.array([[landmark.x * width, landmark.y * height] for landmark in landmarks])
+    alignment = np.stack([points[EYE_IMG_LEFT].mean(0), points[EYE_IMG_RIGHT].mean(0),
+                          points[NOSE].mean(0), points[MOUTH].mean(0)])
+    face_height = np.linalg.norm(points[FOREHEAD] - points[CHIN]) + 1e-6
+    mouth_opening = np.linalg.norm(points[LIP_UPPER_INNER] - points[LIP_LOWER_INNER]) / face_height
+    box = (points[:, 0].min(), points[:, 1].min(), points[:, 0].max(), points[:, 1].max())
+    return alignment, mouth_opening, box, points
+
+
+class CropFaceFinder:
+    """Find a small face with YuNet, then read its landmarks inside a crop.
+
+    MediaPipe shrinks the whole picture before it looks for a face. A face that
+    is a small part of a wide shot is often missed. Cropping around the face
+    makes it a larger share of the picture the landmarker sees.
+    """
+
+    def __init__(self):
+        self.detector = None
+        self.landmarker = None
+        self.mp = None
+        if not YUNET.exists():
+            return
+        import cv2
+        import mediapipe as mp
+        from mediapipe.tasks.python import BaseOptions, vision
+
+        self.cv2 = cv2
+        self.mp = mp
+        self.detector = cv2.FaceDetectorYN.create(str(YUNET), "", (320, 320), 0.6, 0.3, 20)
+        opts = vision.FaceLandmarkerOptions(
+            base_options=BaseOptions(model_asset_path=str(LANDMARKER)),
+            running_mode=vision.RunningMode.IMAGE, num_faces=1,
+            min_face_detection_confidence=0.4, min_face_presence_confidence=0.4)
+        with quiet_native_stderr():
+            self.landmarker = vision.FaceLandmarker.create_from_options(opts)
+
+    def faces(self, rgb: np.ndarray):
+        """Detections in whole-picture pixels. Empty when the small-face model is missing."""
+        if self.detector is None or self.landmarker is None:
+            return []
+        height, width = rgb.shape[:2]
+        self.detector.setInputSize((width, height))
+        bgr = self.cv2.cvtColor(rgb, self.cv2.COLOR_RGB2BGR)
+        _, found = self.detector.detect(bgr)
+        if found is None:
+            return []
+        detections = []
+        for row in found:
+            x, y, w, h = [float(v) for v in row[:4]]
+            # Keep the head and shoulders. A tight crop loses the face the landmarker expects.
+            margin_x, margin_y = 0.8 * w, 0.7 * h
+            x0 = max(0, int(x - margin_x))
+            y0 = max(0, int(y - margin_y))
+            x1 = min(width, int(x + w + margin_x))
+            y1 = min(height, int(y + h + margin_y + 0.4 * h))
+            if x1 - x0 < 48 or y1 - y0 < 48:
+                continue
+            crop = np.ascontiguousarray(rgb[y0:y1, x0:x1])
+            image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=crop)
+            result = self.landmarker.detect(image)
+            if not result.face_landmarks:
+                continue
+            alignment, mouth_opening, box, points = _points_from_landmarks(
+                result.face_landmarks[0], crop.shape[1], crop.shape[0])
+            shift = np.array([x0, y0], dtype=float)
+            detections.append((
+                alignment + shift,
+                mouth_opening,
+                (box[0] + x0, box[1] + y0, box[2] + x0, box[3] + y0),
+                points + shift,
+            ))
+        return detections
+
+    def close(self):
+        if self.landmarker is not None:
+            with quiet_native_stderr():
+                self.landmarker.close()
+            self.landmarker = None
+
+
+def _face_width(detection) -> float:
+    box = detection[2]
+    return float(box[2] - box[0])
+
+
+def _overlaps(detection, others) -> bool:
+    """True when this face centre already sits inside another detection."""
+    box = detection[2]
+    cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+    for other in others:
+        ob = other[2]
+        if ob[0] <= cx <= ob[2] and ob[1] <= cy <= ob[3]:
+            return True
+    return False
+
+
+def detect_faces(tracker: FaceTracker, rgb: np.ndarray, time_s: float, crops: CropFaceFinder | None = None):
+    """Full-frame landmarks, plus a crop search when the faces found are missing or small."""
+    detections = tracker.faces(rgb, time_s)
+    wide_enough = detections and max(_face_width(item) for item in detections) >= CROP_SEARCH_PX
+    if crops is None or wide_enough:
+        return detections
+    for detection in crops.faces(rgb):
+        if not _overlaps(detection, detections):
+            detections.append(detection)
+    return detections
+
+
 def assign_detections(tracks: list[Track], detections, frame_index: int, fps: float = FPS, keep_mesh: bool = False):
     """Link one frame's detections (from FaceTracker.faces) to tracks, starting new
     tracks as needed. Returns the tracks that were updated, in detection order.
@@ -154,16 +271,114 @@ def assign_detections(tracks: list[Track], detections, frame_index: int, fps: fl
     return updated
 
 
+def face_width(track: Track) -> float:
+    """Median face width of one track, in pixels."""
+    if not track.boxes:
+        return 0.0
+    return float(np.median([box[2] - box[0] for box in track.boxes]))
+
+
+def seen_stretches(track: Track, min_frames: int = 10) -> list[tuple[int, int]]:
+    """Index ranges into the track arrays for consecutive frames the face was seen.
+
+    A missing frame ends the stretch. The gap is not filled in for lip reading.
+    """
+    stretches = []
+    start = 0
+    frames = track.frames
+    for index in range(1, len(frames) + 1):
+        if index == len(frames) or frames[index] != frames[index - 1] + 1:
+            if index - start >= min_frames:
+                stretches.append((start, index))
+            start = index
+    return stretches
+
+
+def _track_place(track: Track):
+    """Average centre and width of one track."""
+    boxes = np.array(track.boxes)
+    center_x = (boxes[:, 0] + boxes[:, 2]).mean() / 2
+    center_y = (boxes[:, 1] + boxes[:, 3]).mean() / 2
+    width = (boxes[:, 2] - boxes[:, 0]).mean()
+    return center_x, center_y, width
+
+
+def join_broken_tracks(tracks: list[Track], min_track: int = 8) -> list[Track]:
+    """Join pieces of one person into one track.
+
+    The tracker starts a new track when a face is lost for more than a second
+    or jumps. Pieces that never share a frame, and sit in about the same place
+    at about the same size, are treated as that same person. Tracks shorter
+    than `min_track` frames stay as they are.
+    """
+    listed = sorted((track for track in tracks if len(track.frames) >= min_track),
+                    key=lambda track: -len(track.frames))
+    short = [track for track in tracks if len(track.frames) < min_track]
+    groups: list[list[Track]] = []
+    claimed: set[int] = set()
+    for seed in listed:
+        if seed.id in claimed:
+            continue
+        group = [seed]
+        claimed.add(seed.id)
+        used_frames = set(seed.frames)
+        seed_x, seed_y, seed_width = _track_place(seed)
+        for track in listed:
+            if track.id in claimed:
+                continue
+            center_x, center_y, width = _track_place(track)
+            # A small face can move more than its own width between the frames
+            # where the landmarker finds it. 1.5 widths still keeps two people apart.
+            same_place = np.hypot(center_x - seed_x, center_y - seed_y) < 1.5 * max(seed_width, width)
+            similar_size = 0.5 < width / max(seed_width, 1e-6) < 2.0
+            if used_frames.isdisjoint(track.frames) and same_place and similar_size:
+                group.append(track)
+                claimed.add(track.id)
+                used_frames.update(track.frames)
+        groups.append(group)
+
+    joined = []
+    for group in groups:
+        keeper = max(group, key=lambda track: len(track.frames))
+        if len(group) == 1:
+            joined.append(keeper)
+            continue
+        one = Track(id=keeper.id)
+        seen = set()
+        order = sorted(
+            (frame, piece_index, point_index)
+            for piece_index, track in enumerate(group)
+            for point_index, frame in enumerate(track.frames)
+        )
+        for frame, piece_index, point_index in order:
+            if frame in seen:
+                continue
+            seen.add(frame)
+            piece = group[piece_index]
+            one.frames.append(frame)
+            one.points4.append(piece.points4[point_index])
+            one.mouth_open.append(piece.mouth_open[point_index])
+            one.boxes.append(piece.boxes[point_index])
+            if point_index < len(piece.mesh):
+                one.mesh.append(piece.mesh[point_index])
+        joined.append(one)
+    return joined + short
+
+
 def track_faces(path, max_faces: int = 4, fps: float = FPS):
     """Return (tracks, n_frames, frames) where frames is the list of 25 fps RGB frames."""
     tracker = FaceTracker(max_faces)
+    crops = CropFaceFinder()
     tracks: list[Track] = []
     frames = []
-    for i, (t, rgb) in enumerate(read_frames(path, fps)):
-        frames.append(rgb)
-        assign_detections(tracks, tracker.faces(rgb, t), i, fps)
-    tracker.close()
-    return tracks, len(frames), frames
+    try:
+        for i, (t, rgb) in enumerate(read_frames(path, fps)):
+            frames.append(rgb)
+            assign_detections(tracks, detect_faces(tracker, rgb, t, crops), i, fps)
+    finally:
+        tracker.close()
+        crops.close()
+    return join_broken_tracks(tracks), len(frames), frames
 
 
 def main_track(tracks: list[Track], n_frames: int):

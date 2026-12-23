@@ -1,5 +1,5 @@
 model: small   data: data/synthetic
-calibration fitted on 766 words: a=0.701 b=0.222  -> calibration.small.synthetic.json
+calibration fitted on 766 words: a=0.701 b=0.222  -> docs/checks/calibration.small.synthetic.json
 
 Held-out half (not used for fitting):
   condition           WER  words   right  stated  ECE raw  ECE cal

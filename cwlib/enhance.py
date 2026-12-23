@@ -1,6 +1,6 @@
 """Optional noise removal before recognition (Phase 3 experiment).
 
-Research (docs/research_notes/avsr_and_enhancement.md) found denoising often makes
+Research (docs/notes/research/avsr_and_enhancement.md) found denoising often makes
 Whisper-style recognisers worse, because it leaves artefacts the recogniser was
 never trained on; mixing some of the original back in is a reported fix. These
 methods exist so that can be measured on our data (tools/eval_enhancement.py).

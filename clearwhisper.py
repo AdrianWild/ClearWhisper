@@ -121,8 +121,9 @@ def main() -> int:
         """Find faces once. Separation, lip reading, and speaker links reuse this pass."""
         nonlocal tracked
         if tracked is None:
-            from cwlib.face import track_faces
-            tracked = track_faces(src)
+            from cwlib.face import join_broken_tracks, track_faces
+            tracks, n, frames = track_faces(src)
+            tracked = (join_broken_tracks(tracks), n, frames)
         return tracked
 
     if has_audio:
@@ -176,9 +177,11 @@ def main() -> int:
         want_lips = False
     if want_lips:
         lip_words, linfo = lip_path(src, models, language="zh" if spoken == "zh" else "en",
-                                    tracked=tracked_faces())
+                                    tracked=tracked_faces(), audio=audio, words=audio_words)
         log(f"lips: {len(lip_words)} words (face found in {linfo['coverage']:.0%} of frames, "
             f"{linfo['faces']} face track(s))", args.quiet)
+        if linfo.get("skipped"):
+            log("note: " + linfo["skipped"], args.quiet)
 
     if spoken == "zh" and audio_words:
         # Keep the sound transcript. Chinese lip words are written beside it only

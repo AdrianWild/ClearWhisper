@@ -29,6 +29,7 @@ def test_selection_covers_only_where_the_face_is(tmp_path):
     s.select([0])
     sel = s._selection()
     assert sel["segments"] == [(0, 100)]
+    assert sel["lip_segments"] == [(0, 100)]
     assert not np.isnan(sel["quads"][50]).any() and np.isnan(sel["quads"][150]).all()
     q = sel["quads"][50]  # the patch outline surrounds the mouth point
     assert q[:, 0].min() < 120 < q[:, 0].max() and q[:, 1].min() < 150 < q[:, 1].max()
@@ -39,6 +40,7 @@ def test_two_pieces_of_one_person_and_gap_bridging(tmp_path):
     s.select([0, 1, 2])
     sel = s._selection()
     assert sel["segments"] == [(0, 130)]              # 10-frame gap bridged, 5-frame piece too short
+    assert sel["lip_segments"] == [(0, 60), (70, 130)]  # lip reading does not fill the gap
     assert sel["owner"][65] == -1 and not np.isnan(sel["pts"][65]).any()
     assert np.isnan(sel["pts"][182]).all()
 
@@ -200,5 +202,35 @@ def test_small_faces_are_flagged_and_focus_area_is_checked(tmp_path):
     faces = {f["id"]: f for f in s.faces_payload()["faces"]}
     assert faces[0]["small"] is False and faces[0]["width"] == 80
     assert faces[1]["small"] is True and faces[1]["width"] == 28
+    s.select([1])
+    assert s._selection()["lip_segments"] == []                      # 28 px is too small to lip-read
     with pytest.raises(ValueError):
         s.focus(10, 10, 30, 30)                                      # far too small an area
+
+
+def test_seen_stretches_stop_at_a_missing_frame():
+    from cwlib.face import seen_stretches
+
+    frames = list(range(0, 20)) + list(range(21, 40))
+    track = Track(id=0, frames=frames, points4=[BASE.copy() for _ in frames],
+                  mouth_open=[0.02] * len(frames), boxes=[(80, 80, 160, 170)] * len(frames))
+    assert seen_stretches(track) == [(0, 20), (20, 39)]
+
+
+def test_join_broken_tracks_keeps_two_people_apart():
+    from cwlib.face import join_broken_tracks
+
+    first = Track(id=0, frames=list(range(0, 40)), points4=[BASE.copy() for _ in range(40)],
+                  mouth_open=[0.02] * 40, boxes=[(80, 80, 160, 170)] * 40)
+    second = Track(id=1, frames=list(range(50, 100)), points4=[BASE.copy() for _ in range(50)],
+                   mouth_open=[0.02] * 50, boxes=[(82, 80, 162, 170)] * 50)
+    other = Track(id=2, frames=list(range(0, 80)), points4=[BASE.copy() for _ in range(80)],
+                  mouth_open=[0.02] * 80, boxes=[(220, 80, 300, 170)] * 80)
+    joined = join_broken_tracks([first, second, other])
+    assert len(joined) == 2
+    assert max(len(track.frames) for track in joined) == 90
+    moved = Track(id=3, frames=list(range(50, 90)), points4=[BASE.copy() for _ in range(40)],
+                  mouth_open=[0.02] * 40, boxes=[(110, 100, 138, 140)] * 40)  # 28 px, shifted by about one width
+    first_small = Track(id=4, frames=list(range(0, 40)), points4=[BASE.copy() for _ in range(40)],
+                        mouth_open=[0.02] * 40, boxes=[(80, 80, 108, 120)] * 40)
+    assert len(join_broken_tracks([first_small, moved])) == 1

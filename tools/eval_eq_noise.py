@@ -14,7 +14,7 @@ It reports words wrong, and SI-SDR against the clean speech as the listening
 score. Higher SI-SDR is closer to the clean clip.
 
     .venv/bin/python tools/eval_eq_noise.py
-    .venv/bin/python tools/eval_eq_noise.py --snr 0 --report docs/eq_noise_check_0db.txt
+    .venv/bin/python tools/eval_eq_noise.py --snr 0 --report docs/checks/eq_noise_check_0db.txt
 """
 from __future__ import annotations
 
@@ -34,7 +34,7 @@ from tools.eval_confidence import align_correct  # noqa: E402
 
 SPEECH_DIR = ROOT / "data" / "raw" / "librispeech" / "LibriSpeech" / "test-clean"
 NOISE_DIR = ROOT / "data" / "raw" / "eq_noise"
-REPORT = ROOT / "docs" / "eq_noise_check.txt"
+REPORT = ROOT / "docs" / "checks" / "eq_noise_check.txt"
 
 NOISES = {
     "STRAFFIC": "street traffic",
