@@ -13,7 +13,7 @@ The longer record of the review-window changes, the section lengths, and the thr
 
 ## What the review window looks like
 
-The header order is Open file, Language, then Advanced. A chosen face plays enlarged in the corner on the same side of the picture. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
+The header order is Open file, Language, then Advanced. A chosen face plays enlarged in a corner of the picture. A face near the middle stays in that corner. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
 
 ![English close-up. The face mesh is on the speaker, the chosen face is enlarged, and the words sit above the spectrogram.](docs/images/review-closeup.png)
 

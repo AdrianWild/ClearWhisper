@@ -4,7 +4,7 @@ This note records the review-window and language work added after the Mac measur
 
 ## Review window
 
-The header order is **Open file**, **Language**, then **Advanced**. The language menu is grouped: Detect automatically, English, the languages already on the shipped model, Korean and Japanese, Manipuri, Tibetan, the languages near Tibet, and the Mongolian languages.
+The header order is **Open file**, **Language**, then **Advanced**. The enlarged face stays in one corner. A face near the middle of the picture used to flip that view from the left corner to the right corner as the tracked centre crossed the halfway line. The language menu is grouped: Detect automatically, English, the languages already on the shipped model, Korean and Japanese, Manipuri, Tibetan, the languages near Tibet, and the Mongolian languages.
 
 The play button follows the video. After a file is paused and another file is opened, the button returns to play.
 

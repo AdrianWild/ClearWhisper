@@ -208,8 +208,8 @@ dialog::backdrop { background: #000a; }
         <button id="addBtn" title="For a face the tracker still can't find: click here, then click its mouth in the picture">+ Add a face by hand</button>
       </div>
       <p class="hint" style="margin-top:8px">Click a face (here or in the picture) to choose whose lips to read.
-        Shift-click adds another piece of the same person, or a second face. The chosen face plays enlarged in the
-        corner on the same side of the picture. Small or distant face not found? Use Focus on an area.</p>
+        Shift-click adds another piece of the same person, or a second face. The chosen face plays enlarged in a
+        corner of the picture, and a face near the middle stays in that corner. Small or distant face not found? Use Focus on an area.</p>
     </section>
     <section>
       <div class="row">
@@ -379,6 +379,7 @@ async function poll() {
     $("stage").textContent = "Lost contact with ClearWhisper. Is it still running?"; $("stage").className = "err";
   } finally { polling = false; }
 }
+const faceViewSide = new Map();
 function resetFor(st) {
   S.file = st.file; S.rev = {}; S.faces = null; S.meshes = {}; S.sel = null; S.spec = null;
   S.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false };
@@ -390,6 +391,7 @@ function resetFor(st) {
   if (vizHist) vizHist.fill(0);
   $("crop").removeAttribute("src");
   $("faceViewsL").textContent = ""; $("faceViewsR").textContent = "";
+  faceViewSide.clear();
   S.dirty = true;
 }
 setInterval(() => poll(), 700);
@@ -806,6 +808,18 @@ overlay.addEventListener("pointerup", e => {
 overlay.addEventListener("pointercancel", () => { if (S.drag) { const f = S.drag.focus; S.drag = null; S.focusRect = null; S.dirty = true; if (!f) loadSelection(); } });
 
 const faceViewNodes = new Map();
+function facePreviewSide(id, cx, fw) {
+  // A face near the middle used to flip the enlarged view from one corner to the other
+  // whenever the tracked centre crossed the halfway line. Keep the corner until the
+  // face is clearly on the other side.
+  const mid = fw / 2, slack = fw * 0.08, prev = faceViewSide.get(id);
+  let side = prev;
+  if (prev === "L") side = cx > mid + slack ? "R" : "L";
+  else if (prev === "R") side = cx < mid - slack ? "L" : "R";
+  else side = cx < mid ? "L" : "R";
+  faceViewSide.set(id, side);
+  return side;
+}
 function placeFaceViews() {
   const wrap = $("stageWrap"), left = parseFloat(overlay.style.left) || 0, top = parseFloat(overlay.style.top) || 0;
   const w = overlay.clientWidth, h = overlay.clientHeight;
@@ -903,7 +917,7 @@ function updateFaceViews(f) {
     const box = faceBoxAt(id, f);
     if (!box) continue;
     const cx = (box[0] + box[2]) / 2;
-    (cx < fw / 2 ? left : right).push({ id, box });
+    (facePreviewSide(id, cx, fw) === "L" ? left : right).push({ id, box });
     seen.add(id);
   }
   const place = (host, items) => {
