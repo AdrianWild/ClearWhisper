@@ -71,7 +71,7 @@ Automatic detection uses the shipped Whisper model, so it will not choose Manipu
 
 Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong.
 
-The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summary is `docs/checks/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The README keeps the language list, the grouped menu, and the model notes. The score table is not repeated there.
+The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summary is `docs/checks/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The language list, the grouped menu, and the model notes are in `docs/SUPPORTED_LANGUAGES.md`. The score table is not repeated in the README.
 
 ## Background music and a noise reference
 

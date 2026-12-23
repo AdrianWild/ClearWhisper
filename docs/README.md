@@ -10,6 +10,7 @@ The program notes live here. Measurement files are in `checks/`. Research notes 
 - `PAPERS.md` — papers that shipped, papers left for later, and papers left out
 - `DATA_SOURCES.md` — footage and how to obtain it
 - `FOOTAGE_AND_WEIGHTS.md` — which clips and weight files were used
+- `SUPPORTED_LANGUAGES.md` — language codes, the grouped menu, and the model notes
 - `LANGUAGE_PACKS.md` — language-pack scores
 
 ## Folders

@@ -4,7 +4,7 @@ English and the other original packs stay on the Whisper small model already
 in the program. Korean and Japanese use that same model with the language set.
 The other languages added here use a separate model, downloaded the first time
 that language is chosen. A language with no public continuous recognizer is
-listed in README.md and is not offered in the menu.
+listed in docs/SUPPORTED_LANGUAGES.md and is not offered in the menu.
 """
 from __future__ import annotations
 
