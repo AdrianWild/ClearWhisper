@@ -7,9 +7,9 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Sound first.** Whisper (faster-whisper) transcribes the audio. English word times are refined by forced alignment. A noise-aware model turns raw scores into percentages.
 - **Lips when the sound fails.** Where the sound is missing or poor, the speaker's mouth is tracked and lip-read (Auto-AVSR), and the two sources are combined word by word.
 - **Says how sure it is.** A quality file marks good, poor, no-speech, and no-audio stretches, and flags places where sound and lips confidently disagree.
-- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run. The codes, the grouped menu, and the seven-language scores are in Supported languages and Language packs below.
+- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run. The codes, the grouped menu, and the model notes are in Supported languages below. The seven-language scores are in `docs/LANGUAGE_PACKS.md`.
 
-The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. The language list and the language-pack scores stay in this README. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`.
+The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. The language list stays in this README. The language-pack scores are in `docs/LANGUAGE_PACKS.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`.
 
 ## What the review window looks like
 
@@ -176,34 +176,7 @@ Lip reading runs for English and Chinese. Read lips stays off for every other la
 
 Manipuri is written in Meitei Mayek. Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer that this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic, because no Chakhar checkpoint could be run. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong. The Dzongkha checkpoint that returned only blank output is not used.
 
-## Language packs
-
-The scores below are the check of those seven languages. Lip reading was off.
-
-The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/french_pack_check.txt`.
-
-The later check scored the same 40 sentence IDs in each language. Those clips are read speech. The check ran on Linux with one CPU thread, and the language was set to the clip language. Words wrong keeps the letters of that language. Chinese is scored by character, after Traditional characters are converted to Simplified, because Whisper often wrote Traditional characters and the FLEURS reference is Simplified. A digit and a spoken number are counted as different words. Summary: `docs/language_pack_check.txt`.
-
-| Language | Score | Clips at or under 10% | What the check showed |
-|---|---|---|---|
-| English | 5.4% words wrong (46 of 852) | 31 of 40 | Close to the Spanish score on the same sentences. |
-| Spanish | 5.5% words wrong (57 of 1030) | 33 of 40 | Most clips stayed close to the reference. |
-| Russian | 8.9% words wrong (71 of 801) | 26 of 40 | Names and a few endings were the usual misses. |
-| Chinese | 9.0% characters wrong (137 of 1525) | 22 of 40 | Before the Simplified conversion the same clips were 23.4% characters wrong. |
-| French | 20.1% words wrong (206 of 1026) | 11 of 40 | Higher than English, Spanish, Russian, and Chinese on these sentences. |
-| Arabic | 35.3% words wrong (269 of 762) | 3 of 40 | One clip came back as `اوووووووووو` and missed all 33 words. The middle clip was 33.3%. |
-| Hindi | 56.4% words wrong (582 of 1032) | 0 of 40 | No clip was at or under 10%. On the worst clips the output stayed in Devanagari and was not the spoken sentence. |
-
-These percentages are the FLEURS read-speech check. FLEURS is read speech, one speaker, short sentences. Hindi on this model is not ready to sell as a pack. Arabic needs a closer look before it is sold. The other Indian languages were not scored here. FLEURS has no Indian English test split, so Indian English was not scored. Korean, Japanese, and the other added languages were not part of that 40-sentence table.
-
-```sh
-.venv/bin/python clearwhisper.py talk.wav --language es --lips off
-.venv/bin/python clearwhisper_ui.py talk.wav --language hi
-.venv/bin/python clearwhisper.py talk.wav --language ko --lips off
-.venv/bin/python clearwhisper.py talk.wav --language mni --lips off
-```
-
-On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`. The command for the seven-language check is `tools/eval_language.py --all`. The first French check is `tools/eval_french.py`.
+The seven-language FLEURS scores, including French, Arabic, and Hindi, are in `docs/LANGUAGE_PACKS.md`. Korean, Japanese, and the other added languages were not part of that 40-sentence table.
 
 ## Background music, noise, and the equalizer
 
