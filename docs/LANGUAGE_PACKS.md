@@ -1,6 +1,6 @@
 # Language packs
 
-The scores below are the check of English, Spanish, Russian, Chinese, French, Arabic, and Hindi. Lip reading was off. The language list, the grouped menu, and the model notes stay in the README.
+The scores below are the check of English, Spanish, Russian, Chinese, French, Arabic, and Hindi. Lip reading was off. The language list, the grouped menu, and the model notes are in the README.
 
 The first French check scored French's own first 40 FLEURS sentences: 25.0% words wrong. That table is `docs/french_pack_check.txt`.
 
