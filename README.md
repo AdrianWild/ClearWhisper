@@ -9,7 +9,7 @@ Turns a video or a sound-only file into a transcript plus a separate per-word st
 - **Says how sure it is.** A quality file marks good, poor, no-speech, and no-audio stretches, and flags places where sound and lips confidently disagree.
 - **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run. The codes, the grouped menu, and the model notes are in Supported languages below.
 
-The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`.
+The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. How to read the code: `docs/CODE.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`.
 
 ## What the review window looks like
 

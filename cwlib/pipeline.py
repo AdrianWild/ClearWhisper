@@ -26,6 +26,7 @@ def _picture_streams(container) -> list:
 
 
 def has_video_stream(path) -> bool:
+    """True when the file has a real picture. Cover art in a sound file does not count."""
     import av
 
     with av.open(str(path)) as c:
@@ -33,6 +34,7 @@ def has_video_stream(path) -> bool:
 
 
 def video_duration(path) -> float:
+    """Length of the picture in seconds, or 0 when the container does not say."""
     import av
 
     with av.open(str(path)) as c:
@@ -44,47 +46,56 @@ def video_duration(path) -> float:
 
 @dataclass
 class Models:
+    """Models loaded once and reused. Each method loads its model on the first call."""
+
     whisper_size: str = "small"
     device: str = "cpu"
     compute_type: str = "int8"
     _cache: dict = field(default_factory=dict)
 
     def whisper(self):
+        """The shipped faster-whisper model."""
         if "whisper" not in self._cache:
             self._cache["whisper"] = load_model(self.whisper_size, self.device, self.compute_type)
         return self._cache["whisper"]
 
     def specialist(self):
+        """Models for languages the shipped Whisper model does not cover."""
         if "specialist" not in self._cache:
             from .specialist import Specialist
             self._cache["specialist"] = Specialist()
         return self._cache["specialist"]
 
     def audio_conf(self):
+        """Fitted English sound-confidence model, or None when the file is missing."""
         if "aconf" not in self._cache:
             p = ROOT / "models" / f"confidence_{self.whisper_size}.json"
             self._cache["aconf"] = ConfidenceModel.load(p) if p.exists() else None
         return self._cache["aconf"]
 
     def aligner(self):
+        """English forced aligner used to refine Whisper word times."""
         if "aligner" not in self._cache:
             from .align import Aligner
             self._cache["aligner"] = Aligner()
         return self._cache["aligner"]
 
     def lip_reader(self):
+        """English Auto-AVSR lip reader."""
         if "lips" not in self._cache:
             from .vsr import LipReader
             self._cache["lips"] = LipReader()
         return self._cache["lips"]
 
     def zh_lip_reader(self):
+        """Chinese lip reader, run in its own process."""
         if "lips_zh" not in self._cache:
             from .vsr_zh import ZhLipReader
             self._cache["lips_zh"] = ZhLipReader()
         return self._cache["lips_zh"]
 
     def lip_conf(self):
+        """Fitted English lip-confidence model, or None when the file is missing."""
         if "lconf" not in self._cache:
             from .vsr import VSR_FEATURES
             p = ROOT / "models" / "confidence_vsr.json"
@@ -113,30 +124,33 @@ def audio_path(path, models: Models, language: str | None = None, align: bool = 
             models.whisper(), audio, whisper_code(language), progress=lambda f: note(0.70 * f))
         if chosen is not None:
             info.language = chosen.code
-    raw = [w for s in segs for w in s["words"]]
-    cm = models.audio_conf()
+    raw_words = [word for segment in segs for word in segment["words"]]
+    confidence_model = models.audio_conf()
     # The fitted confidence file was trained on English clips. Other languages
     # keep Whisper's own word probability until that language has its own file.
-    use_fitted = cm is not None and raw and info.language == "en"
-    probs = cm.predict(word_features(segs, audio)) if use_fitted else [w["probability"] for w in raw]
+    use_fitted = confidence_model is not None and raw_words and info.language == "en"
+    probabilities = (confidence_model.predict(word_features(segs, audio)) if use_fitted
+                     else [word["probability"] for word in raw_words])
     regions = assess(audio, len(audio) / SR,
-                     [{"start": w["start"], "end": w["end"], "conf": float(q)} for w, q in zip(raw, probs)])
+                     [{"start": word["start"], "end": word["end"], "conf": float(probability)}
+                      for word, probability in zip(raw_words, probabilities)])
     note(0.75)
     aligned = False
-    if align and info.language == "en" and raw:
+    if align and info.language == "en" and raw_words:
         try:
             segs = models.aligner().align(audio, segs, progress=lambda f: note(0.75 + 0.15 * f))
             aligned = True
         except ImportError:
             pass
-    words, k = [], 0
-    for si, s in enumerate(segs):
-        for w in s["words"]:
-            words.append({"word": w["word"], "start": float(w["start"]), "end": float(w["end"]),
-                          "confidence": float(probs[k]), "confidence_raw": float(w["probability"]),
-                          "source": "audio", "segment": si,
-                          "aligned": bool(w.get("aligned", False)) if aligned else False})
-            k += 1
+    words, word_index = [], 0
+    for segment_index, segment in enumerate(segs):
+        for word in segment["words"]:
+            words.append({"word": word["word"], "start": float(word["start"]), "end": float(word["end"]),
+                          "confidence": float(probabilities[word_index]),
+                          "confidence_raw": float(word["probability"]),
+                          "source": "audio", "segment": segment_index,
+                          "aligned": bool(word.get("aligned", False)) if aligned else False})
+            word_index += 1
     if info.language == "en" and words:
         from .nbest import add_audio_alternates
         add_audio_alternates(models.whisper(), audio, segs, words, "en",
@@ -155,27 +169,29 @@ def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | No
     from .face import main_track, mouth_crops, speaking_score, track_faces
     from .vsr import lip_read_track, vsr_word_features
 
-    tracks, n, frames = track_faces(path)
-    m = main_track(tracks, n)
-    info = {"frames": n, "faces": len(tracks), "coverage": (len(m.frames) / n) if m and n else 0.0}
-    if m is None or info["coverage"] < min_coverage:
+    tracks, frame_count, frames = track_faces(path)
+    main_face = main_track(tracks, frame_count)
+    info = {"frames": frame_count, "faces": len(tracks),
+            "coverage": (len(main_face.frames) / frame_count) if main_face and frame_count else 0.0}
+    if main_face is None or info["coverage"] < min_coverage:
         return [], info
-    crops = mouth_crops(frames, m)
-    motion = speaking_score(m, n)
+    crops = mouth_crops(frames, main_face)
+    motion = speaking_score(main_face, frame_count)
     chinese = language == "zh"
     reader = models.zh_lip_reader() if chinese else models.lip_reader()
     words = lip_read_track(reader, crops, motion)
-    seen = np.zeros(n, dtype=bool)
-    seen[np.array(m.frames)] = True
-    cm = None if chinese else models.lip_conf()
-    feats = vsr_word_features(words, seen, motion)
-    probs = cm.predict(feats) if (cm and words) else [w["p_dec_mean"] for w in words]
+    seen = np.zeros(frame_count, dtype=bool)
+    seen[np.array(main_face.frames)] = True
+    lip_confidence = None if chinese else models.lip_conf()
+    features = vsr_word_features(words, seen, motion)
+    probabilities = (lip_confidence.predict(features) if (lip_confidence and words)
+                     else [word["p_dec_mean"] for word in words])
     out = []
-    for w, q in zip(words, probs):
-        rec = {"word": w["word"], "start": float(w["start"]), "end": float(w["end"]),
-               "confidence": float(q), "confidence_raw": float(w["p_dec_mean"]), "source": "lips",
-               "face_track": m.id}
-        if w.get("alternates"):
-            rec["alternates"] = w["alternates"]
-        out.append(rec)
+    for word, probability in zip(words, probabilities):
+        record = {"word": word["word"], "start": float(word["start"]), "end": float(word["end"]),
+                  "confidence": float(probability), "confidence_raw": float(word["p_dec_mean"]),
+                  "source": "lips", "face_track": main_face.id}
+        if word.get("alternates"):
+            record["alternates"] = word["alternates"]
+        out.append(record)
     return out, info

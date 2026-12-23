@@ -38,10 +38,12 @@ def _line(cue: list[dict]) -> str:
 
 
 def write_txt(path: Path, words: list[dict]):
+    """Plain transcript, one pause-separated phrase per line."""
     path.write_text("".join(_line(c) + "\n" for c in cues(words)))
 
 
 def write_words(path: Path, words: list[dict]):
+    """One JSON object per word. Confidence values are written as percentages."""
     keys = ["word", "start", "end", "confidence", "confidence_audio", "confidence_lips", "confidence_raw",
             "source", "speaker", "face_track", "segment", "aligned", "replaced_audio",
             "original", "confidence_original", "suggested", "alternates"]
@@ -60,6 +62,7 @@ def write_words(path: Path, words: list[dict]):
 
 
 def write_quality(path: Path, regions: list[dict], mismatches: list[dict]):
+    """Quality stretches, then mismatch records, one JSON object per line."""
     with path.open("w") as f:
         for r in regions:
             f.write(json.dumps(dict(r, type="quality")) + "\n")
@@ -85,6 +88,7 @@ def write_vtt(path: Path, words: list[dict]):
 
 
 def write_srt(path: Path, words: list[dict]):
+    """SubRip subtitles, one cue per pause-separated phrase."""
     lines = []
     for k, c in enumerate(cues(words), 1):
         lines += [str(k), f"{_ts(c[0]['start'], ',')} --> {_ts(c[-1]['end'], ',')}", _line(c), ""]
@@ -104,6 +108,7 @@ WRITERS = {"txt": ".txt", "jsonl": ".words.jsonl", "quality": ".quality.jsonl",
 
 
 def write_all(out_dir: Path, stem: str, formats: list[str], words, regions, mismatches) -> list[Path]:
+    """Write each requested format next to the input name and return the paths."""
     paths = []
     for fmt in formats:
         p = out_dir / f"{stem}{WRITERS[fmt]}"

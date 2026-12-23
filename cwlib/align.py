@@ -29,6 +29,8 @@ END_PAD = 0.04
 
 
 class Aligner:
+    """English wav2vec2 model that re-times Whisper words against the sound."""
+
     def __init__(self, device: str | None = None):
         import torch
         from transformers import Wav2Vec2ForCTC, Wav2Vec2Processor
@@ -48,6 +50,7 @@ class Aligner:
         self.vocab = vocab
 
     def emissions(self, audio: np.ndarray) -> np.ndarray:
+        """Log probabilities for each 20 ms frame and each character."""
         torch = self.torch
         x = self.processor(audio, sampling_rate=SR, return_tensors="pt").input_values.to(self.device)
         with torch.inference_mode():
@@ -55,6 +58,7 @@ class Aligner:
         return torch.log_softmax(logits.float(), dim=-1).cpu().numpy()
 
     def word_tokens(self, word: str) -> list[int] | None:
+        """Character ids for one word, or None when the aligner cannot spell it."""
         w = re.sub(r"[^A-Z']", "", word.upper().replace("’", "'"))
         if not w or any(c not in self.vocab for c in w):
             return None
@@ -70,30 +74,30 @@ class Aligner:
         t1 = min(next_start, seg["end"] + pad, len(audio) / SR)
         if t1 - t0 < 0.1:
             return words
-        em = self.emissions(audio[int(t0 * SR):int(t1 * SR)])
+        log_emissions = self.emissions(audio[int(t0 * SR):int(t1 * SR)])
 
-        toks, owner = [], []  # target sequence with "|" between words
-        for i, w in enumerate(words):
-            t = self.word_tokens(w["word"])
-            if t is None:
+        token_ids, token_to_word = [], []  # target sequence with "|" between words
+        for word_index, word in enumerate(words):
+            letters = self.word_tokens(word["word"])
+            if letters is None:
                 continue
-            if toks:
-                toks.append(self.sep)
-                owner.append(-1)
-            toks += t
-            owner += [i] * len(t)
-        if not toks or len(toks) > len(em):
+            if token_ids:
+                token_ids.append(self.sep)
+                token_to_word.append(-1)
+            token_ids += letters
+            token_to_word += [word_index] * len(letters)
+        if not token_ids or len(token_ids) > len(log_emissions):
             return words
-        path = ctc_viterbi(em, toks, self.blank)
+        path = ctc_viterbi(log_emissions, token_ids, self.blank)
         if path is None:
             return words
 
         spans: dict[int, list[int]] = {}
         for frame, state in path:
             if state % 2 == 1:  # odd states are labels, even are blanks
-                o = owner[state // 2]
-                if o >= 0:
-                    spans.setdefault(o, []).append(frame)
+                word_index = token_to_word[state // 2]
+                if word_index >= 0:
+                    spans.setdefault(word_index, []).append(frame)
         out = [dict(w) for w in words]
         for i, frames in spans.items():
             out[i]["start"] = round(t0 + min(frames) * FRAME_SEC, 3)
@@ -125,6 +129,7 @@ class Aligner:
 
 
 def _widen(words: list[dict]) -> None:
+    """Pad each aligned word by START_PAD and END_PAD, without crossing a neighbour."""
     al = [w for w in words if w.get("aligned")]
     for k, w in enumerate(al):
         lo = al[k - 1]["end"] if k > 0 else 0.0
@@ -152,34 +157,35 @@ def _fill_unaligned(words: list[dict]) -> None:
 def ctc_viterbi(logp: np.ndarray, tokens: list[int], blank: int):
     """Best CTC path. logp: (T, V) log-probs. Returns [(frame, state)] where states
     alternate blank/label: state 2k+1 is tokens[k]. None if no valid path."""
-    T = logp.shape[0]
-    ext = [blank]
-    for t in tokens:
-        ext += [t, blank]
-    S = len(ext)
-    ext = np.array(ext)
-    # allowed skip from s-2 to s: label states whose label differs from the label two back
-    skip = np.zeros(S, dtype=bool)
-    skip[3::2] = ext[3::2] != ext[1:-2:2]
-    NEG = -1e30
-    dp = np.full(S, NEG)
-    dp[0] = logp[0, ext[0]]
-    if S > 1:
-        dp[1] = logp[0, ext[1]]
-    back = np.zeros((T, S), dtype=np.int8)  # 0 stay, 1 from s-1, 2 from s-2
-    for t in range(1, T):
-        stay = dp
-        prev1 = np.concatenate([[NEG], dp[:-1]])
-        prev2 = np.where(skip, np.concatenate([[NEG, NEG], dp[:-2]]), NEG)
-        cand = np.stack([stay, prev1, prev2])
-        choice = np.argmax(cand, axis=0)
-        dp = cand[choice, np.arange(S)] + logp[t, ext]
-        back[t] = choice
-    end = S - 1 if S < 2 or dp[S - 1] >= dp[S - 2] else S - 2
-    if dp[end] < NEG / 2:
+    frame_count = logp.shape[0]
+    # CTC path states alternate blank, label, blank, label, ...
+    states = [blank]
+    for token in tokens:
+        states += [token, blank]
+    state_count = len(states)
+    states = np.array(states)
+    # A label may skip the blank before it only when that label differs from the label two steps back.
+    skip = np.zeros(state_count, dtype=bool)
+    skip[3::2] = states[3::2] != states[1:-2:2]
+    NEGATIVE = -1e30
+    scores = np.full(state_count, NEGATIVE)
+    scores[0] = logp[0, states[0]]
+    if state_count > 1:
+        scores[1] = logp[0, states[1]]
+    backpointers = np.zeros((frame_count, state_count), dtype=np.int8)  # 0 stay, 1 from previous, 2 from two back
+    for frame in range(1, frame_count):
+        stay = scores
+        from_previous = np.concatenate([[NEGATIVE], scores[:-1]])
+        from_two_back = np.where(skip, np.concatenate([[NEGATIVE, NEGATIVE], scores[:-2]]), NEGATIVE)
+        candidates = np.stack([stay, from_previous, from_two_back])
+        choice = np.argmax(candidates, axis=0)
+        scores = candidates[choice, np.arange(state_count)] + logp[frame, states]
+        backpointers[frame] = choice
+    end = state_count - 1 if state_count < 2 or scores[state_count - 1] >= scores[state_count - 2] else state_count - 2
+    if scores[end] < NEGATIVE / 2:
         return None
-    path, s = [], end
-    for t in range(T - 1, -1, -1):
-        path.append((t, s))
-        s -= int(back[t, s])
+    path, state = [], end
+    for frame in range(frame_count - 1, -1, -1):
+        path.append((frame, state))
+        state -= int(backpointers[frame, state])
     return path[::-1]

@@ -29,48 +29,57 @@ SYNC_MIN_WINDOWS = 8
 SYNC_THRESHOLD = 0.05
 
 
-def norm(w: str) -> str:
-    return re.sub(r"[^a-z0-9']", "", w.lower().replace("’", "'"))
+def norm(word: str) -> str:
+    """Letters and digits only, so 'Hello,' and 'hello' count as the same word."""
+    return re.sub(r"[^a-z0-9']", "", word.lower().replace("’", "'"))
 
 
-def _mid(w):
-    return (w["start"] + w["end"]) / 2
+def _mid(word):
+    return (word["start"] + word["end"]) / 2
 
 
-def _gain(ws):
-    return sum(2 * w["confidence"] - 1 for w in ws)
+def _gain(words):
+    """Expected right words minus expected wrong words."""
+    return sum(2 * word["confidence"] - 1 for word in words)
 
 
-def _partner(w, others):
-    n = norm(w["word"])
+def _partner(word, others):
+    """The other source's same word, if it starts within PAIR_GAP seconds."""
+    wanted = norm(word["word"])
     best = None
-    for o in others:
-        if norm(o["word"]) == n and abs(o["start"] - w["start"]) < PAIR_GAP:
-            if best is None or abs(o["start"] - w["start"]) < abs(best["start"] - w["start"]):
-                best = o
+    for other in others:
+        if norm(other["word"]) == wanted and abs(other["start"] - word["start"]) < PAIR_GAP:
+            if best is None or abs(other["start"] - word["start"]) < abs(best["start"] - word["start"]):
+                best = other
     return best
 
 
 def fuse(audio: list[dict], lips: list[dict], regions: list[dict], **_ignored):
-    """Return (words, mismatches)."""
+    """Return (combined words, mismatch flags). Poor-sound stretches may take the lip words."""
     out = []
-    for k, r in enumerate(regions):
-        last = k == len(regions) - 1
-        inside = (lambda w, r=r, last=last: r["start"] <= _mid(w) < r["end"] or (last and _mid(w) >= r["end"]))
-        a = [w for w in audio if inside(w)]
-        lw = [w for w in lips if inside(w)]
-        use_lips = r["label"] in ("audio_poor", "no_audio") and lw and _gain(lw) > _gain(a)
-        keep, other = (lw, a) if use_lips else (a, lw)
-        for w in keep:
-            w = dict(w)
-            p = _partner(w, other)
-            if p is not None:
-                pa, pv = (p["confidence"], w["confidence"]) if use_lips else (w["confidence"], p["confidence"])
-                w["confidence"] = min(CAP, 1 - (1 - pa) * (1 - pv))
-                w["confidence_audio"], w["confidence_lips"] = pa, pv
-                w["source"] = "both"
-            out.append(w)
-    words = sorted(out, key=lambda w: w["start"])
+    for index, region in enumerate(regions):
+        last = index == len(regions) - 1
+        # A word belongs to the region that contains its midpoint. The last region also keeps a word past its end.
+        inside = (lambda word, region=region, last=last:
+                  region["start"] <= _mid(word) < region["end"] or (last and _mid(word) >= region["end"]))
+        audio_here = [word for word in audio if inside(word)]
+        lips_here = [word for word in lips if inside(word)]
+        use_lips = (region["label"] in ("audio_poor", "no_audio") and lips_here
+                    and _gain(lips_here) > _gain(audio_here))
+        keep, other = (lips_here, audio_here) if use_lips else (audio_here, lips_here)
+        for word in keep:
+            word = dict(word)
+            partner = _partner(word, other)
+            if partner is not None:
+                if use_lips:
+                    audio_confidence, lip_confidence = partner["confidence"], word["confidence"]
+                else:
+                    audio_confidence, lip_confidence = word["confidence"], partner["confidence"]
+                word["confidence"] = min(CAP, 1 - (1 - audio_confidence) * (1 - lip_confidence))
+                word["confidence_audio"], word["confidence_lips"] = audio_confidence, lip_confidence
+                word["source"] = "both"
+            out.append(word)
+    words = sorted(out, key=lambda word: word["start"])
     return words, sync_check(audio, lips)
 
 

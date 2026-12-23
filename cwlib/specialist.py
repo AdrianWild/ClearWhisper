@@ -97,12 +97,14 @@ def _whisper_model(lang: Language):
 
 
 def _split_words(text: str) -> list[str]:
+    """Split a specialist transcript. Tibetan uses ་ as a syllable mark, and some models write |."""
     text = text.replace("་", " ་ ").replace("|", " ")
     parts = [p for p in text.split() if p and p != "་"]
     return parts or ([text.strip()] if text.strip() else [])
 
 
 def _stamp_words(text: str, start: float, end: float, probability: float) -> list[dict]:
+    """Give each word an equal share of the chunk. CTC models here do not return word times."""
     words = _split_words(text)
     if not words:
         return []
@@ -269,6 +271,7 @@ def _meitei(lang: Language, audio: np.ndarray, progress=None, cache=None):
 
 
 def _ctc_segments(model, processor, audio: np.ndarray, progress=None):
+    """Read the sound in 20-second pieces and stamp words across each piece."""
     spans = _chunks(audio)
     segments = []
     _note(progress, 0.0)
@@ -291,11 +294,14 @@ def _ctc_segments(model, processor, audio: np.ndarray, progress=None):
 
 
 class Specialist:
+    """One cache of the extra language models. Each language is loaded on first use."""
+
     def __init__(self):
         self._whisper = {}
         self._ctc = {}
 
     def transcribe(self, lang: Language, audio: np.ndarray, progress=None):
+        """Return (segments, info) in the same shape as the shipped Whisper path."""
         if lang.backend == "whisper-ft":
             if lang.code not in self._whisper:
                 self._whisper[lang.code] = _whisper_model(lang)

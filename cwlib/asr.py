@@ -10,6 +10,7 @@ SR = 16000
 
 
 def has_audio_stream(path) -> bool:
+    """True when the file has a sound track."""
     import av
 
     with av.open(str(path)) as container:
@@ -17,12 +18,14 @@ def has_audio_stream(path) -> bool:
 
 
 def load_audio(path) -> np.ndarray:
+    """Decode the file to mono float32 at 16 kHz, the rate Whisper and the aligner use."""
     from faster_whisper.audio import decode_audio
 
     return decode_audio(str(path), sampling_rate=SR)
 
 
 def load_model(model_size: str = "small", device: str = "cpu", compute_type: str = "int8"):
+    """Load faster-whisper. On Linux this uses one CPU thread so the words stay the same from run to run."""
     import logging
 
     import ctranslate2

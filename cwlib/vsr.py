@@ -35,6 +35,8 @@ END_TAIL = 0.25
 
 
 class LipReader:
+    """English Auto-AVSR model. beam_size is the number of hypotheses kept while decoding."""
+
     def __init__(self, device: str | None = None, beam_size: int = 10):
         import torch
 
@@ -64,12 +66,13 @@ class LipReader:
             pre_beam_score_key="full").to(self.device).eval()
 
     def _prep(self, crops: np.ndarray):
+        """Centre-crop 96x96 mouth patches to 88x88 and normalise them for the model."""
         torch = self.torch
-        x = torch.from_numpy(crops).float() / 255.0          # T x 96 x 96
-        o = (x.shape[1] - 88) // 2
-        x = x[:, o:o + 88, o:o + 88]
-        x = (x - MEAN) / STD
-        return x[:, None].unsqueeze(0).to(self.device)        # 1 x T x 1 x 88 x 88
+        frames = torch.from_numpy(crops).float() / 255.0          # frames x 96 x 96
+        offset = (frames.shape[1] - 88) // 2
+        frames = frames[:, offset:offset + 88, offset:offset + 88]
+        frames = (frames - MEAN) / STD
+        return frames[:, None].unsqueeze(0).to(self.device)        # 1 x frames x 1 x 88 x 88
 
     def recognise(self, crops: np.ndarray, t0: float = 0.0) -> list[dict]:
         """Words for one window of mouth crops (25 fps). Times are offset by t0."""
@@ -185,6 +188,7 @@ def split_windows(n_frames: int, motion: np.ndarray | None, target: int = 250, s
 
 def lip_read_track(reader: LipReader, crops: np.ndarray, motion: np.ndarray | None = None,
                    fps: float = 25.0) -> list[dict]:
+    """Read a whole mouth-crop track, one ~10 second window at a time."""
     words = []
     for k, (a, b) in enumerate(split_windows(len(crops), motion)):
         for w in reader.recognise(crops[a:b], t0=a / fps):
@@ -205,9 +209,10 @@ VSR_FEATURES = [
 ]
 
 
-def _lg(p: float) -> float:
-    p = min(max(p, 1e-4), 1 - 1e-4)
-    return float(np.log(p / (1 - p)))
+def _lg(probability: float) -> float:
+    """Logit of a probability, clipped so 0 and 1 stay finite."""
+    probability = min(max(probability, 1e-4), 1 - 1e-4)
+    return float(np.log(probability / (1 - probability)))
 
 
 def vsr_word_features(words: list[dict], seen: np.ndarray, motion: np.ndarray, fps: float = 25.0):

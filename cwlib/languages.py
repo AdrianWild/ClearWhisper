@@ -122,6 +122,7 @@ UNAVAILABLE = {
 
 
 def get(code: str | None) -> Language | None:
+    """The language record for a menu code, or None when the code is empty or unknown."""
     if not code:
         return None
     return LANGUAGES.get(code)
@@ -138,11 +139,13 @@ def whisper_code(code: str | None) -> str | None:
 
 
 def uses_shipped_whisper(code: str | None) -> bool:
+    """True when this language is read by the Whisper model already in the program."""
     lang = get(code)
     return lang is None or lang.backend == "whisper"
 
 
 def menu_groups() -> list[tuple[str, list[Language]]]:
+    """Languages in menu order, grouped by the heading shown in the review window."""
     groups: list[tuple[str, list[Language]]] = []
     for lang in LANGUAGES.values():
         if not groups or groups[-1][0] != lang.group:

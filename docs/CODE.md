@@ -1,0 +1,34 @@
+# How to read the code
+
+This note is the map. The files themselves carry the step comments.
+
+## Opening a file
+
+1. `clearwhisper.py` is the command line. `clearwhisper_ui.py` is the review window.
+2. `cwlib/pipeline.py` `audio_path` turns sound into words, confidence, and quality stretches.
+3. `cwlib/asr.py` loads 16 kHz sound and runs Whisper. On Linux, Whisper stays on one CPU thread so the words stay the same from one run to the next.
+4. `cwlib/specialist.py` reads the languages that use a separate model.
+5. `cwlib/align.py` refines English word times. `cwlib/nbest.py` keeps the other Whisper hypotheses as alternates.
+6. `cwlib/quality.py` labels each stretch good, poor, no speech, or no sound.
+
+## Picture
+
+1. `cwlib/face.py` decodes frames at 25 fps, finds faces, links them into tracks, and crops the mouth.
+2. Face tracking stays in frame order. Each frame is linked to the face found on the frame before it.
+3. `cwlib/vsr.py` reads English lips. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
+4. `cwlib/fusion.py` chooses sound or lips for each quality stretch. `cwlib/choose.py` may suggest a word both sources proposed.
+
+## Review window
+
+`cwlib/session.py` holds one opened file. The page in `ui/index.html` polls `/api/state`.
+
+- Sound and faces run together when a video opens.
+- A section length in Advanced publishes each finished stretch. Sound sections overlap by 1.5 seconds. A word is kept in the section that contains the middle of the word.
+- The page word records use short keys: `w` word, `s` start, `e` end, `c` confidence percent, `src` source.
+
+## Other files
+
+- `cwlib/languages.py` is the language menu and the model each language uses.
+- `cwlib/reference.py` cancels a supplied song or a same-time HVAC recording.
+- `cwlib/outputs.py` writes the transcript files.
+- `cwlib/sections.py` splits a file into assessment sections.

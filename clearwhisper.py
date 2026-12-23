@@ -66,36 +66,38 @@ def apply_calibration(p: float, cal: dict) -> float:
 
 
 def log(msg: str, quiet: bool):
+    """Write a progress line to stderr unless --quiet was given."""
     if not quiet:
         print(msg, file=sys.stderr)
 
 
 def main() -> int:
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("video", type=Path)
-    p.add_argument("--model", default="small", help="Whisper size: tiny/base/small/medium/large-v3 (default small)")
-    p.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English and Chinese)")
-    p.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
-    p.add_argument("--compute-type", default="int8")
-    p.add_argument("--lips", choices=["auto", "on", "off"], default="auto",
+    """Read one file and write the requested transcript files. Returns the process exit code."""
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser.add_argument("video", type=Path)
+    parser.add_argument("--model", default="small", help="Whisper size: tiny/base/small/medium/large-v3 (default small)")
+    parser.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English and Chinese)")
+    parser.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
+    parser.add_argument("--compute-type", default="int8")
+    parser.add_argument("--lips", choices=["auto", "on", "off"], default="auto",
                    help="auto: lip-read when there is no sound or >2 s of poor sound (default); "
                         "on: always (also enables sound/lips mismatch checks); off: never")
-    p.add_argument("--speakers", action="store_true", help="label who said each word (S1, S2, ...)")
-    p.add_argument("--separate", action="store_true",
+    parser.add_argument("--speakers", action="store_true", help="label who said each word (S1, S2, ...)")
+    parser.add_argument("--separate", action="store_true",
                    help="keep the on-screen face's voice and reduce other sound before transcribing "
                         "(VisualVoice; off by default)")
-    p.add_argument("--reference", type=Path, default=None,
+    parser.add_argument("--reference", type=Path, default=None,
                    help="song, playback capture, or same-time HVAC recording to cancel out of the sound")
-    p.add_argument("--reference-kind", choices=["music", "noise"], default=None,
+    parser.add_argument("--reference-kind", choices=["music", "noise"], default=None,
                    help="music for a song or playback capture; noise for HVAC or central air")
-    p.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
-    p.add_argument("--formats", default="txt,jsonl,quality",
+    parser.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
+    parser.add_argument("--formats", default="txt,jsonl,quality",
                    help=f"comma list from: {','.join(WRITERS)} (default txt,jsonl,quality)")
-    p.add_argument("--out-dir", type=Path, default=None)
-    p.add_argument("--quiet", action="store_true")
-    p.add_argument("--online", action="store_true",
+    parser.add_argument("--out-dir", type=Path, default=None)
+    parser.add_argument("--quiet", action="store_true")
+    parser.add_argument("--online", action="store_true",
                    help="allow downloading missing models (default: offline, local models only)")
-    args = p.parse_args()
+    args = parser.parse_args()
 
     src: Path = args.video
     if not src.is_file():
@@ -212,12 +214,13 @@ def main() -> int:
     counts = {s: sum(w["source"] == s for w in words) for s in ("audio", "lips", "both")}
     log(f"{len(words)} words ({counts['audio']} sound, {counts['lips']} lips, {counts['both']} both), "
         f"{len(mismatches)} mismatch flag(s), {time.time() - t_start:.0f}s", args.quiet)
-    for pth in paths:
-        log(f"wrote {pth}", args.quiet)
+    for output_path in paths:
+        log(f"wrote {output_path}", args.quiet)
     return 0
 
 
 def _offline_miss(e: BaseException) -> bool:
+    """True when the failure is a missing local model and the run was offline."""
     msg = f"{type(e).__name__}: {e}"
     return any(k in msg for k in ("LocalEntryNotFound", "offline mode", "HF_HUB_OFFLINE",
                                   "Cannot find an appropriate cached snapshot", "cached snapshot"))

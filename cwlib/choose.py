@@ -12,6 +12,7 @@ from .nbest import LOW_CONFIDENCE, tokens
 
 
 def _forms(word: dict) -> set[str]:
+    """The word itself plus any alternate spellings attached to it."""
     found = set(tokens(word["word"]))
     for alt in word.get("alternates") or []:
         found.update(tokens(alt["word"]))
@@ -20,6 +21,7 @@ def _forms(word: dict) -> set[str]:
 
 
 def _lip_forms(word: dict, lips: list[dict], gap: float = 0.6) -> set[str]:
+    """Lip words, and their alternates, whose middle is within `gap` seconds of this word."""
     mid = (word["start"] + word["end"]) / 2
     found = set()
     for lip in lips:

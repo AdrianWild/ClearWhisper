@@ -53,7 +53,11 @@ SPEC_MAX_COLS = 180_000
 
 
 def prefetch_frames(path, fps: float = FPS, ahead: int = 8):
-    """Decode frames on a worker thread so tracking or cropping can use the previous frame."""
+    """Decode frames on a worker thread so tracking or cropping can use the previous frame.
+
+    Yields the same (time, rgb) pairs as face.read_frames. The queue holds at most
+    `ahead` frames, so a slow consumer does not keep the whole video in memory.
+    """
     pending: queue.Queue = queue.Queue(maxsize=ahead)
     failure: list[BaseException] = []
 
@@ -90,6 +94,7 @@ MEDIA_EXT = PLAYABLE_VIDEO | set(PLAYABLE_AUDIO) | {
 
 
 def browser_playable(path: Path) -> bool:
+    """True when a current browser can play this file without a temporary copy."""
     import av
 
     ext = path.suffix.lower()
@@ -196,12 +201,14 @@ def grab_frame(path: Path, t: float) -> np.ndarray | None:
         return prev[1].to_ndarray(format="rgb24") if prev else None
 
 
-def _b64(a: np.ndarray, dtype) -> str:
-    return base64.b64encode(np.ascontiguousarray(a, dtype=dtype).tobytes()).decode("ascii")
+def _b64(array: np.ndarray, dtype) -> str:
+    """Pack a numeric array as base64 so the review page can rebuild it."""
+    return base64.b64encode(np.ascontiguousarray(array, dtype=dtype).tobytes()).decode("ascii")
 
 
-def _pct(v):
-    return None if v is None else round(float(v) * 100, 1)
+def _pct(value):
+    """Turn a 0..1 confidence into a percentage, or leave a missing value as None."""
+    return None if value is None else round(float(value) * 100, 1)
 
 
 _EDGES: dict = {}
@@ -224,6 +231,13 @@ class Busy(Exception):
 
 
 class Session:
+    """One opened file. The review server polls `state()` and reads the payloads below.
+
+    `rev` counts how many times each kind of result has changed: media, spectrogram,
+    words, faces, and the current lip selection. The page reloads only the parts
+    whose count moved. Long jobs set `busy` and run on a worker thread.
+    """
+
     def __init__(self, path: Path, models: Models, language: str | None, workdir: Path,
                  sections: dict | None = None):
         self.path, self.models, self.language, self.workdir = path, models, language, workdir
@@ -232,6 +246,7 @@ class Session:
         self.busy, self.stage, self.progress, self.error = False, "", None, None
         self._parts: dict[str, tuple[str, float | None]] = {}
         self.notes: list[str] = []
+        # Revision counters the review page polls. A higher number means reload that part.
         self.rev = {"media": 0, "spec": 0, "words": 0, "faces": 0, "sel": 0}
         self.has_audio = self.has_video = False
         self.duration = 0.0
@@ -259,6 +274,7 @@ class Session:
     # ---------------------------------------------------------------- jobs
 
     def _start(self, fn, *args):
+        """Run one long job on a worker thread. A second job is refused while busy."""
         with self.lock:
             if self.busy:
                 raise Busy(self.stage or "busy")
@@ -276,6 +292,7 @@ class Session:
         threading.Thread(target=run, daemon=True).start()
 
     def _set(self, stage: str, progress=None):
+        """Show one stage on the review window and clear any stages that were running together."""
         with self.lock:
             self._parts.clear()
             self.stage, self.progress = stage, progress
@@ -304,38 +321,45 @@ class Session:
             self.progress = sum(values) / len(values) if values else None
 
     def _bump(self, key: str):
+        """Tell the review page that this part of the result has changed."""
         with self.lock:
             self.rev[key] += 1
 
     def analyze(self):
+        """Open the file, transcribe the sound, find faces, and read lips when that is allowed."""
         self._start(self._analyze)
 
     def _analyze(self):
-        p = self.path
+        """Steps: probe the file, load sound, publish a playable copy, draw the
+        spectrogram, find faces while the sound is transcribed, then read lips."""
+        media_path = self.path
         self._set("Opening file")
-        self.has_audio, self.has_video = has_audio_stream(p), has_video_stream(p)
+        self.has_audio, self.has_video = has_audio_stream(media_path), has_video_stream(media_path)
         if not (self.has_audio or self.has_video):
             raise ValueError("no sound or picture found in this file")
         audio = None
         if self.has_audio:
             self._set("Loading sound")
-            audio = load_audio(p)
+            audio = load_audio(media_path)
             if not len(audio):
                 self.has_audio, audio = False, None
             else:
                 self.raw_audio = audio
-        self.duration = max(video_duration(p) if self.has_video else 0.0, len(audio) / SR if audio is not None else 0.0)
+        self.duration = max(video_duration(media_path) if self.has_video else 0.0,
+                            len(audio) / SR if audio is not None else 0.0)
         if self.has_video and self.duration > 0:
             self.n_frames = max(1, int(round(self.duration * FPS)))
 
-        if browser_playable(p):
-            self.media_path = p
+        # The analysis always reads the original file. The playable copy is only for the browser.
+        if browser_playable(media_path):
+            self.media_path = media_path
         else:
             self._set("Making a playable copy", 0.0)
-            dst = self.workdir / ("preview.mp4" if self.has_video else "preview.m4a")
-            make_preview(p, dst, audio, self.has_video,
-                         lambda t: self._set("Making a playable copy", min(1.0, t / max(self.duration, 1e-6))))
-            self.media_path = dst
+            preview_path = self.workdir / ("preview.mp4" if self.has_video else "preview.m4a")
+            make_preview(media_path, preview_path, audio, self.has_video,
+                         lambda seconds: self._set("Making a playable copy",
+                                                   min(1.0, seconds / max(self.duration, 1e-6))))
+            self.media_path = preview_path
         self._bump("media")
 
         if audio is not None:
@@ -356,7 +380,7 @@ class Session:
             face_thread.start()
 
         if audio is not None:
-            info = self._transcribe_sound(audio, p)
+            info = self._transcribe_sound(audio, media_path)
             if info.language != "en":
                 self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
             extra = getattr(info, "note", "")
@@ -431,34 +455,40 @@ class Session:
         self._bump("words")
 
     def _transcribe_sound(self, audio: np.ndarray, path: Path):
-        """Transcribe the sound. A section length publishes each finished stretch."""
+        """Transcribe the sound. A section length publishes each finished stretch.
+
+        Neighbouring sections overlap by SOUND_OVERLAP seconds so a word on the cut
+        is heard in full. A word is kept in the section that contains the middle of
+        the word. The first detected language is reused for the later sections.
+        """
         duration = len(audio) / SR
         spans = section_spans(duration, self.sections["sound"])
         words: list[dict] = []
         regions: list[dict] = []
         info = None
         language = self.language
-        n = len(spans)
-        for i, (start, end) in enumerate(spans):
-            last = i == n - 1
-            label = "Transcribing sound" if n == 1 else f"Transcribing sound {clock(start)}–{clock(end)}"
-            self._report_part("sound", label, i / n)
-            overlap = SOUND_OVERLAP if n > 1 else 0.0
-            a0 = max(0.0, start - overlap)
-            a1 = min(duration, end + (0.0 if last else overlap))
-            piece = audio[int(round(a0 * SR)):int(round(a1 * SR))]
+        section_count = len(spans)
+        for section_index, (start, end) in enumerate(spans):
+            last = section_index == section_count - 1
+            label = "Transcribing sound" if section_count == 1 else f"Transcribing sound {clock(start)}–{clock(end)}"
+            self._report_part("sound", label, section_index / section_count)
+            overlap = SOUND_OVERLAP if section_count > 1 else 0.0
+            slice_start = max(0.0, start - overlap)
+            slice_end = min(duration, end + (0.0 if last else overlap))
+            audio_slice = audio[int(round(slice_start * SR)):int(round(slice_end * SR))]
 
-            def progress(frac, i=i, n=n, label=label):
-                self._report_part("sound", label, (i + max(0.0, min(1.0, float(frac)))) / n)
+            def progress(fraction, section_index=section_index, section_count=section_count, label=label):
+                self._report_part("sound", label,
+                                  (section_index + max(0.0, min(1.0, float(fraction)))) / section_count)
 
             part_words, part_regions, info, _ = audio_path(
-                path, self.models, language, audio=piece, progress=progress)
+                path, self.models, language, audio=audio_slice, progress=progress)
             if language is None and info is not None:
                 language = info.language
-            part_words = offset_times(part_words, a0)
-            part_regions = offset_times(part_regions, a0)
-            if n > 1:
-                part_words = [w for w in part_words if word_in_span(w, start, end, last)]
+            part_words = offset_times(part_words, slice_start)
+            part_regions = offset_times(part_regions, slice_start)
+            if section_count > 1:
+                part_words = [word for word in part_words if word_in_span(word, start, end, last)]
                 part_regions = clip_regions(part_regions, start, duration if last else end)
             words.extend(part_words)
             regions.extend(part_regions)
@@ -489,42 +519,53 @@ class Session:
         tracks: list[Track] = []
         thumbs: dict[int, bytes] = {}
         best_area: dict[int, float] = {}
-        off = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
-        n = 0
-        next_at = float(section_s) if section_s else 0.0
+        # Detections from a cropped area are shifted back into whole-picture pixels.
+        crop_offset = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
+        frame_count = 0
+        next_section_at = float(section_s) if section_s else 0.0
         try:
-            for i, (t, rgb) in enumerate(prefetch_frames(self.path)):
-                n = i + 1
-                if i == 0 and not self.width:
+            for frame_index, (time_s, rgb) in enumerate(prefetch_frames(self.path)):
+                frame_count = frame_index + 1
+                if frame_index == 0 and not self.width:
                     self.height, self.width = rgb.shape[:2]
                 view = np.ascontiguousarray(rgb[box[1]:box[3], box[0]:box[2]]) if box else rgb
-                dets = [(p4 + off, gap, (b[0] + off[0], b[1] + off[1], b[2] + off[0], b[3] + off[1]), mesh + off)
-                        for p4, gap, b, mesh in tracker.faces(view, t)]
-                for tr in assign_detections(tracks, dets, i, FPS, keep_mesh=True):
-                    x0, y0, x1, y1 = tr.boxes[-1]
+                detections = []
+                for points4, mouth_gap, bounds, mesh in tracker.faces(view, time_s):
+                    detections.append((
+                        points4 + crop_offset,
+                        mouth_gap,
+                        (bounds[0] + crop_offset[0], bounds[1] + crop_offset[1],
+                         bounds[2] + crop_offset[0], bounds[3] + crop_offset[1]),
+                        mesh + crop_offset,
+                    ))
+                for track in assign_detections(tracks, detections, frame_index, FPS, keep_mesh=True):
+                    x0, y0, x1, y1 = track.boxes[-1]
                     area = (x1 - x0) * (y1 - y0)
-                    if area > 1.3 * best_area.get(tr.id, 0.0):
-                        m = 0.25 * max(x1 - x0, y1 - y0)
-                        a, b = max(0, int(y0 - m)), max(0, int(x0 - m))
-                        patch = rgb[a:int(y1 + m), b:int(x1 + m)]
+                    # Refresh the thumbnail when this face is clearly larger than the last saved crop.
+                    if area > 1.3 * best_area.get(track.id, 0.0):
+                        thumb_margin = 0.25 * max(x1 - x0, y1 - y0)
+                        top, left = max(0, int(y0 - thumb_margin)), max(0, int(x0 - thumb_margin))
+                        patch = rgb[top:int(y1 + thumb_margin), left:int(x1 + thumb_margin)]
                         if patch.size:
-                            s = 96 / max(patch.shape[:2])
-                            patch = cv2.resize(patch, (max(1, int(patch.shape[1] * s)), max(1, int(patch.shape[0] * s))))
-                            ok, buf = cv2.imencode(".jpg", cv2.cvtColor(patch, cv2.COLOR_RGB2BGR))
+                            scale = 96 / max(patch.shape[:2])
+                            patch = cv2.resize(patch, (max(1, int(patch.shape[1] * scale)),
+                                                       max(1, int(patch.shape[0] * scale))))
+                            ok, encoded = cv2.imencode(".jpg", cv2.cvtColor(patch, cv2.COLOR_RGB2BGR))
                             if ok:
-                                thumbs[tr.id] = buf.tobytes()
-                                best_area[tr.id] = area
-                if i % 10 == 0:
-                    shown = stage if not section_s else f"{stage} {clock(t)}"
-                    report(shown, min(1.0, (t / self.duration) if self.duration else 0.0))
-                if on_prefix and section_s and t + 1e-6 >= next_at:
-                    on_prefix(tracks, thumbs, n)
-                    next_at += float(section_s)
+                                thumbs[track.id] = encoded.tobytes()
+                                best_area[track.id] = area
+                if frame_index % 10 == 0:
+                    shown = stage if not section_s else f"{stage} {clock(time_s)}"
+                    report(shown, min(1.0, (time_s / self.duration) if self.duration else 0.0))
+                if on_prefix and section_s and time_s + 1e-6 >= next_section_at:
+                    on_prefix(tracks, thumbs, frame_count)
+                    next_section_at += float(section_s)
         finally:
             tracker.close()
-        return tracks, thumbs, n
+        return tracks, thumbs, frame_count
 
     def _copy_tracks(self, tracks: list[Track]) -> list[Track]:
+        """Copy tracks so a later frame cannot change a face list already shown."""
         copies = []
         for tr in tracks:
             copies.append(Track(
@@ -536,6 +577,7 @@ class Session:
         return copies
 
     def _store_faces(self, tracks: list[Track], thumbs: dict[int, bytes], n: int, done: bool):
+        """Publish the faces found so far. `done` is false while later sections are still running."""
         with self.lock:
             self.tracks = self._copy_tracks(tracks)
             self.thumbs = dict(thumbs)
@@ -552,6 +594,7 @@ class Session:
         self._bump("sel")
 
     def _track(self, alongside_sound: bool = False):
+        """Find faces for the open file. A face section length publishes the faces found so far."""
         report = (lambda stage, progress=None: self._report_part("faces", stage, progress)) if alongside_sound else None
         section = self.sections["faces"]
 
@@ -580,25 +623,30 @@ class Session:
         self._start(self._focus, box)
 
     def _focus(self, box):
+        """Search one area again, then join the pieces of each re-found face into one track."""
         tracks, thumbs, _ = self._track_pass("Finding faces in the chosen area", box)
         with self.lock:
-            base = max([t.id for t in self.tracks], default=-1) + 1
+            next_id = max([track.id for track in self.tracks], default=-1) + 1
             new = []
-            found = [t for t in tracks if len(t.frames) >= MIN_TRACK]
+            found = [track for track in tracks if len(track.frames) >= MIN_TRACK]
             # A small face is lost and re-found many times; list the pieces of one face as one face.
             while found:
                 ids = set(self._default_selection(found))
-                parts = sorted((t for t in found if t.id in ids), key=lambda t: t.frames[0])
-                found = [t for t in found if t.id not in ids]
-                order = sorted((f, k, j) for k, t in enumerate(parts) for j, f in enumerate(t.frames))
-                one = Track(id=base + len(new))
-                for f, k, j in order:
-                    one.frames.append(f)
-                    one.points4.append(parts[k].points4[j])
-                    one.mouth_open.append(parts[k].mouth_open[j])
-                    one.boxes.append(parts[k].boxes[j])
-                    one.mesh.append(parts[k].mesh[j])
-                thumb = next((thumbs[t.id] for t in sorted(parts, key=lambda t: -len(t.frames)) if t.id in thumbs), None)
+                parts = sorted((track for track in found if track.id in ids), key=lambda track: track.frames[0])
+                found = [track for track in found if track.id not in ids]
+                # (frame, piece index, index inside that piece), in time order.
+                order = sorted((frame, piece_index, point_index)
+                               for piece_index, track in enumerate(parts)
+                               for point_index, frame in enumerate(track.frames))
+                one = Track(id=next_id + len(new))
+                for frame, piece_index, point_index in order:
+                    one.frames.append(frame)
+                    one.points4.append(parts[piece_index].points4[point_index])
+                    one.mouth_open.append(parts[piece_index].mouth_open[point_index])
+                    one.boxes.append(parts[piece_index].boxes[point_index])
+                    one.mesh.append(parts[piece_index].mesh[point_index])
+                thumb = next((thumbs[track.id] for track in sorted(parts, key=lambda track: -len(track.frames))
+                              if track.id in thumbs), None)
                 if thumb:
                     self.thumbs[one.id] = thumb
                 self.areas[one.id] = box
@@ -640,87 +688,103 @@ class Session:
         self._start(self._read_lips)
 
     def _read_lips(self):
+        """Crop the picked mouth, then read each on-screen stretch.
+
+        Cropping uses up to 4 threads. Lip reading itself stays on one model, one
+        window at a time. A lip section length publishes the words read so far.
+        """
         from .vsr import split_windows, vsr_word_features
 
         with self.lock:
-            sel = self._selection()
-            key = sel["key"]
-        segs = sel["segments"]
-        if not segs:
+            selection = self._selection()
+            cache_key = selection["key"]
+        lip_stretches = selection["segments"]
+        if not lip_stretches:
             raise ValueError("the picked face is on screen too briefly to lip-read")
-        pts, seen, owner, mopen = sel["pts"], sel["seen"], sel["owner"], sel["mouth_open"]
-        ref = stable_reference()
-        crops = [np.zeros((b - a, 96, 96), dtype=np.uint8) for a, b in segs]
-        last, k = segs[-1][1], 0
+        alignment_points = selection["pts"]
+        face_seen = selection["seen"]
+        face_owner = selection["owner"]
+        mouth_opening = selection["mouth_open"]
+        average_face = stable_reference()
+        crops = [np.zeros((end - start, 96, 96), dtype=np.uint8) for start, end in lip_stretches]
+        last_frame, stretch_index = lip_stretches[-1][1], 0
         self._set("Cropping the mouth", 0.0)
         workers = max(1, min(4, os.cpu_count() or 1))
 
-        def crop_one(seg_i, frame_i, rgb):
-            a, b = segs[seg_i]
-            M, sm = crop_transform(pts[a:b], frame_i - a, ref)
-            if M is not None:
-                crops[seg_i][frame_i - a] = crop_frame(rgb, M, sm)
+        def crop_one(stretch_i, frame_i, rgb):
+            start, end = lip_stretches[stretch_i]
+            affine_warp, smoothed_points = crop_transform(
+                alignment_points[start:end], frame_i - start, average_face)
+            if affine_warp is not None:
+                crops[stretch_i][frame_i - start] = crop_frame(rgb, affine_warp, smoothed_points)
 
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pending = []
-            for i, (_, rgb) in enumerate(prefetch_frames(self.path)):
-                if i >= last:
+            for frame_index, (_, rgb) in enumerate(prefetch_frames(self.path)):
+                if frame_index >= last_frame:
                     break
-                while k < len(segs) and i >= segs[k][1]:
-                    k += 1
-                if k < len(segs) and segs[k][0] <= i:
-                    pending.append(pool.submit(crop_one, k, i, rgb))
+                while stretch_index < len(lip_stretches) and frame_index >= lip_stretches[stretch_index][1]:
+                    stretch_index += 1
+                if stretch_index < len(lip_stretches) and lip_stretches[stretch_index][0] <= frame_index:
+                    pending.append(pool.submit(crop_one, stretch_index, frame_index, rgb))
+                # Keep a few crops in flight, and wait for the oldest before decoding further.
                 if len(pending) >= workers * 3:
                     pending.pop(0).result()
-                if i % 10 == 0:
-                    self._set("Cropping the mouth", i / last)
-            for fut in pending:
-                fut.result()
+                if frame_index % 10 == 0:
+                    self._set("Cropping the mouth", frame_index / last_frame)
+            for future in pending:
+                future.result()
 
         self._set("Reading lips", 0.0)
         chinese = self.language_found == "zh"
         reader = self.models.zh_lip_reader() if chinese else self.models.lip_reader()
-        cm = None if chinese else self.models.lip_conf()
-        total = sum(b - a for a, b in segs)
-        done, out = 0, []
+        lip_confidence = None if chinese else self.models.lip_conf()
+        total_frames = sum(end - start for start, end in lip_stretches)
+        frames_done, lip_words = 0, []
         lip_section = self.sections["lips"]
-        next_lip = float(lip_section) if lip_section else 0.0
-        for (a, b), c in zip(segs, crops):
-            n = b - a
-            idx = np.flatnonzero(~np.isnan(mopen[a:b]))
-            if len(idx):
-                motion = speaking_score(Track(id=-1, frames=idx.tolist(), mouth_open=mopen[a:b][idx].tolist()), n)
+        next_lip_at = float(lip_section) if lip_section else 0.0
+        for (start, end), mouth_crops in zip(lip_stretches, crops):
+            stretch_frames = end - start
+            seen_frames = np.flatnonzero(~np.isnan(mouth_opening[start:end]))
+            if len(seen_frames):
+                motion = speaking_score(
+                    Track(id=-1, frames=seen_frames.tolist(),
+                          mouth_open=mouth_opening[start:end][seen_frames].tolist()),
+                    stretch_frames)
             else:
-                motion = np.full(n, np.nan)
+                motion = np.full(stretch_frames, np.nan)
             words = []
-            for w_i, (x, y) in enumerate(split_windows(n, motion)):
-                for w in reader.recognise(c[x:y], t0=x / FPS):
-                    w["window"] = w_i
-                    words.append(w)
-                done += y - x
-                reached = (a + y) / FPS
+            for window_index, (window_start, window_end) in enumerate(split_windows(stretch_frames, motion)):
+                for word in reader.recognise(mouth_crops[window_start:window_end], t0=window_start / FPS):
+                    word["window"] = window_index
+                    words.append(word)
+                frames_done += window_end - window_start
+                reached = (start + window_end) / FPS
                 label = "Reading lips" if not lip_section else f"Reading lips {clock(reached)}"
-                self._set(label, done / total)
+                self._set(label, frames_done / total_frames)
             if words:
-                feats = vsr_word_features(words, seen[a:b], motion)
-                probs = cm.predict(feats) if cm else [w["p_dec_mean"] for w in words]
-                for w, q in zip(words, probs):
-                    s, e = float(w["start"]) + a / FPS, float(w["end"]) + a / FPS
-                    f = min(self.n_frames - 1, int(round((s + e) / 2 * FPS)))
-                    rec = {"word": w["word"], "start": s, "end": e, "confidence": float(q),
-                           "confidence_raw": float(w["p_dec_mean"]), "source": "lips"}
-                    if owner[f] >= 0:
-                        rec["face_track"] = int(owner[f])
-                    out.append(rec)
-            if lip_section and b / FPS + 1e-6 >= next_lip:
+                features = vsr_word_features(words, face_seen[start:end], motion)
+                probabilities = (lip_confidence.predict(features) if lip_confidence
+                                 else [word["p_dec_mean"] for word in words])
+                for word, probability in zip(words, probabilities):
+                    word_start = float(word["start"]) + start / FPS
+                    word_end = float(word["end"]) + start / FPS
+                    mid_frame = min(self.n_frames - 1, int(round((word_start + word_end) / 2 * FPS)))
+                    record = {"word": word["word"], "start": word_start, "end": word_end,
+                              "confidence": float(probability),
+                              "confidence_raw": float(word["p_dec_mean"]), "source": "lips"}
+                    if face_owner[mid_frame] >= 0:
+                        record["face_track"] = int(face_owner[mid_frame])
+                    lip_words.append(record)
+            if lip_section and end / FPS + 1e-6 >= next_lip_at:
                 with self.lock:
-                    self.lip_cache[key] = list(out)
+                    self.lip_cache[cache_key] = list(lip_words)
                 self._bump("words")
                 self._bump("sel")
-                while next_lip <= b / FPS + 1e-6:
-                    next_lip += float(lip_section)
+                while next_lip_at <= end / FPS + 1e-6:
+                    next_lip_at += float(lip_section)
         with self.lock:
-            self.lip_cache[key] = out
+            self.lip_cache[cache_key] = lip_words
         self._bump("words")
         self._bump("sel")
 
@@ -736,19 +800,25 @@ class Session:
         if not listed:
             return []
 
-        def where(t: Track):
-            b = np.array(t.boxes)
-            return (b[:, 0] + b[:, 2]).mean() / 2, (b[:, 1] + b[:, 3]).mean() / 2, (b[:, 2] - b[:, 0]).mean()
+        def where(track: Track):
+            boxes = np.array(track.boxes)
+            center_x = (boxes[:, 0] + boxes[:, 2]).mean() / 2
+            center_y = (boxes[:, 1] + boxes[:, 3]).mean() / 2
+            width = (boxes[:, 2] - boxes[:, 0]).mean()
+            return center_x, center_y, width
 
-        main = max(listed, key=lambda t: len(t.frames))
-        mx, my, mw = where(main)
-        chosen, used = [main], set(main.frames)
-        for t in sorted((t for t in listed if t is not main), key=lambda t: -len(t.frames)):
-            x, y, w = where(t)
-            if used.isdisjoint(t.frames) and np.hypot(x - mx, y - my) < mw and 0.5 < w / mw < 2.0:
-                chosen.append(t)
-                used.update(t.frames)
-        return [t.id for t in sorted(chosen, key=lambda t: t.frames[0])]
+        main = max(listed, key=lambda track: len(track.frames))
+        main_x, main_y, main_width = where(main)
+        chosen, used_frames = [main], set(main.frames)
+        for track in sorted((track for track in listed if track is not main),
+                            key=lambda track: -len(track.frames)):
+            center_x, center_y, width = where(track)
+            same_place = np.hypot(center_x - main_x, center_y - main_y) < main_width
+            similar_size = 0.5 < width / main_width < 2.0
+            if used_frames.isdisjoint(track.frames) and same_place and similar_size:
+                chosen.append(track)
+                used_frames.update(track.frames)
+        return [track.id for track in sorted(chosen, key=lambda track: track.frames[0])]
 
     def _track_by_id(self, tid: int) -> Track | None:
         return next((t for t in self.tracks if t.id == tid), None)
@@ -788,64 +858,77 @@ class Session:
         return frames, pts, np.array(tr.mouth_open)
 
     def _key(self) -> str:
-        ids = [i for i in self.selected]
-        adj = {}
-        for i in ids:
-            kf = self.manual.get(i) or self.keyframes.get(i) or {}
-            adj[str(i)] = {str(f): np.round(p, 1).tolist() for f, p in sorted(kf.items())}
-        return json.dumps([ids, adj], sort_keys=True)
+        """Cache key for the current selection and any hand corrections."""
+        selected_ids = [track_id for track_id in self.selected]
+        corrections = {}
+        for track_id in selected_ids:
+            keyframes = self.manual.get(track_id) or self.keyframes.get(track_id) or {}
+            corrections[str(track_id)] = {
+                str(frame): np.round(points, 1).tolist() for frame, points in sorted(keyframes.items())
+            }
+        return json.dumps([selected_ids, corrections], sort_keys=True)
 
     def _selection(self) -> dict:
-        """Per-frame points, crop outline and owner for the picked face(s)."""
+        """Per-frame points, crop outline, and owner for the picked face or faces.
+
+        Short gaps of at most GAP frames are bridged by interpolating the points.
+        A stretch shorter than MIN_STRETCH frames is dropped, because there is too
+        little mouth movement to lip-read.
+        """
         key = self._key()
         if self._sel_cache and self._sel_cache["key"] == key:
             return self._sel_cache
-        n = self.n_frames
-        pts = np.full((n, 4, 2), np.nan)
-        owner = np.full(n, -1, dtype=np.int16)
-        mopen = np.full(n, np.nan)
-        for tid in self.selected:
-            frames, p, mo = self._track_points(tid)
+        frame_count = self.n_frames
+        points = np.full((frame_count, 4, 2), np.nan)
+        owner = np.full(frame_count, -1, dtype=np.int16)
+        mouth_open = np.full(frame_count, np.nan)
+        for track_id in self.selected:
+            frames, track_points, track_mouth = self._track_points(track_id)
             if not len(frames):
                 continue
+            # The first selected face keeps a frame. A later face fills only the frames still empty.
             free = owner[frames] < 0
-            f = frames[free]
-            pts[f], owner[f], mopen[f] = p[free], tid, mo[free]
+            free_frames = frames[free]
+            points[free_frames] = track_points[free]
+            owner[free_frames] = track_id
+            mouth_open[free_frames] = track_mouth[free]
         seen = owner >= 0
-        idx = np.flatnonzero(seen)
-        segs = []
-        if len(idx):
-            cuts = np.flatnonzero(np.diff(idx) > GAP)
+        seen_frames = np.flatnonzero(seen)
+        stretches = []
+        if len(seen_frames):
+            cuts = np.flatnonzero(np.diff(seen_frames) > GAP)
             starts = np.concatenate([[0], cuts + 1])
-            ends = np.concatenate([cuts, [len(idx) - 1]])
-            for s, e in zip(starts, ends):
-                a, b = int(idx[s]), int(idx[e]) + 1
-                if e - s + 1 >= MIN_STRETCH:
-                    segs.append((a, b))
-                    sub = idx[s:e + 1]
-                    if len(sub) < b - a:  # bridge short gaps
-                        for j in range(4):
-                            for d in range(2):
-                                pts[a:b, j, d] = np.interp(np.arange(a, b), sub, pts[sub, j, d])
+            ends = np.concatenate([cuts, [len(seen_frames) - 1]])
+            for start_i, end_i in zip(starts, ends):
+                start, end = int(seen_frames[start_i]), int(seen_frames[end_i]) + 1
+                if end_i - start_i + 1 >= MIN_STRETCH:
+                    stretches.append((start, end))
+                    present = seen_frames[start_i:end_i + 1]
+                    if len(present) < end - start:  # bridge short gaps
+                        for point in range(4):
+                            for axis in range(2):
+                                points[start:end, point, axis] = np.interp(
+                                    np.arange(start, end), present, points[present, point, axis])
                 else:
-                    pts[a:b] = np.nan
-        quads = np.full((n, 4, 2), np.nan)
-        ref = stable_reference()
-        for a, b in segs:
-            seg = pts[a:b]
-            for i in range(b - a):
-                M, sm = crop_transform(seg, i, ref)
-                if M is not None:
-                    quads[a + i] = crop_quad(M, sm)
-        inside = np.zeros(n, dtype=bool)
-        for a, b in segs:
-            inside[a:b] = True
-        pts[~inside] = np.nan
-        self._sel_cache = {"key": key, "pts": pts, "quads": quads, "owner": owner, "seen": seen,
-                           "mouth_open": mopen, "segments": segs}
+                    points[start:end] = np.nan
+        quads = np.full((frame_count, 4, 2), np.nan)
+        average_face = stable_reference()
+        for start, end in stretches:
+            stretch_points = points[start:end]
+            for offset in range(end - start):
+                affine_warp, smoothed_points = crop_transform(stretch_points, offset, average_face)
+                if affine_warp is not None:
+                    quads[start + offset] = crop_quad(affine_warp, smoothed_points)
+        inside = np.zeros(frame_count, dtype=bool)
+        for start, end in stretches:
+            inside[start:end] = True
+        points[~inside] = np.nan
+        self._sel_cache = {"key": key, "pts": points, "quads": quads, "owner": owner, "seen": seen,
+                           "mouth_open": mouth_open, "segments": stretches}
         return self._sel_cache
 
     def select(self, ids: list[int]):
+        """Choose which listed faces to lip-read. Several ids can be pieces of one person."""
         with self.lock:
             valid = {t.id for t in self._listed()} | set(self.manual)
             self.selected = [int(i) for i in dict.fromkeys(ids) if int(i) in valid]
@@ -907,6 +990,7 @@ class Session:
     # ---------------------------------------------------------------- what the window reads
 
     def state(self) -> dict:
+        """Small status object the review page polls while a file is opening or playing."""
         with self.lock:
             return {"file": str(self.path), "name": self.path.name, "busy": self.busy, "stage": self.stage,
                     "progress": self.progress, "error": self.error, "notes": list(self.notes),
@@ -918,6 +1002,7 @@ class Session:
                     "sections": dict(self.sections)}
 
     def faces_payload(self) -> dict:
+        """Listed faces, picture size, and the mesh edges used to draw them."""
         with self.lock:
             faces = []
             for t in self._listed():
@@ -935,14 +1020,21 @@ class Session:
                     "height": self.height, "mesh_scale": MESH_SCALE, **_mesh_edges()}
 
     def mesh_bytes(self, tid: int) -> bytes:
-        t = self._track_by_id(tid)
-        if t is None or not t.mesh:
+        """Binary mesh for one tracked face.
+
+        Layout: int32 frame count, then that many int32 frame numbers, then
+        frame-count * 478 * 2 int16 coordinates. Coordinates are pixels * MESH_SCALE.
+        """
+        track = self._track_by_id(tid)
+        if track is None or not track.mesh:
             return np.zeros(1, dtype=np.int32).tobytes()
-        k = len(t.mesh)
-        return (np.array([k], dtype=np.int32).tobytes() + np.array(t.frames, dtype=np.int32).tobytes()
-                + np.stack(t.mesh).astype(np.int16).tobytes())
+        frame_count = len(track.mesh)
+        return (np.array([frame_count], dtype=np.int32).tobytes()
+                + np.array(track.frames, dtype=np.int32).tobytes()
+                + np.stack(track.mesh).astype(np.int16).tobytes())
 
     def selection_payload(self) -> dict:
+        """Picked faces, per-frame mouth points, and the mouth-patch outline."""
         with self.lock:
             if not self.faces_done and not self.faces_ready:
                 return {"ids": [], "n": 0}
@@ -977,10 +1069,16 @@ class Session:
         return (lips if (lips and not self.audio_words) else self.audio_words), []
 
     def words_payload(self) -> dict:
-        def view(ws):
-            return [{"w": w["word"], "s": round(w["start"], 3), "e": round(w["end"], 3),
-                     "c": _pct(w["confidence"]), "src": w["source"], "ca": _pct(w.get("confidence_audio")),
-                     "cl": _pct(w.get("confidence_lips")), "face": w.get("face_track")} for w in ws]
+        """Words for the review page. Short keys keep the poll small:
+        w word, s start seconds, e end seconds, c confidence percent,
+        src audio/lips/both, ca sound confidence, cl lip confidence, face track id.
+        """
+        def view(words):
+            return [{"w": word["word"], "s": round(word["start"], 3), "e": round(word["end"], 3),
+                     "c": _pct(word["confidence"]), "src": word["source"],
+                     "ca": _pct(word.get("confidence_audio")),
+                     "cl": _pct(word.get("confidence_lips")), "face": word.get("face_track")}
+                    for word in words]
 
         with self.lock:
             lips = self._lip_words()

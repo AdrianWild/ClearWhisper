@@ -300,6 +300,11 @@ dialog::backdrop { background: #000a; }
 
 <script>
 "use strict";
+/* Review page. The server is clearwhisper_ui.py. This page polls /api/state and
+   reloads words, faces, the selection, or the spectrogram when that part's
+   revision count changes. Word records use short keys: w word, s start, e end,
+   c confidence percent, src source, ca sound confidence, cl lip confidence.
+   S is the page state. GUT is the left gutter of the timeline, in pixels. */
 const KEY = new URLSearchParams(location.search).get("k") || "";
 const $ = id => document.getElementById(id);
 const video = $("video"), overlay = $("overlay"), octx = overlay.getContext("2d"), tl = $("tl"), tctx = tl.getContext("2d");
@@ -428,6 +433,7 @@ function infernoLut() {
   return lut;
 }
 async function loadWords() {
+  // Combined words are grouped into phrases for the caption above the picture.
   const r = await api("/api/words");
   if (!r.ok) return;
   S.words = await r.json();
@@ -449,6 +455,7 @@ async function loadFaces() {
   await Promise.all(F.faces.filter(f => f.kind === "tracked").map(async f => {
     const rr = await api("/api/mesh?track=" + f.id);
     if (!rr.ok) return;
+    // Mesh bytes: int32 frame count, int32 frame numbers, then int16 x/y pairs.
     const buf = await rr.arrayBuffer(), k = new Int32Array(buf, 0, 1)[0];
     if (!k) return;
     const frames = new Int32Array(buf, 4, k), xy = new Int16Array(buf, 4 + 4 * k);

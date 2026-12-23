@@ -15,11 +15,13 @@ LOW_CONFIDENCE = 0.70
 
 
 def norm(word: str) -> str:
+    """Letters and digits only, so two spellings of the same word can be compared."""
     return re.sub(r"[^a-z0-9']", "", word.lower().replace("’", "'"))
 
 
 def tokens(text: str) -> list[str]:
-    return [t for t in (norm(w) for w in text.split()) if t]
+    """Normalised words from a hypothesis, with empty pieces dropped."""
+    return [token for token in (norm(word) for word in text.split()) if token]
 
 
 def attach_alternates(words: list[dict], hypotheses: list[str], source: str) -> None:

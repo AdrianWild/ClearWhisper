@@ -49,6 +49,7 @@ def word_in_span(word: dict, start: float, end: float, last: bool) -> bool:
 
 
 def offset_times(items: list[dict], t0: float) -> list[dict]:
+    """Shift start and end by t0 seconds, so a section's times sit on the whole file."""
     out = []
     for item in items:
         rec = dict(item)
@@ -88,5 +89,6 @@ def merge_regions(regions: list[dict]) -> list[dict]:
 
 
 def clock(seconds: float) -> str:
+    """Minutes and seconds for a progress label, such as 1:05."""
     seconds = max(0, int(seconds))
     return f"{seconds // 60}:{seconds % 60:02d}"

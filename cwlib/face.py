@@ -40,16 +40,18 @@ def read_frames(path, fps: float = FPS):
     nearest decoded frame."""
     import av
 
-    with av.open(str(path)) as c:
-        k, prev = 0, None
-        for frame in c.decode(c.streams.video[0]):
-            t, img = float(frame.time), frame.to_ndarray(format="rgb24")
-            while k / fps <= t:
-                yield k / fps, (img if prev is None or abs(t - k / fps) <= abs(prev[0] - k / fps) else prev[1])
-                k += 1
-            prev = (t, img)
-        if prev is not None and k / fps <= prev[0] + 0.5 / fps:
-            yield k / fps, prev[1]
+    with av.open(str(path)) as container:
+        output_index, previous = 0, None
+        for frame in container.decode(container.streams.video[0]):
+            time_s, image = float(frame.time), frame.to_ndarray(format="rgb24")
+            # Emit every 1/fps slot up to this decoded frame, using the nearer of this frame and the previous one.
+            while output_index / fps <= time_s:
+                nearer = image if previous is None or abs(time_s - output_index / fps) <= abs(previous[0] - output_index / fps) else previous[1]
+                yield output_index / fps, nearer
+                output_index += 1
+            previous = (time_s, image)
+        if previous is not None and output_index / fps <= previous[0] + 0.5 / fps:
+            yield output_index / fps, previous[1]
 
 
 @dataclass
@@ -62,6 +64,7 @@ class Track:
     mesh: list[np.ndarray] = field(default_factory=list)      # (478, 2) int16, pixels * MESH_SCALE (optional)
 
     def center(self):
+        """Centre and width of the latest box: (x, y, width)."""
         x0, y0, x1, y1 = self.boxes[-1]
         return (x0 + x1) / 2, (y0 + y1) / 2, x1 - x0
 
@@ -98,51 +101,57 @@ class FaceTracker:
             self.landmarker = vision.FaceLandmarker.create_from_options(opts)
 
     def faces(self, rgb: np.ndarray, t: float):
-        h, w = rgb.shape[:2]
-        img = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
-        res = self.landmarker.detect_for_video(img, int(round(t * 1000)))
-        out = []
-        for lms in res.face_landmarks:
-            p = np.array([[l.x * w, l.y * h] for l in lms])
-            pts4 = np.stack([p[EYE_IMG_LEFT].mean(0), p[EYE_IMG_RIGHT].mean(0), p[NOSE].mean(0), p[MOUTH].mean(0)])
-            face_h = np.linalg.norm(p[FOREHEAD] - p[CHIN]) + 1e-6
-            gap = np.linalg.norm(p[LIP_UPPER_INNER] - p[LIP_LOWER_INNER]) / face_h
-            box = (p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max())
-            out.append((pts4, gap, box, p))
-        return out
+        """Detections on one frame: (4 alignment points, mouth opening, box, 478 landmarks)."""
+        height, width = rgb.shape[:2]
+        image = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=np.ascontiguousarray(rgb))
+        result = self.landmarker.detect_for_video(image, int(round(t * 1000)))
+        detections = []
+        for landmarks in result.face_landmarks:
+            points = np.array([[landmark.x * width, landmark.y * height] for landmark in landmarks])
+            alignment = np.stack([points[EYE_IMG_LEFT].mean(0), points[EYE_IMG_RIGHT].mean(0),
+                                  points[NOSE].mean(0), points[MOUTH].mean(0)])
+            face_height = np.linalg.norm(points[FOREHEAD] - points[CHIN]) + 1e-6
+            mouth_opening = np.linalg.norm(points[LIP_UPPER_INNER] - points[LIP_LOWER_INNER]) / face_height
+            box = (points[:, 0].min(), points[:, 1].min(), points[:, 0].max(), points[:, 1].max())
+            detections.append((alignment, mouth_opening, box, points))
+        return detections
 
     def close(self):
         with quiet_native_stderr():
             self.landmarker.close()
 
 
-def assign_detections(tracks: list[Track], dets, i: int, fps: float = FPS, keep_mesh: bool = False):
+def assign_detections(tracks: list[Track], detections, frame_index: int, fps: float = FPS, keep_mesh: bool = False):
     """Link one frame's detections (from FaceTracker.faces) to tracks, starting new
-    tracks as needed. Returns the tracks that were updated, in detection order."""
+    tracks as needed. Returns the tracks that were updated, in detection order.
+    keep_mesh stores the 478 landmarks for drawing in the review window."""
     used = set()
-    hit = []
-    for pts4, gap, box, mesh in dets:
-        cx, cy, bw = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2, box[2] - box[0]
-        best, best_d = None, None
-        for tr in tracks:
-            if tr.id in used or i - tr.frames[-1] > fps:  # lost for > 1 s: don't reattach
+    updated = []
+    for points4, mouth_gap, box, mesh in detections:
+        center_x = (box[0] + box[2]) / 2
+        center_y = (box[1] + box[3]) / 2
+        width = box[2] - box[0]
+        best, best_distance = None, None
+        for track in tracks:
+            if track.id in used or frame_index - track.frames[-1] > fps:  # lost for > 1 s: don't reattach
                 continue
-            tx, ty, tw = tr.center()
-            d = np.hypot(cx - tx, cy - ty)
-            if d < 0.6 * max(bw, tw) and (best_d is None or d < best_d):
-                best, best_d = tr, d
+            track_x, track_y, track_width = track.center()
+            distance = np.hypot(center_x - track_x, center_y - track_y)
+            close_enough = distance < 0.6 * max(width, track_width)
+            if close_enough and (best_distance is None or distance < best_distance):
+                best, best_distance = track, distance
         if best is None:
             best = Track(id=len(tracks))
             tracks.append(best)
         used.add(best.id)
-        best.frames.append(i)
-        best.points4.append(pts4)
-        best.mouth_open.append(float(gap))
+        best.frames.append(frame_index)
+        best.points4.append(points4)
+        best.mouth_open.append(float(mouth_gap))
         best.boxes.append(box)
         if keep_mesh:
             best.mesh.append(np.clip(np.round(mesh * MESH_SCALE), -32768, 32767).astype(np.int16))
-        hit.append(best)
-    return hit
+        updated.append(best)
+    return updated
 
 
 def track_faces(path, max_faces: int = 4, fps: float = FPS):
@@ -182,16 +191,18 @@ def stable_reference() -> np.ndarray:
 
 
 def crop_transform(pts: np.ndarray, i: int, stable_ref: np.ndarray, smooth: int = 12):
-    """For frame i of pts (n, 4, 2): (M, sm) where M warps the frame onto the average
-    face and sm are the smoothed points; M is None if no transform could be fitted."""
+    """For frame i of pts (n, 4, 2): (warp, smoothed points).
+    warp maps the frame onto the average face, or is None if no transform could be fitted."""
     import cv2
 
-    n = len(pts)
-    m = min(smooth // 2, i, n - 1 - i)
-    sm = pts[i - m:i + m + 1].mean(0)
-    sm += pts[i].mean(0) - sm.mean(0)
-    M = cv2.estimateAffinePartial2D(sm, stable_ref, method=cv2.LMEDS)[0]
-    return M, sm
+    frame_count = len(pts)
+    # Average nearby frames, then shift that average back onto this frame's centre
+    # so the mouth stays put while the jitter is smoothed.
+    radius = min(smooth // 2, i, frame_count - 1 - i)
+    smoothed = pts[i - radius:i + radius + 1].mean(0)
+    smoothed += pts[i].mean(0) - smoothed.mean(0)
+    warp = cv2.estimateAffinePartial2D(smoothed, stable_ref, method=cv2.LMEDS)[0]
+    return warp, smoothed
 
 
 def _crop_origin(M: np.ndarray, sm: np.ndarray, size: int):
@@ -241,15 +252,15 @@ def mouth_crops(frames: list[np.ndarray], track: Track, size: int = 96, smooth: 
 def speaking_score(track: Track, n_frames: int, window: int = 25) -> np.ndarray:
     """Per-frame 'is this mouth moving like speech' score: local spread of the
     mouth-opening signal over ~1 s. NaN where the face wasn't seen."""
-    s = np.full(n_frames, np.nan)
-    s[np.array(track.frames)] = track.mouth_open
-    out = np.full(n_frames, np.nan)
-    for i in range(n_frames):
-        w = s[max(0, i - window // 2):i + window // 2 + 1]
-        w = w[~np.isnan(w)]
-        if len(w) >= window // 3:
-            out[i] = float(np.std(w))
-    return out
+    opening = np.full(n_frames, np.nan)
+    opening[np.array(track.frames)] = track.mouth_open
+    scores = np.full(n_frames, np.nan)
+    for frame in range(n_frames):
+        nearby = opening[max(0, frame - window // 2):frame + window // 2 + 1]
+        nearby = nearby[~np.isnan(nearby)]
+        if len(nearby) >= window // 3:
+            scores[frame] = float(np.std(nearby))
+    return scores
 
 
 def write_debug_video(path, frames, tracks: list[Track], crops: np.ndarray | None = None, fps: float = FPS):

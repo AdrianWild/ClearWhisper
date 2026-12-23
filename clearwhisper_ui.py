@@ -34,6 +34,7 @@ sys.path.insert(0, str(ROOT))
 # Started with some other Python (e.g. plain `python3`)? Switch to the project's own,
 # which is the one that has the libraries installed.
 def venv_python(root: Path = ROOT) -> Path:
+    """The project's own Python, which is the interpreter that has the libraries."""
     if sys.platform == "win32":
         return root / ".venv" / "Scripts" / "python.exe"
     return root / ".venv" / "bin" / "python"
@@ -54,6 +55,8 @@ PAGE = ROOT / "ui" / "index.html"
 
 
 class App:
+    """One review server: the loaded models, the open file, and the saved section lengths."""
+
     def __init__(self, model: str, language: str | None):
         self.models = Models(whisper_size=model)
         self.language = language
@@ -68,6 +71,7 @@ class App:
         self.start_dir = footage if footage.is_dir() else Path.home()
 
     def open(self, path: Path, language: str | None):
+        """Open a file and start its assessment. A file already being assessed is refused."""
         path = path.expanduser().resolve()
         if not path.is_file():
             raise ValueError(f"{path} not found")
@@ -82,6 +86,7 @@ class App:
             self.session.analyze()
 
     def set_sections(self, body: dict):
+        """Save the section lengths. `rerun` assesses the open file again with those lengths."""
         from cwlib.sections import clean_sections
 
         sections = clean_sections(body)
@@ -96,6 +101,7 @@ class App:
             self.open(session.path, session.language)
 
     def listing(self, d: str | None) -> dict:
+        """Folders and media files in one directory, for the Open file dialog."""
         base = Path(d).expanduser() if d else self.start_dir
         if not base.is_dir():
             base = Path.home()
@@ -131,6 +137,19 @@ class Server(ThreadingHTTPServer):
 
 
 def make_handler(app: App):
+    """HTTP routes. GET serves the page, media, and poll results. POST changes the open file.
+
+    /api/state          busy flag, stage, progress, and revision counters
+    /api/words          sound, lip, and combined words
+    /api/faces          listed faces
+    /api/selection      picked faces and mouth points
+    /api/mesh           binary face mesh for one track
+    /api/open           open a file
+    /api/sections       save section lengths, optionally assess again
+    /api/select         choose faces
+    /api/lips           read the picked lips
+    /api/reference      cancel a song or a noise reference
+    """
     class Handler(BaseHTTPRequestHandler):
         protocol_version = "HTTP/1.1"
 
