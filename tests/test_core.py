@@ -69,6 +69,9 @@ def test_review_window_names_the_company_and_languages():
     assert 'id="brandLogo"' in page and 'id="langSel"' in page
     assert "st.language" in page and '$("langSel").value = st.language' in page
     assert 'st.language === "zh"' in page
+    for group in ("Also on the shipped model", "Korean and Japanese", "Manipuri",
+                  "Tibetan", "Near Tibet", "Mongolian languages"):
+        assert f'<optgroup label="{group}">' in page
     for name in ("English", "Arabic", "Chinese", "French", "Hindi", "Russian", "Spanish",
                  "South Korean", "North Korean", "Japanese", "Manipuri",
                  "Tibetan, Lhasa", "Tibetan, Amdo", "Tibetan, Kham", "Tibetan, Shigatse",

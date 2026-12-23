@@ -131,35 +131,47 @@ dialog::backdrop { background: #000a; }
     </span>
   </a>
   <button id="openBtn">Open file…</button>
-  <button id="advBtn" title="Cancel background music or a noise reference" disabled>Advanced</button>
   <label id="langLabel">Language
     <select id="langSel" title="The transcript uses this language. Lip reading runs for English and Chinese.">
       <option value="">Detect automatically</option>
       <option value="en" selected>English</option>
-      <option value="ar">Arabic</option>
-      <option value="zh">Chinese</option>
-      <option value="fr">French</option>
-      <option value="hi">Hindi</option>
-      <option value="ru">Russian</option>
-      <option value="es">Spanish</option>
-      <option value="ko">South Korean</option>
-      <option value="kp">North Korean</option>
-      <option value="ja">Japanese</option>
-      <option value="mni">Manipuri</option>
-      <option value="bo">Tibetan, Lhasa</option>
-      <option value="adx">Tibetan, Amdo</option>
-      <option value="khg">Tibetan, Kham</option>
-      <option value="sgs">Tibetan, Shigatse</option>
-      <option value="bft">Balti</option>
-      <option value="dzo">Dzongkha</option>
-      <option value="lbj">Ladakhi</option>
-      <option value="xsr">Sherpa</option>
-      <option value="mn">Mongolian, Khalkha</option>
-      <option value="mvf">Mongolian, Chakhar</option>
-      <option value="bxr">Buryat</option>
-      <option value="xal">Kalmyk</option>
+      <optgroup label="Also on the shipped model">
+        <option value="es">Spanish</option>
+        <option value="fr">French</option>
+        <option value="zh">Chinese</option>
+        <option value="ru">Russian</option>
+        <option value="ar">Arabic</option>
+        <option value="hi">Hindi</option>
+      </optgroup>
+      <optgroup label="Korean and Japanese">
+        <option value="ko">South Korean</option>
+        <option value="kp">North Korean</option>
+        <option value="ja">Japanese</option>
+      </optgroup>
+      <optgroup label="Manipuri">
+        <option value="mni">Manipuri</option>
+      </optgroup>
+      <optgroup label="Tibetan">
+        <option value="bo">Tibetan, Lhasa</option>
+        <option value="adx">Tibetan, Amdo</option>
+        <option value="khg">Tibetan, Kham</option>
+        <option value="sgs">Tibetan, Shigatse</option>
+      </optgroup>
+      <optgroup label="Near Tibet">
+        <option value="bft">Balti</option>
+        <option value="dzo">Dzongkha</option>
+        <option value="lbj">Ladakhi</option>
+        <option value="xsr">Sherpa</option>
+      </optgroup>
+      <optgroup label="Mongolian languages">
+        <option value="mn">Mongolian, Khalkha</option>
+        <option value="mvf">Mongolian, Chakhar</option>
+        <option value="bxr">Buryat</option>
+        <option value="xal">Kalmyk</option>
+      </optgroup>
     </select>
   </label>
+  <button id="advBtn" title="Cancel background music or a noise reference" disabled>Advanced</button>
   <span id="fileName"></span>
   <div id="status"><span id="stage"></span><div id="bar"><i></i></div></div>
   <button id="exitBtn" title="Close ClearWhisper (stops the program as well as this page)">Exit</button>
