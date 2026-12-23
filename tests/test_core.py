@@ -80,8 +80,8 @@ def test_review_window_names_the_company_and_languages():
                  "Mongolian, Khalkha", "Mongolian, Chakhar", "Buryat", "Kalmyk"):
         assert f">{name}</option>" in page
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()
-    assert 'id="secSound"' in page and 'id="secFaces"' in page and 'id="secLips"' in page
-    assert "Use these lengths" in page and "Assess this file again" in page
+    assert 'id="secLength"' in page
+    assert "Use this length" in page and "Assess this file again" in page
     for label in ("Whole file", "15 seconds", "30 seconds", "60 seconds", "120 seconds"):
         assert label in page or "SECTION_CHOICES" in page
 
@@ -94,10 +94,13 @@ def test_section_lengths_split_a_file_and_keep_the_word_on_the_cut():
     word = {"start": 29.8, "end": 30.4}
     assert word_in_span(word, 0.0, 30.0, False) is False
     assert word_in_span(word, 30.0, 60.0, False) is True
-    assert clean_sections({"sound": 30, "faces": 15, "lips": 60}) == {"sound": 30, "faces": 15, "lips": 60}
-    assert clean_sections({}) == {"sound": 0, "faces": 0, "lips": 0}
+    assert clean_sections({"length": 30}) == {"length": 30}
+    assert clean_sections({}) == {"length": 0}
+    assert clean_sections({"sound": 15, "faces": 15, "lips": 15}) == {"length": 15}
     with pytest.raises(ValueError):
-        clean_sections({"sound": 7})
+        clean_sections({"length": 7})
+    with pytest.raises(ValueError):
+        clean_sections({"sound": 30, "faces": 15, "lips": 60})
 
 
 def test_new_languages_route_to_the_right_recognizer():

@@ -60,7 +60,7 @@ class App:
     def __init__(self, model: str, language: str | None):
         self.models = Models(whisper_size=model)
         self.language = language
-        self.sections = {"sound": 0, "faces": 0, "lips": 0}
+        self.sections = {"length": 0}
         self.token = secrets.token_urlsafe(16)
         self.session: Session | None = None
         self.lock = threading.Lock()

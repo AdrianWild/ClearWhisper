@@ -34,6 +34,13 @@ class FrameStore:
         self._file = None
         self._bytes = 0
 
+    @property
+    def count(self) -> int:
+        """Frames written so far. A finished copy reports the same count."""
+        if self.failed:
+            return 0
+        return self._count
+
     def begin(self) -> None:
         """Start a new copy. A previous partial copy is discarded."""
         self.abort()
@@ -61,6 +68,8 @@ class FrameStore:
             self.abort()
             return False
         self._file.write(frame.tobytes())
+        # A later step may read this frame before the copy is finished.
+        self._file.flush()
         self._bytes += frame.nbytes
         self._count += 1
         return True
@@ -86,6 +95,8 @@ class FrameStore:
         """Drop an unfinished or oversized copy."""
         self.ready = False
         self.failed = True
+        self._count = 0
+        self._shape = None
         if self._file is not None:
             self._file.close()
             self._file = None
@@ -93,8 +104,27 @@ class FrameStore:
             if path.exists():
                 path.unlink()
 
+    def _meta(self) -> dict | None:
+        """Shape of the frames written so far, or None when nothing can be read."""
+        if self.failed or self._count == 0 or self._shape is None:
+            if self.ready and self.meta_path.exists():
+                return json.loads(self.meta_path.read_text())
+            return None
+        if self._file is not None:
+            self._file.flush()
+        if self.ready and self.meta_path.exists():
+            return json.loads(self.meta_path.read_text())
+        return {
+            "frames": self._count,
+            "height": int(self._shape[0]),
+            "width": int(self._shape[1]),
+            "fps": 25.0,
+        }
+
     def _mapped(self):
-        meta = json.loads(self.meta_path.read_text())
+        meta = self._meta()
+        if meta is None:
+            raise ValueError("no frames are stored yet")
         frames = np.memmap(
             self.raw_path, dtype=np.uint8, mode="r",
             shape=(meta["frames"], meta["height"], meta["width"], 3),
@@ -102,22 +132,22 @@ class FrameStore:
         return frames, meta
 
     def __iter__(self):
-        """Yield (time, rgb) pairs. Each rgb array is a copy, safe to keep."""
+        """Yield (time, rgb) pairs written so far. Each rgb array is a copy, safe to keep."""
+        if self._meta() is None:
+            return
         frames, meta = self._mapped()
         fps = float(meta["fps"])
         for index in range(int(meta["frames"])):
             yield index / fps, np.array(frames[index], copy=True)
 
     def frame(self, index: int) -> np.ndarray | None:
-        """One stored frame, or None when the index is outside the copy."""
-        if not self.ready:
+        """One stored frame, or None when the index is outside the frames written so far."""
+        meta = self._meta()
+        if meta is None or index < 0 or index >= int(meta["frames"]):
             return None
-        frames, meta = self._mapped()
-        if index < 0 or index >= int(meta["frames"]):
-            return None
+        frames, _ = self._mapped()
         return np.array(frames[index], copy=True)
 
     def __len__(self) -> int:
-        if not self.ready:
-            return 0
-        return int(json.loads(self.meta_path.read_text())["frames"])
+        meta = self._meta()
+        return 0 if meta is None else int(meta["frames"])

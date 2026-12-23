@@ -10,21 +10,19 @@ The play button follows the video. After a file is paused and another file is op
 
 Playback speed includes 1.25×. The recognizer still reads the original recording. The faster rate is only for listening and watching.
 
-While a file opens, the top right shows a percentage for transcribing sound, finding faces, and reading lips. On a video, sound and faces run together. The playable copy is published before those assessments finish, so the file can be played while the rest continues.
+While a file opens, the top right shows a percentage for transcribing sound, finding faces, and reading lips. On a video assessed as a whole file, sound and faces run together. The playable copy is published before those assessments finish, so the file can be played while the rest continues.
 
 ## Assessment sections
 
-**Advanced** can set a section length for each assessment: whole file, 15 seconds, 30 seconds, 60 seconds, or 120 seconds.
+**Advanced** sets one assessment length: whole file, 15 seconds, 30 seconds, 60 seconds, or 120 seconds.
 
-- **Whole file** keeps the earlier behavior. That assessment finishes before its result is complete.
-- A shorter length finishes the first stretch, shows that result, and continues with the next stretch. The file can be played while the later stretches run.
-- Sound sections overlap by 1.5 seconds. A word is kept in the section that contains the middle of the word, so the cut does not keep two copies.
-- Face tracking stays in time order. After each face section, the faces found so far are shown.
-- Lip reading starts after the faces are found. A lip section length shows the lip words as each stretch is read.
+- **Whole file** keeps the earlier behavior. Sound and faces run together, then lips are read.
+- A shorter length assesses the footage in stretches of that length. Each stretch is transcribed, searched for faces, and lip-read before the next stretch starts. The first stretch appears sooner. The whole file takes longer, because sound and faces no longer run together.
+- Sound stretches overlap by 1.5 seconds. A word is kept in the stretch that contains the middle of the word, so the cut does not keep two copies.
+- Face tracking stays in time order and continues across stretches, so a person keeps one identity.
+- Lip reading uses the faces found so far. If a later stretch changes the default face, the earlier lip words are read again for the new face.
 
-**Use these lengths** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved lengths. The default remains whole file, so a time frame can be tried and compared.
-
-On one 16-second meeting clip, with every assessment set to 15 seconds, the first faces and the first sound words appeared while the window was still working, and the file could be played.
+**Use this length** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved length. The default remains whole file, so a time frame can be tried and compared.
 
 ## Threads
 
@@ -32,7 +30,7 @@ This Linux machine has 4 CPU cores. The review window already uses more than one
 
 | Stage | What runs together | Why it stays that way |
 |---|---|---|
-| Opening a video | Sound transcription and face finding | The two assessments do not need each other's result until lip reading. |
+| Opening a video as a whole file | Sound transcription and face finding | The two assessments do not need each other's result until lip reading. A shorter assessment length runs them one stretch at a time. |
 | Face finding and mouth cropping | Frame decode on a worker, with the next frames queued | Decode can run ahead of the tracker. |
 | Mouth cropping | Up to 4 crop threads | Each mouth patch is independent once the face points are known. |
 | Review server | One thread per request | The page can poll while an assessment runs. |

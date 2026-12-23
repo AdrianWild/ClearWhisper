@@ -268,18 +268,12 @@ dialog::backdrop { background: #000a; }
 <dialog id="advDlg">
   <div class="dlgIn">
     <h3>Advanced</h3>
-    <p class="hint">A shorter section shows that first stretch, then you can play while the next section continues. Whole file waits until that assessment finishes. These lengths apply the next time a file is assessed.</p>
-    <label class="secRow">Transcribing sound
-      <select id="secSound" aria-label="Sound section length"></select>
-    </label>
-    <label class="secRow">Finding faces
-      <select id="secFaces" aria-label="Face section length"></select>
-    </label>
-    <label class="secRow">Reading lips
-      <select id="secLips" aria-label="Lip section length"></select>
+    <p class="hint">One length covers transcribing sound, finding faces, and reading lips. A shorter length finishes that stretch of all three, then continues with the next stretch. Whole file waits until the assessment finishes. This length applies the next time a file is assessed.</p>
+    <label class="secRow">Assessment length
+      <select id="secLength" aria-label="Assessment length"></select>
     </label>
     <div class="row">
-      <button class="primary" id="advApply">Use these lengths</button>
+      <button class="primary" id="advApply">Use this length</button>
       <button id="advAgain">Assess this file again</button>
     </div>
     <p class="hint" id="advSectionStatus"></p>
@@ -1448,14 +1442,12 @@ function cancelKind() {
 }
 const SECTION_CHOICES = [[0, "Whole file"], [15, "15 seconds"], [30, "30 seconds"], [60, "60 seconds"], [120, "120 seconds"]];
 function fillSectionMenus() {
-  for (const id of ["secSound", "secFaces", "secLips"]) {
-    const sel = $(id);
-    if (sel.options.length) continue;
-    for (const [value, label] of SECTION_CHOICES) {
-      const opt = document.createElement("option");
-      opt.value = String(value); opt.textContent = label;
-      sel.appendChild(opt);
-    }
+  const sel = $("secLength");
+  if (sel.options.length) return;
+  for (const [value, label] of SECTION_CHOICES) {
+    const opt = document.createElement("option");
+    opt.value = String(value); opt.textContent = label;
+    sel.appendChild(opt);
   }
 }
 function sectionLabel(n) {
@@ -1464,22 +1456,20 @@ function sectionLabel(n) {
 }
 function showAdvanced() {
   fillSectionMenus();
-  const sec = (S.st && S.st.sections) || { sound: 0, faces: 0, lips: 0 };
-  $("secSound").value = String(sec.sound || 0);
-  $("secFaces").value = String(sec.faces || 0);
-  $("secLips").value = String(sec.lips || 0);
-  $("advSectionStatus").textContent = "Sound " + sectionLabel(sec.sound) + ", faces " + sectionLabel(sec.faces) + ", lips " + sectionLabel(sec.lips) + ".";
+  const sec = (S.st && S.st.sections) || { length: 0 };
+  $("secLength").value = String(sec.length || 0);
+  $("advSectionStatus").textContent = sectionLabel(sec.length) + ".";
   const ref = S.st && S.st.reference;
   $("advStatus").textContent = ref ? ref.reason : (S.st && S.st.open && S.st.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
   $("advDlg").showModal();
 }
 async function saveSections(rerun) {
-  const body = { sound: +$("secSound").value, faces: +$("secFaces").value, lips: +$("secLips").value, rerun: !!rerun };
+  const body = { length: +$("secLength").value, rerun: !!rerun };
   const r = await api("/api/sections", body);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { flash(j.error || "Couldn't save those section lengths."); return; }
-  if (S.st) S.st.sections = j.sections || { sound: body.sound, faces: body.faces, lips: body.lips };
-  $("advSectionStatus").textContent = "Sound " + sectionLabel(body.sound) + ", faces " + sectionLabel(body.faces) + ", lips " + sectionLabel(body.lips) + ".";
+  if (!r.ok) { flash(j.error || "Couldn't save that assessment length."); return; }
+  if (S.st) S.st.sections = j.sections || { length: body.length };
+  $("advSectionStatus").textContent = sectionLabel(body.length) + ".";
   $("advDlg").close();
   poll();
 }

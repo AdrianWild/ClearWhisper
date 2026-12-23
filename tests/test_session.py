@@ -119,6 +119,28 @@ def test_frame_store_returns_the_same_frames_as_a_fresh_decode(tmp_path):
     assert np.array_equal(store.frame(0), decoded[0])
 
 
+def test_frame_store_can_be_read_before_the_copy_is_finished(tmp_path):
+    from cwlib.face import read_frames
+    from cwlib.frames import FrameStore
+
+    clip = Path(__file__).resolve().parent.parent / "data" / "raw" / "ami_shots" / "meeting-closeup.mp4"
+    if not clip.is_file():
+        pytest.skip("meeting clip is not in this checkout")
+    store = FrameStore(tmp_path)
+    store.begin()
+    first = None
+    for index, (_, rgb) in enumerate(read_frames(clip)):
+        assert store.append(rgb)
+        if index == 0:
+            first = rgb.copy()
+            # A later stretch can read frames already written, before the file ends.
+            assert store.count == 1
+            assert np.array_equal(store.frame(0), first)
+            break
+    assert first is not None
+    store.abort()
+
+
 def test_quality_speech_scan_is_reused_for_the_same_sound():
     from cwlib.asr import load_audio
     from cwlib.quality import speech_mask, speech_timestamps

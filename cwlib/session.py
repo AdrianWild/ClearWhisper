@@ -236,6 +236,26 @@ class Busy(Exception):
     pass
 
 
+class _FaceScan:
+    """One face-tracking pass. Chunked assessment keeps this open between stretches."""
+
+    def __init__(self, box: tuple[int, int, int, int] | None = None):
+        self.box = box
+        self.tracker = FaceTracker(4)
+        # A user focus area is already a crop. The automatic small-face search is for the whole picture.
+        self.crops = None if box else CropFaceFinder()
+        self.tracks: list[Track] = []
+        self.thumbs: dict[int, bytes] = {}
+        self.best_area: dict[int, float] = {}
+        # Detections from a cropped area are shifted back into whole-picture pixels.
+        self.crop_offset = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
+        self.frame_count = 0
+        self.held = None
+        self.frames = None
+        self.exhausted = False
+        self.closed = False
+
+
 class Session:
     """One opened file. The review server polls `state()` and reads the payloads below.
 
@@ -277,10 +297,17 @@ class Session:
         self.raw_audio: np.ndarray | None = None
         self.reference: dict | None = None
         self.frame_store: FrameStore | None = None
+        # True while a chunked assessment is still writing the frame copy.
+        # Later steps may read the frames already stored.
+        self._frame_copy_open = False
         self.face_speakers: dict[int, str] = {}   # track id -> speaker label, after voices are matched
         self.speaker_words: dict[str, int] = {}
         self.speakers_pinned = False
         self.sound_audio: np.ndarray | None = None  # the waveform the current words were read from
+
+    def _section_length(self) -> int:
+        """Shared Advanced length in seconds. 0 means the whole file."""
+        return int(self.sections.get("length", 0))
 
     # ---------------------------------------------------------------- jobs
 
@@ -342,7 +369,12 @@ class Session:
 
     def _analyze(self):
         """Steps: probe the file, load sound, publish a playable copy, draw the
-        spectrogram, find faces while the sound is transcribed, then read lips."""
+        spectrogram, then assess the footage.
+
+        Whole file finds faces while the sound is transcribed, then reads lips.
+        A shared section length finishes sound, faces, and lips on each stretch
+        before the next stretch starts.
+        """
         media_path = self.path
         self._set("Opening file")
         self.has_audio, self.has_video = has_audio_stream(media_path), has_video_stream(media_path)
@@ -391,6 +423,10 @@ class Session:
                          frames=preview_frames)
             self.media_path = preview_path
         self._bump("media")
+
+        if self._section_length():
+            self._analyze_chunks(audio, media_path, spec_thread, spec_error)
+            return
 
         face_thread = None
         face_error: list[BaseException] = []
@@ -454,6 +490,106 @@ class Session:
                 else:
                     self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
 
+    def _analyze_chunks(self, audio, media_path: Path, spec_thread, spec_error: list):
+        """Assess one stretch at a time: sound, then faces, then lips.
+
+        The face tracker stays open across stretches, so a person keeps one
+        identity. Frames decoded for a stretch stay available for lip reading.
+        """
+        length = self._section_length()
+        duration = len(audio) / SR if audio is not None else self.duration
+        spans = section_spans(duration, length)
+        words: list[dict] = []
+        regions: list[dict] = []
+        language = self.language
+        info = None
+        scan = None
+        lips_through = 0
+        lip_key = None
+        finished = False
+        try:
+            if self.has_video:
+                scan = self._open_face_scan()
+            for index, (start, end) in enumerate(spans):
+                last = index == len(spans) - 1
+                if audio is not None:
+                    info, language = self._transcribe_span(
+                        audio, media_path, start, end, last, index, len(spans),
+                        words, regions, language)
+                if scan is not None:
+                    self._advance_faces(scan, end, last, start)
+                    self._store_faces(scan.tracks, scan.thumbs, scan.frame_count, done=False)
+                    with self.lock:
+                        self._join_broken_tracks()
+                        self._sel_cache = None
+                    if audio is not None and self.audio_words:
+                        self._pin_speakers(audio)
+                    elif not self.user_picked:
+                        with self.lock:
+                            listed = self._listed()
+                            self.selected = self._default_selection() if listed else []
+                        self._bump("sel")
+                    if self.selected and self._lip_model_ready() and self._lips_allowed():
+                        key = self._key()
+                        reuse = lips_through if key == lip_key else 0
+                        try:
+                            self._read_lips(until_frame=scan.frame_count, reuse_before=reuse, required=False)
+                        except ValueError as e:
+                            if last:
+                                self.notes.append(str(e))
+                        lip_key = self._key()
+                        lips_through = scan.frame_count
+                    elif self.language_found not in (None, "en", "zh") and last:
+                        self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
+            if audio is None:
+                self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
+                self._bump("words")
+            elif info is None:
+                raise ValueError("no sound to transcribe")
+            else:
+                if language is not None:
+                    info.language = language
+                    self.language_found = language
+                if info.language != "en":
+                    self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
+                extra = getattr(info, "note", "")
+                if extra:
+                    self.notes.append(extra)
+            finished = True
+        finally:
+            if scan is not None:
+                self._close_face_scan(scan, finished=finished and scan.frame_count > 0)
+            if spec_thread is not None:
+                spec_thread.join()
+        if spec_error:
+            raise spec_error[0]
+        if self.has_video and scan is not None:
+            self._store_faces(scan.tracks, scan.thumbs, scan.frame_count, done=True)
+            listed = self._listed()
+            if not listed:
+                self.notes.append("No face was found in the picture. If you can see one, use Focus on an area "
+                                  "and drag a box around the head and shoulders.")
+            elif not self._lip_model_ready():
+                self.notes.append("Lip-reading model not installed (run tools/setup_models.py); showing sound only.")
+            else:
+                if not self.user_picked:
+                    self.selected = self._default_selection()
+                if len(listed) > len(self.selected):
+                    self.notes.append(f"{len(listed)} faces found. The lips shown are from the highlighted one; "
+                                      "click another face and press Read lips to change.")
+                if self._voices_match_faces() and len(listed) > len(self.face_speakers):
+                    self.notes.append("A face that was not talking stays in the list. Click it and press Read lips to use it.")
+                self._bump("sel")
+                # The last stretch was read before tracks were joined for the finished list.
+                # Read again only when that join changed the picked face.
+                if self.selected and self._lips_allowed() and self._key() != lip_key:
+                    try:
+                        self._read_lips()
+                    except ValueError as e:
+                        self.notes.append(str(e))
+                if self.language_found == "zh" and self._lips_allowed():
+                    self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
+
     def apply_reference(self, path: Path, kind: str):
         self._start(self._apply_reference, Path(path).expanduser(), kind)
 
@@ -504,7 +640,7 @@ class Session:
         the word. The first detected language is reused for the later sections.
         """
         duration = len(audio) / SR
-        spans = section_spans(duration, self.sections["sound"])
+        spans = section_spans(duration, self._section_length())
         words: list[dict] = []
         regions: list[dict] = []
         info = None
@@ -512,33 +648,9 @@ class Session:
         section_count = len(spans)
         for section_index, (start, end) in enumerate(spans):
             last = section_index == section_count - 1
-            label = "Transcribing sound" if section_count == 1 else f"Transcribing sound {clock(start)}–{clock(end)}"
-            self._report_part("sound", label, section_index / section_count)
-            overlap = SOUND_OVERLAP if section_count > 1 else 0.0
-            slice_start = max(0.0, start - overlap)
-            slice_end = min(duration, end + (0.0 if last else overlap))
-            audio_slice = audio[int(round(slice_start * SR)):int(round(slice_end * SR))]
-
-            def progress(fraction, section_index=section_index, section_count=section_count, label=label):
-                self._report_part("sound", label,
-                                  (section_index + max(0.0, min(1.0, float(fraction)))) / section_count)
-
-            part_words, part_regions, info, _ = audio_path(
-                path, self.models, language, audio=audio_slice, progress=progress)
-            if language is None and info is not None:
-                language = info.language
-            part_words = offset_times(part_words, slice_start)
-            part_regions = offset_times(part_regions, slice_start)
-            if section_count > 1:
-                part_words = [word for word in part_words if word_in_span(word, start, end, last)]
-                part_regions = clip_regions(part_regions, start, duration if last else end)
-            words.extend(part_words)
-            regions.extend(part_regions)
-            self.audio_words = list(words)
-            self.regions = merge_regions(regions)
-            if info is not None:
-                self.language_found = info.language if language is None else language
-            self._bump("words")
+            info, language = self._transcribe_span(
+                audio, path, start, end, last, section_index, section_count,
+                words, regions, language, together=True)
         self._report_part("sound", None)
         if info is None:
             raise ValueError("no sound to transcribe")
@@ -547,10 +659,54 @@ class Session:
             self.language_found = language
         return info
 
+    def _transcribe_span(self, audio, path, start, end, last, section_index, section_count,
+                         words, regions, language, together: bool = False):
+        """Transcribe one sound stretch and publish the words kept so far."""
+        duration = len(audio) / SR
+        label = "Transcribing sound" if section_count == 1 else f"Transcribing sound {clock(start)}–{clock(end)}"
+        if together:
+            self._report_part("sound", label, section_index / section_count)
+        else:
+            self._set(label, section_index / max(section_count, 1))
+        overlap = SOUND_OVERLAP if section_count > 1 else 0.0
+        slice_start = max(0.0, start - overlap)
+        slice_end = min(duration, end + (0.0 if last else overlap))
+        audio_slice = audio[int(round(slice_start * SR)):int(round(slice_end * SR))]
+
+        def progress(fraction, section_index=section_index, section_count=section_count, label=label):
+            reached = (section_index + max(0.0, min(1.0, float(fraction)))) / section_count
+            if together:
+                self._report_part("sound", label, reached)
+            else:
+                self._set(label, reached)
+
+        part_words, part_regions, info, _ = audio_path(
+            path, self.models, language, audio=audio_slice, progress=progress)
+        if language is None and info is not None:
+            language = info.language
+        part_words = offset_times(part_words, slice_start)
+        part_regions = offset_times(part_regions, slice_start)
+        if section_count > 1:
+            part_words = [word for word in part_words if word_in_span(word, start, end, last)]
+            part_regions = clip_regions(part_regions, start, duration if last else end)
+        words.extend(part_words)
+        regions.extend(part_regions)
+        self.audio_words = list(words)
+        self.regions = merge_regions(regions)
+        if info is not None:
+            self.language_found = info.language if language is None else language
+        self._bump("words")
+        return info, language
+
     def _iter_frames(self):
         """Yield the 25 fps frames. The first pass decodes the file and keeps a copy when it fits."""
         store = self.frame_store
         if store is not None and store.ready:
+            yield from store
+            return
+        # A chunked assessment pauses the decoder between stretches. Readers
+        # use the frames already stored, and do not start a second decode.
+        if store is not None and self._frame_copy_open and store.count and not store.failed:
             yield from store
             return
         if store is None or store.failed:
@@ -571,69 +727,151 @@ class Session:
             elif not store.ready:
                 store.abort()
 
+    def _open_face_scan(self, box: tuple[int, int, int, int] | None = None, frames=None):
+        """Start one face tracker. The same tracker can continue across stretches."""
+        scan = _FaceScan(box)
+        source = frames if frames is not None else self._scan_frames()
+        scan.frames = prefetch_frames(self.path, frames=source)
+        return scan
+
+    def _scan_frames(self):
+        """Frames for a chunked face pass. A finished copy is read again. Otherwise decode and store."""
+        store = self.frame_store
+        if store is not None and store.ready:
+            yield from store
+            return
+        yield from self._decode_and_store()
+
+    def _decode_and_store(self):
+        """Decode the file once, keeping frames so a later stretch can read them."""
+        store = self.frame_store
+        writing = store is not None and not store.failed and not store.ready
+        if writing:
+            store.begin()
+            self._frame_copy_open = True
+        finished = False
+        try:
+            for time_s, rgb in read_frames(self.path):
+                if writing and not store.failed:
+                    store.append(rgb)
+                yield time_s, rgb
+            finished = True
+        finally:
+            if writing:
+                if finished and not store.failed:
+                    store.finish()
+                elif not store.ready:
+                    store.abort()
+                self._frame_copy_open = False
+
+    def _next_scan_frame(self, scan: "_FaceScan"):
+        """Next decoded frame, including one held back at the previous stretch."""
+        if scan.held is not None:
+            item = scan.held
+            scan.held = None
+            return item
+        return next(scan.frames)
+
+    def _track_scan_frame(self, scan: "_FaceScan", time_s: float, rgb: np.ndarray):
+        """Find faces on one frame and add them to the open tracker."""
+        import cv2
+
+        frame_index = scan.frame_count
+        scan.frame_count = frame_index + 1
+        if frame_index == 0 and not self.width:
+            self.height, self.width = rgb.shape[:2]
+        box = scan.box
+        view = np.ascontiguousarray(rgb[box[1]:box[3], box[0]:box[2]]) if box else rgb
+        detections = []
+        found = detect_faces(scan.tracker, view, time_s, scan.crops) if box is None else scan.tracker.faces(view, time_s)
+        for points4, mouth_gap, bounds, mesh in found:
+            detections.append((
+                points4 + scan.crop_offset,
+                mouth_gap,
+                (bounds[0] + scan.crop_offset[0], bounds[1] + scan.crop_offset[1],
+                 bounds[2] + scan.crop_offset[0], bounds[3] + scan.crop_offset[1]),
+                mesh + scan.crop_offset,
+            ))
+        for track in assign_detections(scan.tracks, detections, frame_index, FPS, keep_mesh=True):
+            x0, y0, x1, y1 = track.boxes[-1]
+            area = (x1 - x0) * (y1 - y0)
+            # Refresh the thumbnail when this face is clearly larger than the last saved crop.
+            if area > 1.3 * scan.best_area.get(track.id, 0.0):
+                thumb_margin = 0.25 * max(x1 - x0, y1 - y0)
+                top, left = max(0, int(y0 - thumb_margin)), max(0, int(x0 - thumb_margin))
+                patch = rgb[top:int(y1 + thumb_margin), left:int(x1 + thumb_margin)]
+                if patch.size:
+                    scale = 96 / max(patch.shape[:2])
+                    patch = cv2.resize(patch, (max(1, int(patch.shape[1] * scale)),
+                                               max(1, int(patch.shape[0] * scale))))
+                    ok, encoded = cv2.imencode(".jpg", cv2.cvtColor(patch, cv2.COLOR_RGB2BGR))
+                    if ok:
+                        scan.thumbs[track.id] = encoded.tobytes()
+                        scan.best_area[track.id] = area
+
+    def _advance_faces(self, scan: "_FaceScan", until_s: float, last: bool, start_s: float):
+        """Track frames until this stretch ends. The next stretch keeps the same tracker."""
+        label = f"Finding faces {clock(start_s)}–{clock(until_s)}"
+        self._set(label, start_s / self.duration if self.duration else 0.0)
+        while True:
+            try:
+                time_s, rgb = self._next_scan_frame(scan)
+            except StopIteration:
+                scan.exhausted = True
+                return
+            # The frame that reaches the cut belongs to the next stretch.
+            if not last and scan.frame_count and time_s + 1e-6 >= until_s:
+                scan.held = (time_s, rgb)
+                return
+            self._track_scan_frame(scan, time_s, rgb)
+            if scan.frame_count % 10 == 0:
+                self._set(f"Finding faces {clock(time_s)}",
+                          min(1.0, (time_s / self.duration) if self.duration else 0.0))
+
+    def _close_face_scan(self, scan: "_FaceScan", finished: bool):
+        """Close the tracker. An unfinished decode drops the partial frame copy."""
+        if scan.closed:
+            return
+        scan.closed = True
+        scan.tracker.close()
+        if scan.crops is not None:
+            scan.crops.close()
+        if not finished and self.frame_store is not None and not self.frame_store.ready:
+            self.frame_store.abort()
+            self._frame_copy_open = False
+        elif finished and scan.frames is not None and not scan.exhausted:
+            # Finish the decode so the stored frames are marked ready.
+            for _ in scan.frames:
+                pass
+        scan.exhausted = True
+
     def _track_pass(self, stage: str, box: tuple[int, int, int, int] | None = None, report=None,
                     section_s: float = 0, on_prefix=None):
         """Run the face tracker over the file, on the whole picture or on one area of
         it (x0, y0, x1, y1). Returns (tracks with ids 0.., thumbnails by id, frame count).
         Track coordinates are always in whole-picture pixels.
         on_prefix, if given, is called after each section_s seconds of footage."""
-        import cv2
-
         report = report or self._set
         report(stage, 0.0)
-        tracker = FaceTracker(4)
-        # A user focus area is already a crop. The automatic small-face search is for the whole picture.
-        crops = None if box else CropFaceFinder()
-        tracks: list[Track] = []
-        thumbs: dict[int, bytes] = {}
-        best_area: dict[int, float] = {}
-        # Detections from a cropped area are shifted back into whole-picture pixels.
-        crop_offset = np.array([box[0], box[1]], dtype=float) if box else np.zeros(2)
-        frame_count = 0
+        scan = self._open_face_scan(box, frames=self._iter_frames())
         next_section_at = float(section_s) if section_s else 0.0
         try:
-            for frame_index, (time_s, rgb) in enumerate(prefetch_frames(self.path, frames=self._iter_frames())):
-                frame_count = frame_index + 1
-                if frame_index == 0 and not self.width:
-                    self.height, self.width = rgb.shape[:2]
-                view = np.ascontiguousarray(rgb[box[1]:box[3], box[0]:box[2]]) if box else rgb
-                detections = []
-                found = detect_faces(tracker, view, time_s, crops) if box is None else tracker.faces(view, time_s)
-                for points4, mouth_gap, bounds, mesh in found:
-                    detections.append((
-                        points4 + crop_offset,
-                        mouth_gap,
-                        (bounds[0] + crop_offset[0], bounds[1] + crop_offset[1],
-                         bounds[2] + crop_offset[0], bounds[3] + crop_offset[1]),
-                        mesh + crop_offset,
-                    ))
-                for track in assign_detections(tracks, detections, frame_index, FPS, keep_mesh=True):
-                    x0, y0, x1, y1 = track.boxes[-1]
-                    area = (x1 - x0) * (y1 - y0)
-                    # Refresh the thumbnail when this face is clearly larger than the last saved crop.
-                    if area > 1.3 * best_area.get(track.id, 0.0):
-                        thumb_margin = 0.25 * max(x1 - x0, y1 - y0)
-                        top, left = max(0, int(y0 - thumb_margin)), max(0, int(x0 - thumb_margin))
-                        patch = rgb[top:int(y1 + thumb_margin), left:int(x1 + thumb_margin)]
-                        if patch.size:
-                            scale = 96 / max(patch.shape[:2])
-                            patch = cv2.resize(patch, (max(1, int(patch.shape[1] * scale)),
-                                                       max(1, int(patch.shape[0] * scale))))
-                            ok, encoded = cv2.imencode(".jpg", cv2.cvtColor(patch, cv2.COLOR_RGB2BGR))
-                            if ok:
-                                thumbs[track.id] = encoded.tobytes()
-                                best_area[track.id] = area
-                if frame_index % 10 == 0:
+            while True:
+                try:
+                    time_s, rgb = self._next_scan_frame(scan)
+                except StopIteration:
+                    scan.exhausted = True
+                    break
+                self._track_scan_frame(scan, time_s, rgb)
+                if scan.frame_count % 10 == 1:
                     shown = stage if not section_s else f"{stage} {clock(time_s)}"
                     report(shown, min(1.0, (time_s / self.duration) if self.duration else 0.0))
                 if on_prefix and section_s and time_s + 1e-6 >= next_section_at:
-                    on_prefix(tracks, thumbs, frame_count)
+                    on_prefix(scan.tracks, scan.thumbs, scan.frame_count)
                     next_section_at += float(section_s)
         finally:
-            tracker.close()
-            if crops is not None:
-                crops.close()
-        return tracks, thumbs, frame_count
+            self._close_face_scan(scan, finished=scan.exhausted)
+        return scan.tracks, scan.thumbs, scan.frame_count
 
     def _copy_tracks(self, tracks: list[Track]) -> list[Track]:
         """Copy tracks so a later frame cannot change a face list already shown."""
@@ -669,7 +907,9 @@ class Session:
     def _track(self, alongside_sound: bool = False):
         """Find faces for the open file. A face section length publishes the faces found so far."""
         report = (lambda stage, progress=None: self._report_part("faces", stage, progress)) if alongside_sound else None
-        section = self.sections["faces"]
+        # Whole-file assessment publishes faces once, at the end. A shared length
+        # uses the chunked path instead of this pass.
+        section = 0
 
         def publish(tracks, thumbs, n):
             self._store_faces(tracks, thumbs, n, done=False)
@@ -765,19 +1005,44 @@ class Session:
             raise ValueError("lip reading is English and Chinese only")
         self._start(self._read_lips)
 
-    def _read_lips(self):
+    def _read_lips(self, until_frame: int | None = None, reuse_before: int = 0, required: bool = True):
         """Crop the picked mouth, then read each on-screen stretch.
 
         Cropping uses up to 4 threads. Lip reading itself stays on one model, one
-        window at a time. A lip section length publishes the words read so far.
+        window at a time. until_frame stops at the footage assessed so far.
+        reuse_before keeps lip words from stretches that already ended, and
+        reads again any stretch that continues into the new footage.
         """
         from .vsr import split_windows, vsr_word_features
 
         with self.lock:
             selection = self._selection()
             cache_key = selection["key"]
-        lip_stretches = selection["lip_segments"]
+        lip_stretches = []
+        for start, end in selection["lip_segments"]:
+            if until_frame is not None:
+                end = min(end, until_frame)
+            if end - start >= MIN_STRETCH:
+                lip_stretches.append((start, end))
+        kept_words = []
+        if reuse_before and cache_key in self.lip_cache:
+            kept_words = [word for word in self.lip_cache[cache_key]
+                          if float(word["end"]) <= reuse_before / FPS + 1e-3]
+            lip_stretches = [(start, end) for start, end in lip_stretches if end > reuse_before]
+            # A stretch that continues is read again from its start, so drop the
+            # earlier words that fall inside that stretch.
+            if lip_stretches:
+                cut = lip_stretches[0][0] / FPS
+                kept_words = [word for word in kept_words if float(word["start"]) < cut - 1e-3]
         if not lip_stretches:
+            if kept_words:
+                with self.lock:
+                    self.lip_cache[cache_key] = kept_words
+                self._bump("words")
+                self._bump("sel")
+                return
+            if not required:
+                return
             widths = [face_width(track) for track in (self._track_by_id(i) for i in self.selected) if track]
             if widths and max(widths) < READ_FACE_PX:
                 raise ValueError("the picked face is too small to lip-read")
@@ -821,9 +1086,10 @@ class Session:
         reader = self.models.zh_lip_reader() if chinese else self.models.lip_reader()
         lip_confidence = None if chinese else self.models.lip_conf()
         total_frames = sum(end - start for start, end in lip_stretches)
-        frames_done, lip_words = 0, []
-        lip_section = self.sections["lips"]
-        next_lip_at = float(lip_section) if lip_section else 0.0
+        frames_done, lip_words = 0, list(kept_words)
+        # A shared length already stops at the stretch. Whole file reads every stretch.
+        lip_section = 0
+        next_lip_at = 0.0
         for (start, end), mouth_crops in zip(lip_stretches, crops):
             stretch_frames = end - start
             seen_frames = np.flatnonzero(~np.isnan(mouth_opening[start:end]))
@@ -1361,7 +1627,7 @@ class Session:
         if M is None:
             return None
         rgb = None
-        if self.frame_store is not None and self.frame_store.ready:
+        if self.frame_store is not None and (self.frame_store.ready or self.frame_store.count):
             rgb = self.frame_store.frame(frame)
         if rgb is None:
             rgb = grab_frame(self.path, frame / FPS)

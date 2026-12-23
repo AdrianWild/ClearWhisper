@@ -130,11 +130,11 @@ The window is served on 127.0.0.1 only, with a one-time key in the address. Noth
 - Click a word to jump there. Scroll to zoom. Space plays or pauses. The speed menu includes 1.25×. That rate is for listening. The recognizer still reads the original recording.
 - **Save files** writes the transcript, the word list, and the quality file next to the video.
 
-**Advanced** sets how long each assessment section is: whole file, 15, 30, 60, or 120 seconds, separately for transcribing sound, finding faces, and reading lips. Whole file waits until that assessment finishes. A shorter section shows the first stretch, and the file can be played while the next section continues. **Use these lengths** saves the choice for the next assessment. **Assess this file again** runs the open file with those lengths. The default is whole file. Sound sections overlap by 1.5 seconds so a word on the cut is not lost. Face tracking stays in time order and shows the faces found so far. Lip reading starts after the faces are found.
+**Advanced** sets one assessment length: whole file, 15, 30, 60, or 120 seconds. Whole file waits until the assessment finishes. A shorter length finishes that stretch of sound, faces, and lips, shows those results, then continues with the next stretch. The file can be played while later stretches run. **Use this length** saves the choice for the next assessment. **Assess this file again** runs the open file with that length. The default is whole file. Sound stretches overlap by 1.5 seconds so a word on the cut is not lost. Face tracking stays in time order, and a person keeps one identity across stretches.
 
 The same dialog cancels background music or a noise reference when a second file is supplied. The recording that plays stays the original. **Use the original sound** puts the first transcript back.
 
-The top right shows a percentage while sound is transcribed, faces are found, and lips are read. On a video, sound and faces run together. The playable copy appears before those assessments finish.
+The top right shows a percentage while sound is transcribed, faces are found, and lips are read. On a video assessed as a whole file, sound and faces run together. A shorter assessment length runs those steps one stretch at a time. The playable copy appears before those assessments finish.
 
 Sound-only files work the same way without the picture. Cover art in a sound file is ignored. Files a browser cannot play get a temporary playable copy.
 
@@ -152,7 +152,7 @@ On six LibriSpeech clips mixed with real noise, a 100 Hz high-pass helped at 0 d
 
 ## Threads
 
-Sound transcription and face finding already run together. Frame decode runs ahead on a worker. Mouth crops use up to 4 threads. Whisper on Linux stays on one thread so the words stay stable. Face tracking stays in frame order. Lip reading uses one model, one mouth window at a time. The longer assessment is in `docs/CHANGES.md`.
+On a whole file, sound transcription and face finding run together. A shorter assessment length runs sound, faces, and lips on one stretch before the next. Frame decode runs ahead on a worker. Mouth crops use up to 4 threads. Whisper on Linux stays on one thread so the words stay stable. Face tracking stays in frame order. Lip reading uses one model, one mouth window at a time. The longer assessment is in `docs/CHANGES.md`.
 
 ## Papers
 

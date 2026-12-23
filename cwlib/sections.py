@@ -1,29 +1,48 @@
-"""Section lengths for the review window.
+"""Section length for the review window.
 
-A length of 0 means the whole file. The other lengths are seconds. Sound
-sections overlap so a word that sits on a cut is still heard in full.
+A length of 0 means the whole file. The other lengths are seconds. When a
+length is set, each stretch of footage is transcribed, searched for faces,
+and lip-read before the next stretch. Sound stretches overlap so a word that
+sits on a cut is still heard in full.
 """
 from __future__ import annotations
 
 SECTION_LENGTHS = (0, 15, 30, 60, 120)
 SOUND_OVERLAP = 1.5
-SECTION_KEYS = ("sound", "faces", "lips")
+# Older saves named a length for each assessment. A new save uses one length.
+_OLD_KEYS = ("sound", "faces", "lips")
 
 
 def clean_sections(raw) -> dict[str, int]:
-    """Return sound, faces, and lips lengths. Missing keys stay whole-file."""
+    """Return the shared section length. A missing length stays whole-file."""
     raw = raw or {}
-    out = {}
-    for key in SECTION_KEYS:
-        value = raw.get(key, 0)
-        try:
-            value = int(value)
-        except (TypeError, ValueError) as e:
-            raise ValueError(f"{key} section length must be a number of seconds") from e
-        if value not in SECTION_LENGTHS:
-            raise ValueError(f"{key} section length must be whole file, 15, 30, 60, or 120 seconds")
-        out[key] = value
-    return out
+    if "length" in raw:
+        value = raw.get("length", 0)
+    elif any(key in raw for key in _OLD_KEYS):
+        # A page that still sends the three old lengths is accepted only when
+        # they are the same length. Mixed lengths are no longer a setting.
+        values = []
+        for key in _OLD_KEYS:
+            if key not in raw:
+                continue
+            values.append(_clean_length(raw.get(key), key))
+        if len(set(values)) > 1:
+            raise ValueError("section length must be one shared length")
+        value = values[0] if values else 0
+    else:
+        value = 0
+    return {"length": _clean_length(value, "section")}
+
+
+def _clean_length(value, label: str) -> int:
+    """One allowed length in seconds. 0 means the whole file."""
+    try:
+        value = int(value)
+    except (TypeError, ValueError) as e:
+        raise ValueError(f"{label} length must be a number of seconds") from e
+    if value not in SECTION_LENGTHS:
+        raise ValueError(f"{label} length must be whole file, 15, 30, 60, or 120 seconds")
+    return value
 
 
 def section_spans(duration: float, section_s: float) -> list[tuple[float, float]]:
