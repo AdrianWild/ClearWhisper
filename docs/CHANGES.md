@@ -10,7 +10,7 @@ The play button follows the video. After a file is paused and another file is op
 
 Playback speed includes 1.25×. The recognizer still reads the original recording. The faster rate is only for listening and watching.
 
-While a file opens, the top right shows a percentage for transcribing sound, finding faces, and reading lips. On a video assessed as a whole file, sound and faces run together. The playable copy is published before those assessments finish, so the file can be played while the rest continues.
+While a file opens, the top right shows a percentage for transcribing sound, translating into English, finding faces, and reading lips. On a video assessed as a whole file, sound and faces run together. The playable copy is published before those assessments finish, so the file can be played while the rest continues.
 
 ## Assessment sections
 

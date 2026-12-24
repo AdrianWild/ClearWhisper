@@ -150,6 +150,15 @@ def test_english_translation_follows_the_transcript_script():
     else:
         raise AssertionError("translation continued after it was asked to stop")
 
+    seen = []
+    reused = [
+        {"text": "hello world", "source": "hola mundo", "start": 0.0, "end": 0.9},
+        {"text": "goodbye", "source": "adiós", "start": 2.0, "end": 2.4},
+    ]
+    again = translate_words(words, "es", reused, progress=seen.append)
+    assert [item["text"] for item in again] == ["hello world", "goodbye"]
+    assert seen == [0.0, 0.5, 1.0]
+
 
 def test_language_tokens_keep_script_and_chinese_characters():
     assert word_tokens("El niño está aquí.") == ["el", "niño", "está", "aquí"]

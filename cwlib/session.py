@@ -807,12 +807,17 @@ class Session:
             self._bump("words")
             return
         label = "Translating into English"
-        if together:
-            self._report_part("english", label)
-        else:
-            self._set(label)
+        def note(fraction):
+            reached = max(0.0, min(1.0, float(fraction)))
+            if together:
+                self._report_part("english", label, reached)
+            else:
+                self._set(label, reached)
+
+        note(0.0)
         try:
-            self.english = translate_words(self.audio_words, language, self.english, stopped=self._check_stop)
+            self.english = translate_words(
+                self.audio_words, language, self.english, stopped=self._check_stop, progress=note)
         except Exception as e:  # noqa: BLE001
             self.english = []
             note = "The English translation could not be written. The transcript stays in the spoken language."

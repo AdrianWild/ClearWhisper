@@ -134,7 +134,7 @@ The window is served on 127.0.0.1 only, with a one-time key in the address. Noth
 
 The same dialog cancels background music or a noise reference when a second file is supplied. The recording that plays stays the original. **Use the original sound** puts the first transcript back.
 
-The top right shows a percentage while sound is transcribed, faces are found, and lips are read. On a video assessed as a whole file, sound and faces run together. A shorter assessment length runs those steps one stretch at a time. The playable copy appears before those assessments finish.
+The top right shows a percentage while sound is transcribed, the transcript is translated into English, faces are found, and lips are read. On a video assessed as a whole file, sound and faces run together. A shorter assessment length runs those steps one stretch at a time. The playable copy appears before those assessments finish.
 
 Sound-only files work the same way without the picture. Cover art in a sound file is ignored. Files a browser cannot play get a temporary playable copy.
 

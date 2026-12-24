@@ -116,9 +116,39 @@ def load():
         return _tokenizer, _model
 
 
-def translate_text(text: str, language: str) -> str:
-    """One phrase, from the spoken language into English."""
+class _TokenProgress:
+    """Counts generated tokens. The first batch is the prompt, so it is skipped."""
+
+    def __init__(self):
+        self.tokens = 0
+        self.prompt = True
+        self.done = False
+        self.ids = []
+
+    def put(self, value):
+        if self.prompt:
+            self.prompt = False
+            return
+        if getattr(value, "shape", None) is not None and len(value.shape) > 1:
+            value = value[0]
+        added = value.tolist() if hasattr(value, "tolist") else list(value)
+        self.ids.extend(added)
+        self.tokens += len(added)
+
+    def end(self):
+        self.done = True
+
+
+def translate_text(text: str, language: str, stopped=None, progress=None) -> str:
+    """One phrase, from the spoken language into English.
+
+    progress, if given, is called with a fraction that rises while the phrase
+    is being written and stays below 1 until the phrase is finished.
+    """
+    import time
+
     import torch
+    from transformers import StoppingCriteria, StoppingCriteriaList
 
     source = source_code(language)
     if source is None:
@@ -127,33 +157,89 @@ def translate_text(text: str, language: str) -> str:
     tokenizer.src_lang = source
     encoded = tokenizer(text, return_tensors="pt", truncation=True, max_length=256)
     forced = tokenizer.convert_tokens_to_ids(TARGET)
-    with _lock, torch.no_grad():
-        generated = model.generate(**encoded, forced_bos_token_id=forced, max_new_tokens=128, max_length=256)
-    return tokenizer.batch_decode(generated, skip_special_tokens=True)[0].strip()
+    # The finished length is unknown. Start from the source length, then
+    # stretch the estimate if the English line runs longer. The meter stays
+    # under the phrase until the last token arrives.
+    expected = max(8, int(encoded["input_ids"].shape[-1]))
+    streamer = _TokenProgress()
+    stop_now = {"stop": False}
+
+    class _StopWhenAsked(StoppingCriteria):
+        def __call__(self, input_ids, scores, **kwargs):
+            return stop_now["stop"]
+
+    failure = []
+
+    def run():
+        try:
+            with _lock, torch.no_grad():
+                model.generate(
+                    **encoded, forced_bos_token_id=forced, max_new_tokens=128, max_length=256,
+                    streamer=streamer, stopping_criteria=StoppingCriteriaList([_StopWhenAsked()]))
+        except Exception as e:  # noqa: BLE001
+            failure.append(e)
+            streamer.end()
+
+    worker = threading.Thread(target=run, daemon=True)
+    worker.start()
+    try:
+        while not streamer.done:
+            if stopped:
+                stopped()
+            if streamer.tokens >= expected * 0.9:
+                expected = streamer.tokens + 4
+            if progress:
+                progress(min(0.95, streamer.tokens / expected))
+            time.sleep(0.12)
+    except BaseException:
+        stop_now["stop"] = True
+        while not streamer.done:
+            time.sleep(0.05)
+        worker.join()
+        raise
+    worker.join()
+    if failure:
+        raise failure[0]
+    if progress:
+        progress(1.0)
+    return tokenizer.decode(streamer.ids, skip_special_tokens=True).strip()
 
 
 def translate_words(words: list[dict], language: str | None, previous: list[dict] | None = None,
-                    stopped=None) -> list[dict]:
-    """English lines for the sound transcript. A phrase already translated is reused."""
+                    stopped=None, progress=None) -> list[dict]:
+    """English lines for the sound transcript. A phrase already translated is reused.
+
+    progress, if given, is called with a fraction from 0 to 1 after each phrase.
+    """
     if source_code(language) is None or not words:
         return []
     known = {(round(item["start"], 3), item.get("source", "")): item for item in previous or []}
     lines = []
-    for phrase in phrases(words):
+    groups = phrases(words)
+    total = max(len(groups), 1)
+    if progress:
+        progress(0.0)
+    for index, phrase in enumerate(groups):
         if stopped:
             stopped()
         key = (round(phrase["start"], 3), phrase["text"])
         old = known.get(key)
         if old and old.get("text"):
             lines.append(old)
-            continue
-        english = translate_text(phrase["text"], language)
-        lines.append({
-            "text": english,
-            "source": phrase["text"],
-            "start": phrase["start"],
-            "end": phrase["end"],
-        })
+        else:
+            def phrase_progress(within, index=index, total=total):
+                if progress:
+                    progress((index + max(0.0, min(1.0, float(within)))) / total)
+
+            english = translate_text(phrase["text"], language, stopped=stopped, progress=phrase_progress)
+            lines.append({
+                "text": english,
+                "source": phrase["text"],
+                "start": phrase["start"],
+                "end": phrase["end"],
+            })
+        if progress:
+            progress((index + 1) / total)
     return lines
 
 
