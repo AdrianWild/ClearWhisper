@@ -27,7 +27,7 @@ A sound-only file has no picture. The landscape turns with the sound while the f
 
 The English pictures are a stretch of Wikitongues' "Sam speaking English", recorded at Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. The Sound row and the Lips row both read "is the fact that it contains so much knowledge." Chinese lip words are often wrong, and the transcript keeps the words from the sound.
 
-![Advanced, with a section length for sound, faces, and lips, and the reference cancellation controls below.](docs/images/review-advanced.png)
+![Advanced, with one assessment length, switches for sound, faces, and lips, and the reference cancellation controls below.](docs/images/review-advanced.png)
 
 ## Platforms
 
