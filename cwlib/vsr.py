@@ -187,14 +187,30 @@ def split_windows(n_frames: int, motion: np.ndarray | None, target: int = 250, s
 
 
 def lip_read_track(reader: LipReader, crops: np.ndarray, motion: np.ndarray | None = None,
-                   fps: float = 25.0) -> list[dict]:
-    """Read a whole mouth-crop track, one ~10 second window at a time."""
+                   fps: float = 25.0, audio: np.ndarray | None = None) -> list[dict]:
+    """Read a whole mouth-crop track, one ~10 second window at a time.
+
+    Pass `audio` when the reader also listens. The sound is cut to the same window.
+    """
     words = []
     for k, (a, b) in enumerate(split_windows(len(crops), motion)):
-        for w in reader.recognise(crops[a:b], t0=a / fps):
+        if audio is None:
+            heard = reader.recognise(crops[a:b], t0=a / fps)
+        else:
+            heard = reader.recognise(crops[a:b], _window_audio(audio, a, b, fps), t0=a / fps)
+        for w in heard:
             w["window"] = k
             words.append(w)
     return words
+
+
+def _window_audio(audio: np.ndarray, start: int, end: int, fps: float) -> np.ndarray:
+    """16 kHz samples that cover frames [start, end)."""
+    from .asr import SR
+
+    a = int(round(start / fps * SR))
+    b = int(round(end / fps * SR))
+    return audio[a:b]
 
 
 VSR_FEATURES = [

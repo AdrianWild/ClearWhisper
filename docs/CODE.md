@@ -16,7 +16,7 @@ This note is the map. The files themselves carry the step comments.
 1. `cwlib/face.py` decodes frames at 25 fps, finds faces, links them into tracks, and crops the mouth. `cwlib/frames.py` keeps that decode so the review window can read the same frames again.
 2. Face tracking stays in frame order. Each frame is linked to the face found on the frame before it. When the whole-picture search finds no face, or only a face narrower than 50 px, YuNet finds the face and MediaPipe reads the landmarks inside a crop around it.
 3. Lip reading uses only the frames where the face was seen. A face narrower than 32 px is left unread. The command line and the review window both lip-read the face linked to the main voice when that link can be made.
-4. `cwlib/vsr.py` reads English lips. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
+4. `cwlib/vsr.py` reads English lips. `cwlib/avsr.py` reads English lips together with the sound when Advanced turns the audio-visual weights on. `cwlib/vsr_zh.py` reads Chinese lips in a separate process.
 5. `cwlib/fusion.py` chooses sound or lips for each quality stretch. `cwlib/choose.py` may suggest a word both sources proposed.
 
 ## Review window
@@ -28,6 +28,7 @@ This note is the map. The files themselves carry the step comments.
 - Translation runs after the sound words of the current stretch are kept, and before faces and lips use those words. The native transcript stays. English is a second line. Advanced can turn translation off. Translation needs the sound transcript.
 - `cwlib/translate.py` translates a matching transcript into English with NLLB. A language whose script does not match that translator is left untranslated.
 - Advanced can turn sound transcription, face finding, or lip reading off. Lip reading needs faces. Voice matching runs only when both sound words and faces are present.
+- Advanced can choose Whisper small, large-v3-turbo, or large-v3, and can turn the audio-visual weights on or off. The default stays small, with the audio-visual weights off.
 - The first video decode writes `frames.rgb` in the window's temporary folder when the copy fits. Later steps read those frames. A chunked assessment can read frames already written, before the copy is finished.
 - Sound stretches overlap by 1.5 seconds. A word is kept in the stretch that contains the middle of the word.
 - The page word records use short keys: `w` word, `s` start, `e` end, `c` confidence percent, `src` source.
@@ -38,4 +39,5 @@ This note is the map. The files themselves carry the step comments.
 - `cwlib/reference.py` cancels a supplied song or a same-time recording of background or atmosphere noise.
 - `cwlib/outputs.py` writes the transcript files.
 - `cwlib/sections.py` holds the shared assessment length, which steps are on, and splits a file into stretches of that length.
+- `cwlib/weights.py` holds the Whisper size and whether the audio-visual weights are on.
 - `cwlib/translate.py` writes the English line from the sound transcript.

@@ -21,7 +21,8 @@ default; copy the project folder and ~/.cache/huggingface to an air-gapped machi
 The official lip-reading weights are on Google Drive, which often refuses
 automated downloads ("quota exceeded"), so a Hugging Face copy is used and
 checked against the MD5 prefix published in the Auto-AVSR README (49f77).
-Pass --no-lips to skip the lip-reading parts.
+Pass --no-lips to skip the lip-reading parts. Pass --av to also fetch the
+optional audio-visual weights. --whisper large-v3-turbo caches the turbo model.
 """
 from __future__ import annotations
 
@@ -40,6 +41,9 @@ AUTO_AVSR_REPO = "https://github.com/mpc001/auto_avsr.git"
 AUTO_AVSR_COMMIT = "182b628"
 VSR_URL = "https://huggingface.co/PLB/vsr_trlrs2lrs3vox2avsp_base/resolve/main/vsr_trlrs2lrs3vox2avsp_base.pth"
 VSR_MD5_PREFIX = "49f77"
+AV_URL = ("https://huggingface.co/nguyenvulebinh/auto_avsr_av_trlrwlrs2lrs3vox2avsp_base/"
+          "resolve/main/model.safetensors")
+AV_MD5_PREFIX = "69b75"
 CNVSRC_REPO = "https://github.com/DataoceanAI/CNVSRC2023Baseline.git"
 CNVSRC_COMMIT = "91f85db4dcb8f7036d662e1538ce7c8a9c8a7804"
 ZH_VSR_URL = ("https://huggingface.co/DataoceanAI/CNVSRC2023Baseline/resolve/main/"
@@ -88,13 +92,20 @@ def md5(path: Path) -> str:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-lips", action="store_true")
-    ap.add_argument("--whisper", default="small", help="Whisper size to cache (default small)")
+    ap.add_argument("--whisper", default="small",
+                    help="Whisper size to cache (default small). large-v3-turbo comes from mobiuslabsgmbh.")
+    ap.add_argument("--av", action="store_true",
+                    help="also download the optional audio-visual weights")
     args = ap.parse_args()
 
     # Hugging Face models (Whisper, alignment, voiceprints) into the local cache,
     # so clearwhisper.py can run with no Internet access afterwards.
     from huggingface_hub import snapshot_download
-    for repo in [f"Systran/faster-whisper-{args.whisper}", "facebook/wav2vec2-base-960h",
+    whisper_repo = {
+        "large-v3-turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+        "turbo": "mobiuslabsgmbh/faster-whisper-large-v3-turbo",
+    }.get(args.whisper, f"Systran/faster-whisper-{args.whisper}")
+    for repo in [whisper_repo, "facebook/wav2vec2-base-960h",
                  "facebook/nllb-200-distilled-600M"]:
         print(f"caching {repo}")
         snapshot_download(repo)
@@ -158,6 +169,17 @@ def main() -> None:
         sys.exit(f"lip-reading weights checksum {digest} doesn't match published prefix {VSR_MD5_PREFIX}; "
                  f"moved aside to {w.with_suffix('.bad')}")
     print(f"ok: lip-reading weights md5 {digest}")
+
+    if args.av:
+        av = ROOT / "models/auto_avsr/auto_avsr_av.safetensors"
+        if not av.exists():
+            fetch(AV_URL, av)
+        digest = md5(av)
+        if not digest.startswith(AV_MD5_PREFIX):
+            av.rename(av.with_suffix(".bad"))
+            sys.exit(f"audio-visual weights checksum {digest} doesn't match {AV_MD5_PREFIX}; "
+                     f"moved aside to {av.with_suffix('.bad')}")
+        print(f"ok: audio-visual weights md5 {digest}")
 
     zh_repo = ROOT / "third_party/cnvsrc"
     if not zh_repo.exists():

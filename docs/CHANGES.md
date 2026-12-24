@@ -26,6 +26,8 @@ While a file opens, the top right shows a percentage for transcribing sound, tra
 
 **Use these settings** saves the choice for the next assessment. The button stays available while a file is being assessed. If the choice changed during that assessment, the current run stops and the file is assessed again with the new length. **Assess this file again** runs the open file with the saved settings. The default remains whole file, with every step on, so a time frame can be tried and compared.
 
+**Advanced** can also choose the speech model and turn the audio-visual weights on or off. The default speech model stays Whisper `small`. `large-v3` is the more accurate choice and slower. `large-v3-turbo` is the closer speed tradeoff. A size other than `small` uses that model's own word probability, because the fitted confidence file was trained on `small`. The audio-visual weights stay off unless they are turned on. They read English lips together with the sound. They need the sound and the lip step. Chinese stays on the Chinese reader. If the audio-visual weights or the sound are missing, the visual lip reader is used and the window says why. Audio-visual word scores are the decoder probability. The fitted lip scores stay with the visual reader.
+
 ## Threads
 
 This Linux machine has 4 CPU cores. The review window already uses more than one thread where the result stays the same:

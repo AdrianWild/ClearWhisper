@@ -513,6 +513,8 @@ class Session:
                 info = self._transcribe_sound(audio, media_path)
                 if info.language != "en":
                     self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
+                elif self.models.whisper_size != "small":
+                    self.notes.append("Confidence for this Whisper size is the model's own word probability.")
                 extra = getattr(info, "note", "")
                 if extra:
                     self.notes.append(extra)
@@ -628,6 +630,8 @@ class Session:
                     self.language_found = language
                 if info.language != "en":
                     self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
+                elif self.models.whisper_size != "small":
+                    self.notes.append("Confidence for this Whisper size is the model's own word probability.")
                 extra = getattr(info, "note", "")
                 if extra:
                     self.notes.append(extra)
@@ -1230,8 +1234,19 @@ class Session:
 
         self._set("Reading lips", 0.0)
         chinese = self.language_found == "zh"
-        reader = self.models.zh_lip_reader() if chinese else self.models.lip_reader()
-        lip_confidence = None if chinese else self.models.lip_conf()
+        fitted = True
+        if chinese:
+            reader = self.models.zh_lip_reader()
+        else:
+            reader, fitted, note = self.models.english_reader(self.sound_audio)
+            if note and note not in self.notes:
+                self.notes.append(note)
+        lip_confidence = None if chinese or not fitted else self.models.lip_conf()
+        use_av = (not chinese) and (not fitted)
+        if use_av:
+            av_note = "Audio-visual words use the decoder probability. The fitted lip scores are not used."
+            if av_note not in self.notes:
+                self.notes.append(av_note)
         total_frames = sum(end - start for start, end in lip_stretches)
         frames_done, lip_words = 0, list(kept_words)
         # A shared length already stops at the stretch. Whole file reads every stretch.
@@ -1250,7 +1265,15 @@ class Session:
             words = []
             for window_index, (window_start, window_end) in enumerate(split_windows(stretch_frames, motion)):
                 self._check_stop()
-                for word in reader.recognise(mouth_crops[window_start:window_end], t0=window_start / FPS):
+                crops_here = mouth_crops[window_start:window_end]
+                if use_av:
+                    from .asr import SR
+                    a = int(round((start + window_start) / FPS * SR))
+                    b = int(round((start + window_end) / FPS * SR))
+                    heard = reader.recognise(crops_here, self.sound_audio[a:b], t0=window_start / FPS)
+                else:
+                    heard = reader.recognise(crops_here, t0=window_start / FPS)
+                for word in heard:
                     word["window"] = window_index
                     words.append(word)
                 frames_done += window_end - window_start
@@ -1500,7 +1523,9 @@ class Session:
             corrections[str(track_id)] = {
                 str(frame): np.round(points, 1).tolist() for frame, points in sorted(keyframes.items())
             }
-        return json.dumps([selected_ids, corrections], sort_keys=True)
+        # The audio-visual reader writes different words, so its cache is separate.
+        heard = bool(getattr(self.models, "use_av", False)) and self.language_found != "zh"
+        return json.dumps([selected_ids, corrections, heard], sort_keys=True)
 
     def _selection(self) -> dict:
         """Per-frame points, crop outline, and owner for the picked face or faces.
@@ -1651,7 +1676,8 @@ class Session:
                     "faces_ready": self.faces_ready,
                     "lips_available": self._lip_model_ready(), "language": self.language_found,
                     "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None,
-                    "sections": dict(self.sections)}
+                    "sections": dict(self.sections),
+                    "weights": {"whisper": self.models.whisper_size, "av": bool(self.models.use_av)}}
 
     def _voices_match_faces(self) -> bool:
         """True when each found voice was linked to its own face."""

@@ -101,7 +101,8 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
 
 | Option | Meaning |
 |---|---|
-| `--model small` | Whisper size. Confidence calibration exists for `small`. |
+| `--model small` | Whisper size. `small` is the default. `large-v3` is more accurate and slower. `large-v3-turbo` is the closer speed tradeoff. Confidence calibration exists for `small`. |
+| `--av` | Read English lips with the audio-visual weights. Off by default. Needs the sound and `tools/setup_models.py --av`. |
 | `--language en` | Skip language detection. Forced alignment is English-only. Lip reading runs for English and Chinese. |
 | `--lips auto\|on\|off` | `auto` lip-reads when there is no sound or more than 2 s of poor sound. |
 | `--speakers` | Label who said each word and link speakers to on-screen faces. |
@@ -129,6 +130,8 @@ The window is served on 127.0.0.1 only, with a one-time key in the address. Noth
 - The language menu sits after Open file. It groups the languages, and changing it re-transcribes the open file.
 - Click a word to jump there. Scroll to zoom. Space plays or pauses. The speed menu includes 1.25×. That rate is for listening. The recognizer still reads the original recording.
 - **Save files** writes the transcript, the word list, and the quality file next to the video.
+
+**Advanced** can choose Whisper `small`, `large-v3-turbo`, or `large-v3`, and can turn the audio-visual weights on or off. The default stays `small`, with those weights off. Cache a larger size with `tools/setup_models.py --whisper large-v3` or `--whisper large-v3-turbo`. Fetch the audio-visual weights with `tools/setup_models.py --av`.
 
 **Advanced** sets one assessment length: whole file, 15, 30, 60, or 120 seconds. Whole file waits until the assessment finishes. A shorter length finishes that stretch of sound, English, faces, and lips, shows those results, then continues with the next stretch. The file can be played while later stretches run. The same dialog can turn sound transcription, face finding, lip reading, or translation into English off. Lip reading needs faces, so turning faces off also turns lip reading off. Translation needs the sound transcript, so turning sound off also turns translation off. English is written from the sound words after that stretch is transcribed, and before faces and lips. The transcript stays in the spoken language. With lip reading off, faces are still found, and **Read lips** can read the picked face later. **Use these settings** saves the choice for the next assessment. If a file is still being assessed and the choice changed, that assessment stops and starts again with the new length. **Assess this file again** runs the open file with those settings. The default is whole file, with every step on. Sound stretches overlap by 1.5 seconds so a word on the cut is not lost. Face tracking stays in time order, and a person keeps one identity across stretches.
 

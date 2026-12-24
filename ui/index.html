@@ -252,7 +252,7 @@ dialog::backdrop { background: #000a; }
   <label class="chk"><input type="checkbox" id="meshChk" checked> Mesh</label>
   <label class="chk"><input type="checkbox" id="followChk" checked> Follow playhead</label>
   <span class="sp"></span>
-  <span class="legend"><span><i style="background:var(--sound)"></i>sound</span><span><i style="background:var(--lips)"></i>lips</span>
+  <span class="legend"><span><i style="background:var(--sound)"></i>sound</span><span><i style="background:var(--lips)"></i><span id="lipLegend">lips</span></span>
     <span><i style="background:var(--both)"></i>both agree</span></span>
   <button class="icon" id="zoomOut" title="Zoom out">−</button>
   <button class="icon" id="zoomIn" title="Zoom in">+</button>
@@ -286,7 +286,16 @@ dialog::backdrop { background: #000a; }
     <label class="chk"><input type="checkbox" id="stepFaces" checked> Find faces</label>
     <label class="chk"><input type="checkbox" id="stepLips" checked> Read lips</label>
     <label class="chk"><input type="checkbox" id="stepTranslate" checked> Translate into English</label>
+    <label class="secRow">Speech model
+      <select id="whisperSize" aria-label="Speech model">
+        <option value="small">small</option>
+        <option value="large-v3-turbo">large-v3-turbo</option>
+        <option value="large-v3">large-v3</option>
+      </select>
+    </label>
+    <label class="chk"><input type="checkbox" id="stepAv"> Use audio-visual weights when reading lips</label>
     <p class="hint">Lip reading needs faces. Turning faces off also turns lip reading off. Translation needs the sound transcript, so turning sound off also turns translation off. English is written from the sound words of each stretch, before faces and lips. The transcript stays in the spoken language. Sound and faces can each run without the other. With lip reading off, faces are still found, and Read lips can read the picked face later.</p>
+    <p class="hint">The default speech model is small. large-v3 is the more accurate choice and slower. large-v3-turbo is the closer speed tradeoff. A size other than small uses that model's own word probability. Audio-visual weights stay off unless you turn them on. They read English lips together with the sound, and they need the sound and the lip step. Chinese stays on the Chinese reader. If those weights or the sound are missing, the visual lip reader is used and the window says why.</p>
     <div class="row">
       <button class="primary" id="advApply">Use these settings</button>
       <button id="advAgain">Assess this file again</button>
@@ -498,6 +507,7 @@ function renderStatus() {
   $("advClear").disabled = !canCancel;
   $("advAgain").disabled = !(st && st.open);
   $("advApply").disabled = false;
+  $("lipLegend").textContent = lipWord();
   if (st && st.open && st.language && [...$("langSel").options].some(o => o.value === st.language)) $("langSel").value = st.language;
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
@@ -1028,9 +1038,9 @@ function captionEmpty() {
   return "No words were recognised.";
 }
 function tipText(w) {
-  const src = { audio: "from sound", lips: "from lips", both: "sound and lips agree" }[w.src] || w.src;
+  const src = { audio: "from sound", lips: lipSourceLabel(), both: "sound and lips agree" }[w.src] || w.src;
   let s = `${w.w} — ${w.c}% likely right, ${src}`;
-  if (w.ca != null) s += ` (sound ${w.ca}%, lips ${w.cl}%)`;
+  if (w.ca != null) s += ` (sound ${w.ca}%, ${lipWord()} ${w.cl}%)`;
   return s + ` · ${fmt(w.s)}–${fmt(w.e)}`;
 }
 
@@ -1112,7 +1122,7 @@ function drawTimeline(t) {
   const sndMsg = open ? (st.sections && st.sections.sound === false ? "sound transcription is off" : (st.rev.words ? (st.has_audio ? "no words heard" : "no sound in this file") : "listening…")) : "";
   drawLane(c, W.combined, Y.comb, LANES.comb, "Combined", open && st.rev.words && !st.busy ? "no words" : "", true, t);
   drawLane(c, W.audio, Y.snd, LANES.snd, "Sound", sndMsg, false, t);
-  drawLane(c, W.lips, Y.lip, LANES.lip, "Lips", lipMsg, false, t);
+  drawLane(c, W.lips, Y.lip, LANES.lip, lipLane(), lipMsg, false, t);
   // sound quality strip
   c.fillStyle = "#8d95a3"; c.font = "10.5px -apple-system, system-ui, sans-serif"; c.textAlign = "right";
   c.fillText("Quality", GUT - 8, Y.qual + LANES.qual / 2);
@@ -1205,8 +1215,8 @@ tl.addEventListener("pointermove", e => {
   let html = "";
   const w = wordAt(x, y);
   if (w) {
-    const src = { audio: "from sound", lips: "from lips", both: "sound and lips agree" }[w.src] || w.src;
-    html = `<b></b><br>${w.c}% likely right · ${src}` + (w.ca != null ? `<br>sound ${w.ca}% · lips ${w.cl}%` : "") + `<br>${fmt(w.s)} – ${fmt(w.e)}`;
+    const src = { audio: "from sound", lips: lipSourceLabel(), both: "sound and lips agree" }[w.src] || w.src;
+    html = `<b></b><br>${w.c}% likely right · ${src}` + (w.ca != null ? `<br>sound ${w.ca}% · ${lipWord()} ${w.cl}%` : "") + `<br>${fmt(w.s)} – ${fmt(w.e)}`;
   } else if (laneAt(y) === "qual" && x >= GUT) {
     const t = Tx(x), rg = S.words.regions.find(q => t >= q.start && t < q.end);
     const names = { audio_good: "Sound is good", audio_poor: "Sound is poor (lips can help here)", no_speech: "No speech", no_audio: "No sound track" };
@@ -1497,41 +1507,68 @@ function syncLipStep() {
   if (!facesOn) $("stepLips").checked = false;
   $("stepTranslate").disabled = !soundOn;
   if (!soundOn) $("stepTranslate").checked = false;
+  const lipsOn = $("stepLips").checked && facesOn;
+  $("stepAv").disabled = !lipsOn || !soundOn;
+  if (!lipsOn || !soundOn) $("stepAv").checked = false;
   $("advSectionStatus").textContent = settingsLabel({
     length: +$("secLength").value, sound: $("stepSound").checked,
     faces: $("stepFaces").checked, lips: $("stepLips").checked,
     translate: $("stepTranslate").checked,
-  });
+  }, currentWeights());
 }
-function settingsLabel(sec) {
+function currentWeights() {
+  return { whisper: $("whisperSize").value, av: $("stepAv").checked };
+}
+function fillWhisperMenu(size) {
+  const sel = $("whisperSize");
+  const known = ["small", "large-v3-turbo", "large-v3"];
+  if (size && !known.includes(size) && ![...sel.options].some(o => o.value === size)) {
+    const opt = document.createElement("option");
+    opt.value = size; opt.textContent = size;
+    sel.appendChild(opt);
+  }
+  sel.value = size || "small";
+}
+function avOn() {
+  return !!(S.st && S.st.weights && S.st.weights.av);
+}
+function lipWord() { return avOn() ? "audio-visual" : "lips"; }
+function lipLane() { return avOn() ? "Audio-visual" : "Lips"; }
+function lipSourceLabel() { return avOn() ? "from audio-visual" : "from lips"; }
+function settingsLabel(sec, weights) {
   const steps = [];
   steps.push(stepOn(sec, "sound") ? "sound on" : "sound off");
   steps.push(stepOn(sec, "faces") ? "faces on" : "faces off");
   steps.push(stepOn(sec, "lips") ? "lips on" : "lips off");
   steps.push(stepOn(sec, "translate") ? "English on" : "English off");
+  const w = weights || { whisper: "small", av: false };
+  steps.push(w.whisper || "small");
+  steps.push(w.av ? "audio-visual on" : "audio-visual off");
   return sectionLabel(sec.length) + ". " + steps.join(", ") + ".";
 }
 function showAdvanced() {
   fillSectionMenus();
   const sec = (S.st && S.st.sections) || { length: 0, sound: true, faces: true, lips: true, translate: true };
+  const weights = (S.st && S.st.weights) || { whisper: "small", av: false };
   $("secLength").value = String(sec.length || 0);
   $("stepSound").checked = stepOn(sec, "sound");
   $("stepFaces").checked = stepOn(sec, "faces");
   $("stepLips").checked = stepOn(sec, "lips");
   $("stepTranslate").checked = stepOn(sec, "translate");
+  fillWhisperMenu(weights.whisper || "small");
+  $("stepAv").checked = !!weights.av;
   syncLipStep();
-  $("advSectionStatus").textContent = settingsLabel(sec);
   const ref = S.st && S.st.reference;
   $("advStatus").textContent = ref ? ref.reason : (S.st && S.st.open && S.st.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
   $("advDlg").showModal();
 }
 async function saveSections(rerun) {
-  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, translate: $("stepTranslate").checked, rerun: !!rerun };
+  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, translate: $("stepTranslate").checked, whisper: $("whisperSize").value, av: $("stepAv").checked, rerun: !!rerun };
   const r = await api("/api/sections", body);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { flash(j.error || "Couldn't save those assessment settings."); return; }
-  if (S.st) S.st.sections = j.sections || body;
-  $("advSectionStatus").textContent = settingsLabel(j.sections || body);
+  if (S.st) { S.st.sections = j.sections || body; S.st.weights = j.weights || currentWeights(); }
+  $("advSectionStatus").textContent = settingsLabel(j.sections || body, j.weights || currentWeights());
   $("advDlg").close();
   poll();
 }
@@ -1582,6 +1619,8 @@ $("stepFaces").onchange = syncLipStep;
 $("stepSound").onchange = syncLipStep;
 $("stepLips").onchange = syncLipStep;
 $("stepTranslate").onchange = syncLipStep;
+$("stepAv").onchange = syncLipStep;
+$("whisperSize").onchange = syncLipStep;
 $("secLength").onchange = syncLipStep;
 $("advApply").onclick = () => saveSections(false);
 $("advAgain").onclick = () => saveSections(true);

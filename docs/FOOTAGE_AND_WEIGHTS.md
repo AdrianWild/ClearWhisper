@@ -115,8 +115,9 @@ DeepFilterNet was the denoiser the research notes preferred. It did not build on
 
 ## Weights named in the plan and not downloaded
 
-- Whisper `medium` and `large-v3-turbo`. The phase note says the files were downloaded on the development machine. No accuracy comparison was run, and there is no confidence file for either size. `small` remains the model the reports describe. The command line accepts the other sizes and will mark confidence as uncalibrated until a file is fitted.
+- Whisper `large-v3` and `large-v3-turbo` can be chosen in Advanced, or with `--model`. `small` stays the default. On the GRID clips used for that comparison, `large-v3` was more accurate and slower, and `large-v3-turbo` was the closer speed tradeoff. There is no fitted confidence file for either size, so those words keep the model's own probability. `medium` was the weakest of the sizes tried on the noisy GRID clips and is not offered in Advanced.
 - pyannote speaker diarisation. It was the original Phase 7 plan. It needs a Hugging Face account and accepted model terms. ECAPA clustering was used instead. pyannote would be the upgrade for two people talking at once. It does not replace the face link.
+- The Auto-AVSR audio-visual checkpoint can be turned on in Advanced. It stays off by default. On the same GRID clips it helped most when the sound was noisy. Its word scores are the decoder probability. The fitted lip scores stay with the visual reader.
 - AV-HuBERT, Whisper-Flamingo, mWhisper-Flamingo, Looking to Listen, ROVER, and the sentence-gap correctors in the README. They were read. None of their weights were fetched or run. Looking to Listen has no official weights. Whisper-Flamingo's smallest audio-visual checkpoint is 651M parameters plus AV-HuBERT, and the authors ran it on a 24 GB GPU. This machine has 10 GB of memory and no GPU.
 
 ## What is on disk, and what git carries

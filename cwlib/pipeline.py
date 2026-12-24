@@ -51,7 +51,22 @@ class Models:
     whisper_size: str = "small"
     device: str = "cpu"
     compute_type: str = "int8"
+    use_av: bool = False
     _cache: dict = field(default_factory=dict)
+
+    def set_whisper_size(self, size: str):
+        """Switch Whisper size and drop the model loaded for the previous size."""
+        if size == self.whisper_size:
+            return
+        self._cache.pop("whisper", None)
+        self._cache.pop("aconf", None)
+        self.whisper_size = size
+
+    def set_av(self, on: bool):
+        """Turn the audio-visual reader on or off. Turning it off frees that model."""
+        self.use_av = bool(on)
+        if not self.use_av:
+            self._cache.pop("av", None)
 
     def whisper(self):
         """The shipped faster-whisper model."""
@@ -86,6 +101,32 @@ class Models:
             from .vsr import LipReader
             self._cache["lips"] = LipReader()
         return self._cache["lips"]
+
+    def av_reader(self):
+        """English audio-visual reader. Loaded only when Advanced turns it on."""
+        if "av" not in self._cache:
+            from .avsr import AVReader
+            self._cache["av"] = AVReader()
+        return self._cache["av"]
+
+    def english_reader(self, audio):
+        """Choose the English reader. Returns (reader, use_fitted_confidence, note).
+
+        The audio-visual reader runs only when it is turned on, its weights are
+        present, and the clip has sound. Otherwise the shipped visual reader stays.
+        """
+        if not self.use_av:
+            return self.lip_reader(), True, None
+        from .avsr import available
+        if not available():
+            return self.lip_reader(), True, (
+                "Audio-visual weights are not installed, so the visual lip reader was used."
+            )
+        if audio is None or len(audio) == 0:
+            return self.lip_reader(), True, (
+                "Audio-visual reading needs sound, so the visual lip reader was used."
+            )
+        return self.av_reader(), False, None
 
     def zh_lip_reader(self):
         """Chinese lip reader, run in its own process."""
@@ -208,8 +249,15 @@ def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | No
         info["skipped"] = "face too small to lip-read"
         return [], info
     chinese = language == "zh"
-    reader = models.zh_lip_reader() if chinese else models.lip_reader()
-    lip_confidence = None if chinese else models.lip_conf()
+    fitted = True
+    note = None
+    if chinese:
+        reader = models.zh_lip_reader()
+    else:
+        reader, fitted, note = models.english_reader(audio)
+        if note:
+            info["note"] = note
+    lip_confidence = None if chinese or not fitted else models.lip_conf()
     seen = np.zeros(frame_count, dtype=bool)
     seen[np.array(main_face.frames)] = True
     motion = speaking_score(main_face, frame_count)
@@ -220,7 +268,13 @@ def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | No
         points = np.stack(main_face.points4[start:end])
         crops = mouth_crops_from_points(stretch_frames, points)
         stretch_motion = motion[main_face.frames[start]:main_face.frames[end - 1] + 1]
-        words_here = lip_read_track(reader, crops, stretch_motion)
+        window_audio = None
+        if not chinese and not fitted and audio is not None:
+            from .asr import SR
+            a = int(round(main_face.frames[start] / 25.0 * SR))
+            b = int(round((main_face.frames[end - 1] + 1) / 25.0 * SR))
+            window_audio = audio[a:b]
+        words_here = lip_read_track(reader, crops, stretch_motion, audio=window_audio)
         if not words_here:
             continue
         features = vsr_word_features(words_here, seen[main_face.frames[start]:main_face.frames[end - 1] + 1],

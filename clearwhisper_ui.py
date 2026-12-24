@@ -62,6 +62,7 @@ class App:
         self.models = Models(whisper_size=model)
         self.language = language
         self.sections = {"length": 0, "sound": True, "faces": True, "lips": True, "translate": True}
+        self.weights = {"whisper": model, "av": False}
         self.token = secrets.token_urlsafe(16)
         self.session: Session | None = None
         self.lock = threading.Lock()
@@ -94,12 +95,17 @@ class App:
         and starts again with the new length.
         """
         from cwlib.sections import clean_sections
+        from cwlib.weights import clean_weights
 
         sections = clean_sections(body)
+        weights = clean_weights(body, current=self.weights["whisper"]) if ("whisper" in body or "av" in body) else dict(self.weights)
         with self.lock:
             session = self.session
-            changed = session is not None and session.sections != sections
+            changed = session is not None and (session.sections != sections or self.weights != weights)
             self.sections = sections
+            self.weights = weights
+            self.models.set_whisper_size(weights["whisper"])
+            self.models.set_av(weights["av"])
         restart = bool(body.get("rerun")) or (session is not None and session.busy and changed)
         if not restart:
             return
@@ -267,6 +273,7 @@ def make_handler(app: App):
                     payload = {"open": s is not None, "default_language": app.language or "",
                                **(s.state() if s else {})}
                     payload["sections"] = dict(app.sections)
+                    payload["weights"] = dict(app.weights)
                     return self._json(payload)
                 if u.path == "/api/ls":
                     return self._json(app.listing((q.get("dir") or [None])[0]))
@@ -305,6 +312,9 @@ def make_handler(app: App):
             u = urlparse(self.path)
             if not self._allowed({}):
                 return self._send(403, b"forbidden", "text/plain")
+            site = self.headers.get("Sec-Fetch-Site")
+            if site and site not in ("same-origin", "none"):
+                return self._send(403, b"forbidden", "text/plain")
             try:
                 n = int(self.headers.get("Content-Length") or 0)
                 body = json.loads(self.rfile.read(n) or b"{}") if n else {}
@@ -318,7 +328,7 @@ def make_handler(app: App):
                     return self._json({"ok": True})
                 if u.path == "/api/sections":
                     app.set_sections(body)
-                    return self._json({"ok": True, "sections": dict(app.sections)})
+                    return self._json({"ok": True, "sections": dict(app.sections), "weights": dict(app.weights)})
                 s = self._session()
                 if u.path == "/api/select":
                     s.select(body.get("ids") or [])

@@ -75,7 +75,11 @@ def main() -> int:
     """Read one file and write the requested transcript files. Returns the process exit code."""
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("video", type=Path)
-    parser.add_argument("--model", default="small", help="Whisper size: tiny/base/small/medium/large-v3 (default small)")
+    parser.add_argument("--model", default="small",
+                        help="Whisper size: small, large-v3-turbo, or large-v3 (default small). "
+                             "tiny, base, and medium still load.")
+    parser.add_argument("--av", action="store_true",
+                        help="read English lips with the audio-visual weights (off by default)")
     parser.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English and Chinese)")
     parser.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
     parser.add_argument("--compute-type", default="int8")
@@ -113,7 +117,8 @@ def main() -> int:
     out_dir = args.out_dir or src.parent
     out_dir.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
-    models = Models(whisper_size=args.model, device=args.device, compute_type=args.compute_type)
+    models = Models(whisper_size=args.model, device=args.device, compute_type=args.compute_type,
+                    use_av=args.av)
 
     has_audio, has_video = has_audio_stream(src), has_video_stream(src)
     audio_words, regions, audio = [], [], None
@@ -159,6 +164,8 @@ def main() -> int:
         if info.language != "en":
             log("note: confidence is the recognizer's own word probability; the fitted English scores are not used",
                 args.quiet)
+        elif args.model != "small":
+            log("note: confidence for this Whisper size is the model's own word probability", args.quiet)
         extra = getattr(info, "note", "")
         if extra:
             log("note: " + extra, args.quiet)
@@ -206,6 +213,8 @@ def main() -> int:
             f"{linfo['faces']} face track(s))", args.quiet)
         if linfo.get("skipped"):
             log("note: " + linfo["skipped"], args.quiet)
+        if linfo.get("note"):
+            log("note: " + linfo["note"], args.quiet)
 
     if spoken == "zh" and audio_words:
         # Keep the sound transcript. Chinese lip words are written beside it only
