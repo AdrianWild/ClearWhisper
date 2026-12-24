@@ -268,12 +268,16 @@ dialog::backdrop { background: #000a; }
 <dialog id="advDlg">
   <div class="dlgIn">
     <h3>Advanced</h3>
-    <p class="hint">One length covers transcribing sound, finding faces, and reading lips. A shorter length finishes that stretch of all three, then continues with the next stretch. Whole file waits until the assessment finishes. This length applies the next time a file is assessed.</p>
+    <p class="hint">One length covers transcribing sound, finding faces, and reading lips. A shorter length finishes that stretch, then continues with the next stretch. Whole file waits until the assessment finishes. These settings apply the next time a file is assessed.</p>
     <label class="secRow">Assessment length
       <select id="secLength" aria-label="Assessment length"></select>
     </label>
+    <label class="chk"><input type="checkbox" id="stepSound" checked> Transcribe sound</label>
+    <label class="chk"><input type="checkbox" id="stepFaces" checked> Find faces</label>
+    <label class="chk"><input type="checkbox" id="stepLips" checked> Read lips</label>
+    <p class="hint">Lip reading needs faces. Turning faces off also turns lip reading off. Sound and faces can each run without the other. With lip reading off, faces are still found, and Read lips can read the picked face later.</p>
     <div class="row">
-      <button class="primary" id="advApply">Use this length</button>
+      <button class="primary" id="advApply">Use these settings</button>
       <button id="advAgain">Assess this file again</button>
     </div>
     <p class="hint" id="advSectionStatus"></p>
@@ -512,12 +516,13 @@ function renderSide() {
   const busy = !!(st && st.busy);
   const sig = JSON.stringify([F && F.faces, ids, busy, st && st.notes, st && st.saved, sel && sel.lipsRead, sel && sel.keyframes,
     st && st.faces_done, st && st.lips_available, S.addMode, S.focusMode, st && st.has_video, S.words.combined.length,
-    st && st.language]);
+    st && st.language, st && st.sections]);
   if (sig !== sideSig) {
     sideSig = sig;
     const box = $("faces"); box.textContent = "";
     if (!st || !st.open) box.innerHTML = '<p class="hint">Faces found in the picture are listed here.</p>';
     else if (!st.has_video && st.rev.media > 0) box.innerHTML = '<p class="hint">This file has sound only, so there are no faces to read.</p>';
+    else if (st.sections && st.sections.faces === false) box.innerHTML = '<p class="hint">Face finding is off for this assessment.</p>';
     else if (!F) box.innerHTML = '<p class="hint">Looking for faces…</p>';
     else if (!F.faces.length) box.innerHTML = '<p class="hint">No face was found. If you can see one, add it by hand.</p>';
     else for (const f of F.faces) {
@@ -542,16 +547,17 @@ function renderSide() {
       b.onclick = e => pickFace(f.id, e.shiftKey);
       box.appendChild(b);
     }
-    $("addBtn").disabled = !(st && st.faces_done);
+    $("addBtn").disabled = !(st && st.faces_done && !(st.sections && st.sections.faces === false));
     $("addBtn").className = S.addMode ? "on" : "";
     $("addBtn").textContent = S.addMode ? "Now click the mouth in the picture…" : "+ Add a face by hand";
     overlay.className = S.addMode || S.focusMode ? "add" : "";
-    $("focusBtn").disabled = !(st && st.faces_done) || busy;
+    $("focusBtn").disabled = !(st && st.faces_done && !(st.sections && st.sections.faces === false)) || busy;
     $("focusBtn").className = S.focusMode ? "on" : "";
     $("focusBtn").textContent = S.focusMode ? "Drag a box around head and shoulders…" : "Focus on an area";
     const lb = $("lipsBtn"), li = $("lipsInfo");
     const canRead = !st || !st.language || st.language === "en" || st.language === "zh";
-    const can = st && st.open && st.faces_done && st.lips_available && ids.length && !busy && canRead;
+    const facesOn = !(st && st.sections && st.sections.faces === false);
+    const can = st && st.open && facesOn && st.faces_done && st.lips_available && ids.length && !busy && canRead;
     lb.disabled = !can || (sel && sel.lipsRead);
     lb.textContent = sel && sel.lipsRead && ids.length ? "Lips read ✓" : "Read lips";
     if (!st || !st.open) li.textContent = "";
@@ -993,6 +999,7 @@ function captionEmpty() {
     if (!S.sel || !S.sel.ids.length) return "This file has no sound. Click a face, then press Read lips.";
     return "No words could be read from these lips.";
   }
+  if (st.sections && st.sections.sound === false) return "Sound transcription is off for this assessment.";
   return "No words were recognised.";
 }
 function tipText(w) {
@@ -1070,13 +1077,14 @@ function drawTimeline(t) {
   let lipMsg = "";
   if (open) {
     if (!st.has_video && st.rev.media > 0) lipMsg = "no picture in this file";
+    else if (st.sections && st.sections.faces === false) lipMsg = "face finding is off";
     else if (!st.faces_done && !st.faces_ready) lipMsg = "waiting for faces…";
     else if (S.faces && !S.faces.faces.length) lipMsg = "no face found in the picture";
     else if (!S.sel || !S.sel.ids.length) lipMsg = "pick a face, then press Read lips";
     else if (!W.lips_read) lipMsg = st.busy ? "reading…" : "not read yet for this choice — press Read lips";
     else lipMsg = "no words read from these lips";
   }
-  const sndMsg = open ? (st.rev.words ? (st.has_audio ? "no words heard" : "no sound in this file") : "listening…") : "";
+  const sndMsg = open ? (st.sections && st.sections.sound === false ? "sound transcription is off" : (st.rev.words ? (st.has_audio ? "no words heard" : "no sound in this file") : "listening…")) : "";
   drawLane(c, W.combined, Y.comb, LANES.comb, "Combined", open && st.rev.words && !st.busy ? "no words" : "", true, t);
   drawLane(c, W.audio, Y.snd, LANES.snd, "Sound", sndMsg, false, t);
   drawLane(c, W.lips, Y.lip, LANES.lip, "Lips", lipMsg, false, t);
@@ -1454,22 +1462,45 @@ function sectionLabel(n) {
   const hit = SECTION_CHOICES.find(c => c[0] === +n);
   return hit ? hit[1] : "Whole file";
 }
+function stepOn(sec, key) {
+  return !sec || sec[key] !== false;
+}
+function syncLipStep() {
+  const facesOn = $("stepFaces").checked;
+  $("stepLips").disabled = !facesOn;
+  if (!facesOn) $("stepLips").checked = false;
+  $("advSectionStatus").textContent = settingsLabel({
+    length: +$("secLength").value, sound: $("stepSound").checked,
+    faces: $("stepFaces").checked, lips: $("stepLips").checked,
+  });
+}
+function settingsLabel(sec) {
+  const steps = [];
+  steps.push(stepOn(sec, "sound") ? "sound on" : "sound off");
+  steps.push(stepOn(sec, "faces") ? "faces on" : "faces off");
+  steps.push(stepOn(sec, "lips") ? "lips on" : "lips off");
+  return sectionLabel(sec.length) + ". " + steps.join(", ") + ".";
+}
 function showAdvanced() {
   fillSectionMenus();
-  const sec = (S.st && S.st.sections) || { length: 0 };
+  const sec = (S.st && S.st.sections) || { length: 0, sound: true, faces: true, lips: true };
   $("secLength").value = String(sec.length || 0);
-  $("advSectionStatus").textContent = sectionLabel(sec.length) + ".";
+  $("stepSound").checked = stepOn(sec, "sound");
+  $("stepFaces").checked = stepOn(sec, "faces");
+  $("stepLips").checked = stepOn(sec, "lips");
+  syncLipStep();
+  $("advSectionStatus").textContent = settingsLabel(sec);
   const ref = S.st && S.st.reference;
   $("advStatus").textContent = ref ? ref.reason : (S.st && S.st.open && S.st.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
   $("advDlg").showModal();
 }
 async function saveSections(rerun) {
-  const body = { length: +$("secLength").value, rerun: !!rerun };
+  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, rerun: !!rerun };
   const r = await api("/api/sections", body);
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) { flash(j.error || "Couldn't save that assessment length."); return; }
-  if (S.st) S.st.sections = j.sections || { length: body.length };
-  $("advSectionStatus").textContent = sectionLabel(body.length) + ".";
+  if (!r.ok) { flash(j.error || "Couldn't save those assessment settings."); return; }
+  if (S.st) S.st.sections = j.sections || body;
+  $("advSectionStatus").textContent = settingsLabel(j.sections || body);
   $("advDlg").close();
   poll();
 }
@@ -1516,6 +1547,10 @@ $("openBtn").onclick = showOpen; $("openBtn2").onclick = showOpen;
 $("advBtn").onclick = showAdvanced;
 $("advPick").onclick = showReferencePicker;
 $("advClear").onclick = clearReference;
+$("stepFaces").onchange = syncLipStep;
+$("stepSound").onchange = syncLipStep;
+$("stepLips").onchange = syncLipStep;
+$("secLength").onchange = syncLipStep;
 $("advApply").onclick = () => saveSections(false);
 $("advAgain").onclick = () => saveSections(true);
 $("advClose").onclick = () => $("advDlg").close();

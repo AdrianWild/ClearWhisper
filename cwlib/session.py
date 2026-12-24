@@ -309,6 +309,37 @@ class Session:
         """Shared Advanced length in seconds. 0 means the whole file."""
         return int(self.sections.get("length", 0))
 
+    def _do_sound(self) -> bool:
+        """True when this assessment should transcribe the sound."""
+        return bool(self.sections.get("sound", True))
+
+    def _do_faces(self) -> bool:
+        """True when this assessment should find faces."""
+        return bool(self.sections.get("faces", True))
+
+    def _do_lips(self) -> bool:
+        """True when this assessment should read lips. Lip reading needs faces."""
+        return self._do_faces() and bool(self.sections.get("lips", True))
+
+    def _skip_sound(self, audio):
+        """Leave the recording playable and skip transcription."""
+        self.language_found = self.language
+        self.audio_words = []
+        if audio is None:
+            self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
+        else:
+            self.regions = []
+            self.notes.append("Sound transcription is off for this assessment.")
+        self._bump("words")
+
+    def _skip_faces(self):
+        """Mark face finding finished without looking for faces."""
+        self.faces_done = True
+        self.faces_ready = False
+        self.notes.append("Face finding is off for this assessment.")
+        self._bump("faces")
+        self._bump("sel")
+
     # ---------------------------------------------------------------- jobs
 
     def _start(self, fn, *args):
@@ -391,6 +422,13 @@ class Session:
                 self.sound_audio = audio
         self.duration = max(video_duration(media_path) if self.has_video else 0.0,
                             len(audio) / SR if audio is not None else 0.0)
+        sound_on = self._do_sound() and audio is not None
+        faces_on = self._do_faces() and self.has_video
+        if not sound_on and not faces_on:
+            raise ValueError("turn on sound or faces for this file")
+        if not self._do_sound():
+            # Lip reading uses the language chosen for the file when sound is not transcribed.
+            self.language_found = self.language
         if self.has_video and self.duration > 0:
             self.n_frames = max(1, int(round(self.duration * FPS)))
             self.frame_store = FrameStore(self.workdir)
@@ -430,17 +468,17 @@ class Session:
 
         face_thread = None
         face_error: list[BaseException] = []
-        if self.has_video:
+        if faces_on:
             def find_faces():
                 try:
-                    self._track(alongside_sound=audio is not None)
+                    self._track(alongside_sound=sound_on)
                 except BaseException as e:  # noqa: BLE001
                     face_error.append(e)
 
             face_thread = threading.Thread(target=find_faces, daemon=True)
             face_thread.start()
 
-        if audio is not None:
+        if sound_on:
             info = self._transcribe_sound(audio, media_path)
             if info.language != "en":
                 self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
@@ -448,8 +486,7 @@ class Session:
             if extra:
                 self.notes.append(extra)
         else:
-            self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
-            self._bump("words")
+            self._skip_sound(audio)
 
         if face_thread is not None:
             face_thread.join()
@@ -460,7 +497,7 @@ class Session:
             if spec_error:
                 raise spec_error[0]
 
-        if self.has_video:
+        if faces_on:
             if audio is not None and self.audio_words:
                 self._pin_speakers(audio)
             listed = self._listed()
@@ -480,7 +517,9 @@ class Session:
                 if self._voices_match_faces() and len(listed) > len(self.face_speakers):
                     self.notes.append("A face that was not talking stays in the list. Click it and press Read lips to use it.")
                 self._bump("sel")
-                if self._lips_allowed():
+                if not self._do_lips():
+                    self.notes.append("Lip reading is off for this assessment. Press Read lips to read the picked face.")
+                elif self._lips_allowed():
                     try:
                         self._read_lips()
                     except ValueError as e:
@@ -489,6 +528,8 @@ class Session:
                         self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
                 else:
                     self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
+        elif self.has_video:
+            self._skip_faces()
 
     def _analyze_chunks(self, audio, media_path: Path, spec_thread, spec_error: list):
         """Assess one stretch at a time: sound, then faces, then lips.
@@ -508,11 +549,11 @@ class Session:
         lip_key = None
         finished = False
         try:
-            if self.has_video:
+            if self.has_video and self._do_faces():
                 scan = self._open_face_scan()
             for index, (start, end) in enumerate(spans):
                 last = index == len(spans) - 1
-                if audio is not None:
+                if audio is not None and self._do_sound():
                     info, language = self._transcribe_span(
                         audio, media_path, start, end, last, index, len(spans),
                         words, regions, language)
@@ -529,7 +570,7 @@ class Session:
                             listed = self._listed()
                             self.selected = self._default_selection() if listed else []
                         self._bump("sel")
-                    if self.selected and self._lip_model_ready() and self._lips_allowed():
+                    if self._do_lips() and self.selected and self._lip_model_ready() and self._lips_allowed():
                         key = self._key()
                         reuse = lips_through if key == lip_key else 0
                         try:
@@ -539,11 +580,10 @@ class Session:
                                 self.notes.append(str(e))
                         lip_key = self._key()
                         lips_through = scan.frame_count
-                    elif self.language_found not in (None, "en", "zh") and last:
+                    elif self._do_lips() and self.language_found not in (None, "en", "zh") and last:
                         self.notes.append("Lip reading is English and Chinese only, so this mouth was not read.")
-            if audio is None:
-                self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
-                self._bump("words")
+            if audio is None or not self._do_sound():
+                self._skip_sound(audio)
             elif info is None:
                 raise ValueError("no sound to transcribe")
             else:
@@ -563,6 +603,8 @@ class Session:
                 spec_thread.join()
         if spec_error:
             raise spec_error[0]
+        if self.has_video and scan is None:
+            self._skip_faces()
         if self.has_video and scan is not None:
             self._store_faces(scan.tracks, scan.thumbs, scan.frame_count, done=True)
             listed = self._listed()
@@ -582,12 +624,14 @@ class Session:
                 self._bump("sel")
                 # The last stretch was read before tracks were joined for the finished list.
                 # Read again only when that join changed the picked face.
-                if self.selected and self._lips_allowed() and self._key() != lip_key:
+                if self._do_lips() and self.selected and self._lips_allowed() and self._key() != lip_key:
                     try:
                         self._read_lips()
                     except ValueError as e:
                         self.notes.append(str(e))
-                if self.language_found == "zh" and self._lips_allowed():
+                if not self._do_lips():
+                    self.notes.append("Lip reading is off for this assessment. Press Read lips to read the picked face.")
+                elif self.language_found == "zh" and self._lips_allowed():
                     self.notes.append("Chinese lip words are in the Lips row. The transcript keeps the words from the sound.")
 
     def apply_reference(self, path: Path, kind: str):
@@ -924,6 +968,8 @@ class Session:
         """Look for faces again inside one area of the picture. The tracker shrinks
         whatever it is given to a small fixed size, so a face that is a small part of
         the whole picture is often missed; given just the area around it, it is found."""
+        if not self._do_faces():
+            raise ValueError("face finding is off for this assessment")
         if not self.faces_done:
             raise ValueError("still finding faces")
         x0, x1 = sorted((float(x0), float(x1)))
@@ -995,6 +1041,8 @@ class Session:
         return self.language_found in (None, "en") and LIP_MODEL.exists()
 
     def read_lips(self):
+        if not self._do_faces():
+            raise ValueError("face finding is off for this assessment")
         if not self.faces_done:
             raise ValueError("faces haven't been found yet")
         if not self._lip_model_ready():
@@ -1038,6 +1086,7 @@ class Session:
             if kept_words:
                 with self.lock:
                     self.lip_cache[cache_key] = kept_words
+                    self.notes = [note for note in self.notes if not note.startswith("Lip reading is off")]
                 self._bump("words")
                 self._bump("sel")
                 return
@@ -1132,6 +1181,7 @@ class Session:
                     next_lip_at += float(lip_section)
         with self.lock:
             self.lip_cache[cache_key] = lip_words
+            self.notes = [note for note in self.notes if not note.startswith("Lip reading is off")]
         self._bump("words")
         self._bump("sel")
 

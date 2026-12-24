@@ -60,7 +60,7 @@ class App:
     def __init__(self, model: str, language: str | None):
         self.models = Models(whisper_size=model)
         self.language = language
-        self.sections = {"length": 0}
+        self.sections = {"length": 0, "sound": True, "faces": True, "lips": True}
         self.token = secrets.token_urlsafe(16)
         self.session: Session | None = None
         self.lock = threading.Lock()
@@ -86,7 +86,7 @@ class App:
             self.session.analyze()
 
     def set_sections(self, body: dict):
-        """Save the section lengths. `rerun` assesses the open file again with those lengths."""
+        """Save the assessment length and which steps run. `rerun` assesses the open file again."""
         from cwlib.sections import clean_sections
 
         sections = clean_sections(body)

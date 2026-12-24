@@ -25,6 +25,7 @@ This note is the map. The files themselves carry the step comments.
 
 - On a whole file, sound and faces run together when a video opens. The spectrogram is drawn on its own thread during that work.
 - A shorter assessment length finishes sound, faces, and lips on one stretch before the next stretch. The face tracker stays open across stretches.
+- Advanced can turn sound transcription, face finding, or lip reading off. Lip reading needs faces. Voice matching runs only when both sound words and faces are present.
 - The first video decode writes `frames.rgb` in the window's temporary folder when the copy fits. Later steps read those frames. A chunked assessment can read frames already written, before the copy is finished.
 - Sound stretches overlap by 1.5 seconds. A word is kept in the stretch that contains the middle of the word.
 - The page word records use short keys: `w` word, `s` start, `e` end, `c` confidence percent, `src` source.
@@ -34,4 +35,4 @@ This note is the map. The files themselves carry the step comments.
 - `cwlib/languages.py` is the language menu and the model each language uses.
 - `cwlib/reference.py` cancels a supplied song or a same-time recording of background or atmosphere noise.
 - `cwlib/outputs.py` writes the transcript files.
-- `cwlib/sections.py` holds the shared assessment length and splits a file into stretches of that length.
+- `cwlib/sections.py` holds the shared assessment length, which steps are on, and splits a file into stretches of that length.

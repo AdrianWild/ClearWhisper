@@ -22,7 +22,9 @@ While a file opens, the top right shows a percentage for transcribing sound, fin
 - Face tracking stays in time order and continues across stretches, so a person keeps one identity.
 - Lip reading uses the faces found so far. If a later stretch changes the default face, the earlier lip words are read again for the new face.
 
-**Use this length** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved length. The default remains whole file, so a time frame can be tried and compared.
+**Advanced** can also turn sound transcription, face finding, or lip reading off. Lip reading needs faces. Turning faces off also turns lip reading off. Sound can run without faces, and faces can run without sound. With lip reading off, the faces are still found, and **Read lips** can read the picked face later. Matching a voice to a face runs only when both the sound words and the faces are present.
+
+**Use these settings** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved settings. The default remains whole file, with every step on, so a time frame can be tried and compared.
 
 ## Threads
 

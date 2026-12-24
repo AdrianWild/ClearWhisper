@@ -1,9 +1,12 @@
-"""Section length for the review window.
+"""Assessment length and which review steps run.
 
 A length of 0 means the whole file. The other lengths are seconds. When a
 length is set, each stretch of footage is transcribed, searched for faces,
 and lip-read before the next stretch. Sound stretches overlap so a word that
 sits on a cut is still heard in full.
+
+Sound, faces, and lips can each be turned off. Lip reading needs faces, so
+turning faces off also turns lips off. At least one of sound and faces stays on.
 """
 from __future__ import annotations
 
@@ -11,14 +14,16 @@ SECTION_LENGTHS = (0, 15, 30, 60, 120)
 SOUND_OVERLAP = 1.5
 # Older saves named a length for each assessment. A new save uses one length.
 _OLD_KEYS = ("sound", "faces", "lips")
+_STEP_KEYS = ("sound", "faces", "lips")
 
 
-def clean_sections(raw) -> dict[str, int]:
-    """Return the shared section length. A missing length stays whole-file."""
+def clean_sections(raw) -> dict:
+    """Return the shared length and which steps run. Missing steps stay on."""
     raw = raw or {}
     if "length" in raw:
         value = raw.get("length", 0)
-    elif any(key in raw for key in _OLD_KEYS):
+        steps = {key: _clean_flag(raw.get(key, True), key) for key in _STEP_KEYS}
+    elif _old_lengths(raw):
         # A page that still sends the three old lengths is accepted only when
         # they are the same length. Mixed lengths are no longer a setting.
         values = []
@@ -29,9 +34,40 @@ def clean_sections(raw) -> dict[str, int]:
         if len(set(values)) > 1:
             raise ValueError("section length must be one shared length")
         value = values[0] if values else 0
+        steps = {key: True for key in _STEP_KEYS}
     else:
         value = 0
-    return {"length": _clean_length(value, "section")}
+        steps = {key: _clean_flag(raw.get(key, True), key) for key in _STEP_KEYS}
+    if not steps["faces"]:
+        steps["lips"] = False
+    if not steps["sound"] and not steps["faces"]:
+        raise ValueError("turn on sound or faces")
+    return {"length": _clean_length(value, "section"), **steps}
+
+
+def _old_lengths(raw) -> bool:
+    """True when sound, faces, or lips still holds an old section length."""
+    for key in _OLD_KEYS:
+        if key not in raw or isinstance(raw.get(key), bool):
+            continue
+        try:
+            number = int(raw.get(key))
+        except (TypeError, ValueError):
+            continue
+        if number in SECTION_LENGTHS and number not in (0, 1):
+            return True
+    return False
+
+
+def _clean_flag(value, label: str) -> bool:
+    """One on/off step. Missing values stay on."""
+    if isinstance(value, bool):
+        return value
+    if value in (0, 1, "0", "1"):
+        return bool(int(value))
+    if isinstance(value, str) and value.lower() in ("true", "false", "on", "off"):
+        return value.lower() in ("true", "on")
+    raise ValueError(f"{label} must be on or off")
 
 
 def _clean_length(value, label: str) -> int:
