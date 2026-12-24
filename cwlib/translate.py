@@ -132,13 +132,16 @@ def translate_text(text: str, language: str) -> str:
     return tokenizer.batch_decode(generated, skip_special_tokens=True)[0].strip()
 
 
-def translate_words(words: list[dict], language: str | None, previous: list[dict] | None = None) -> list[dict]:
+def translate_words(words: list[dict], language: str | None, previous: list[dict] | None = None,
+                    stopped=None) -> list[dict]:
     """English lines for the sound transcript. A phrase already translated is reused."""
     if source_code(language) is None or not words:
         return []
     known = {(round(item["start"], 3), item.get("source", "")): item for item in previous or []}
     lines = []
     for phrase in phrases(words):
+        if stopped:
+            stopped()
         key = (round(phrase["start"], 3), phrase["text"])
         old = known.get(key)
         if old and old.get("text"):

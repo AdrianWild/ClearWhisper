@@ -236,6 +236,10 @@ class Busy(Exception):
     pass
 
 
+class Stopped(BaseException):
+    """Raised inside an assessment after the review window asks it to stop."""
+
+
 class _FaceScan:
     """One face-tracking pass. Chunked assessment keeps this open between stretches."""
 
@@ -270,6 +274,7 @@ class Session:
         self.sections = clean_sections(sections)
         self.lock = threading.RLock()
         self.busy, self.stage, self.progress, self.error = False, "", None, None
+        self.stopped = False
         self._parts: dict[str, tuple[str, float | None]] = {}
         self.notes: list[str] = []
         # Revision counters the review page polls. A higher number means reload that part.
@@ -358,6 +363,8 @@ class Session:
         def run():
             try:
                 fn(*args)
+            except Stopped:
+                pass
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 self.error = f"{type(e).__name__}: {e}"
@@ -365,6 +372,17 @@ class Session:
                 self.busy, self.stage, self.progress = False, "", None
 
         threading.Thread(target=run, daemon=True).start()
+
+    def request_stop(self):
+        """Ask the running assessment to stop at the next safe point."""
+        self.stopped = True
+        if self.busy:
+            self._set("Stopping the current assessment")
+
+    def _check_stop(self):
+        """Leave the assessment when the review window has asked it to stop."""
+        if self.stopped:
+            raise Stopped()
 
     def _set(self, stage: str, progress=None):
         """Show one stage on the review window and clear any stages that were running together."""
@@ -415,6 +433,7 @@ class Session:
         keep the spoken language.
         """
         media_path = self.path
+        self._check_stop()
         self._set("Opening file")
         self.has_audio, self.has_video = has_audio_stream(media_path), has_video_stream(media_path)
         if not (self.has_audio or self.has_video):
@@ -463,13 +482,16 @@ class Session:
             self._set("Making a playable copy", 0.0)
             preview_path = self.workdir / ("preview.mp4" if self.has_video else "preview.m4a")
             preview_frames = self._iter_frames() if self.has_video else None
+            def preview_progress(seconds):
+                self._check_stop()
+                self._set("Making a playable copy", min(1.0, seconds / max(self.duration, 1e-6)))
+
             make_preview(media_path, preview_path, audio, self.has_video,
-                         lambda seconds: self._set("Making a playable copy",
-                                                   min(1.0, seconds / max(self.duration, 1e-6))),
-                         frames=preview_frames)
+                         preview_progress, frames=preview_frames)
             self.media_path = preview_path
         self._bump("media")
 
+        self._check_stop()
         if self._section_length():
             self._analyze_chunks(audio, media_path, spec_thread, spec_error)
             return
@@ -486,24 +508,28 @@ class Session:
             face_thread = threading.Thread(target=find_faces, daemon=True)
             face_thread.start()
 
-        if sound_on:
-            info = self._transcribe_sound(audio, media_path)
-            if info.language != "en":
-                self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
-            extra = getattr(info, "note", "")
-            if extra:
-                self.notes.append(extra)
-        else:
-            self._skip_sound(audio)
-
-        if face_thread is not None:
-            face_thread.join()
-            if face_error:
-                raise face_error[0]
-        if spec_thread is not None:
-            spec_thread.join()
-            if spec_error:
-                raise spec_error[0]
+        try:
+            if sound_on:
+                info = self._transcribe_sound(audio, media_path)
+                if info.language != "en":
+                    self.notes.append("Confidence is the recognizer's own word probability. The fitted English scores are not used.")
+                extra = getattr(info, "note", "")
+                if extra:
+                    self.notes.append(extra)
+            else:
+                self._skip_sound(audio)
+        finally:
+            # A stop during sound still waits for face finding, so the next assessment
+            # does not share the tracker or the models with this one.
+            if face_thread is not None:
+                face_thread.join()
+            if spec_thread is not None:
+                spec_thread.join()
+        if face_error:
+            raise face_error[0]
+        self._check_stop()
+        if spec_error:
+            raise spec_error[0]
 
         if faces_on:
             if audio is not None and self.audio_words:
@@ -560,6 +586,7 @@ class Session:
             if self.has_video and self._do_faces():
                 scan = self._open_face_scan()
             for index, (start, end) in enumerate(spans):
+                self._check_stop()
                 last = index == len(spans) - 1
                 if audio is not None and self._do_sound():
                     info, language = self._transcribe_span(
@@ -729,6 +756,7 @@ class Session:
         audio_slice = audio[int(round(slice_start * SR)):int(round(slice_end * SR))]
 
         def progress(fraction, section_index=section_index, section_count=section_count, label=label):
+            self._check_stop()
             reached = (section_index + max(0.0, min(1.0, float(fraction)))) / section_count
             if together:
                 self._report_part("sound", label, reached)
@@ -784,7 +812,7 @@ class Session:
         else:
             self._set(label)
         try:
-            self.english = translate_words(self.audio_words, language, self.english)
+            self.english = translate_words(self.audio_words, language, self.english, stopped=self._check_stop)
         except Exception as e:  # noqa: BLE001
             self.english = []
             note = "The English translation could not be written. The transcript stays in the spoken language."
@@ -925,6 +953,7 @@ class Session:
             except StopIteration:
                 scan.exhausted = True
                 return
+            self._check_stop()
             # The frame that reaches the cut belongs to the next stretch.
             if not last and scan.frame_count and time_s + 1e-6 >= until_s:
                 scan.held = (time_s, rgb)
@@ -968,6 +997,7 @@ class Session:
                 except StopIteration:
                     scan.exhausted = True
                     break
+                self._check_stop()
                 self._track_scan_frame(scan, time_s, rgb)
                 if scan.frame_count % 10 == 1:
                     shown = stage if not section_s else f"{stage} {clock(time_s)}"
@@ -1178,6 +1208,7 @@ class Session:
         with ThreadPoolExecutor(max_workers=workers) as pool:
             pending = []
             for frame_index, (_, rgb) in enumerate(prefetch_frames(self.path, frames=self._iter_frames())):
+                self._check_stop()
                 if frame_index >= last_frame:
                     break
                 while stretch_index < len(lip_stretches) and frame_index >= lip_stretches[stretch_index][1]:
@@ -1213,6 +1244,7 @@ class Session:
                 motion = np.full(stretch_frames, np.nan)
             words = []
             for window_index, (window_start, window_end) in enumerate(split_windows(stretch_frames, motion)):
+                self._check_stop()
                 for word in reader.recognise(mouth_crops[window_start:window_end], t0=window_start / FPS):
                     word["window"] = window_index
                     words.append(word)

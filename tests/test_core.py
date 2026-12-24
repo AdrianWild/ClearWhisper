@@ -82,6 +82,7 @@ def test_review_window_names_the_company_and_languages():
     assert (ROOT / "ui" / "eclectic-logo.png").is_file()
     assert 'id="secLength"' in page
     assert "Use these settings" in page and "Assess this file again" in page
+    assert '$("advApply").disabled = false' in page
     assert 'id="stepSound"' in page and 'id="stepFaces"' in page and 'id="stepLips"' in page
     assert 'id="stepTranslate"' in page and 'id="english"' in page
     for label in ("Whole file", "15 seconds", "30 seconds", "60 seconds", "120 seconds"):
@@ -122,7 +123,7 @@ def test_new_languages_route_to_the_right_recognizer():
 
 
 def test_english_translation_follows_the_transcript_script():
-    from cwlib.translate import phrases, skip_note, source_code
+    from cwlib.translate import phrases, skip_note, source_code, translate_words
 
     assert source_code("es") == "spa_Latn" and source_code("ko") == "kor_Hang"
     assert source_code("dzo") == "dzo_Tibt" and source_code("adx") == "bod_Tibt"
@@ -138,6 +139,16 @@ def test_english_translation_follows_the_transcript_script():
     ]
     grouped = phrases(words)
     assert [item["text"] for item in grouped] == ["hola mundo", "adiós"]
+
+    def stop():
+        raise RuntimeError("stop")
+
+    try:
+        translate_words(words, "es", stopped=stop)
+    except RuntimeError as e:
+        assert str(e) == "stop"
+    else:
+        raise AssertionError("translation continued after it was asked to stop")
 
 
 def test_language_tokens_keep_script_and_chinese_characters():

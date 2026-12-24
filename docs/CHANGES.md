@@ -24,7 +24,7 @@ While a file opens, the top right shows a percentage for transcribing sound, fin
 
 **Advanced** can also turn sound transcription, face finding, lip reading, or translation into English off. Lip reading needs faces. Turning faces off also turns lip reading off. Translation needs the sound transcript. Turning sound off also turns translation off. English is written from the sound words of the current stretch, before faces and lips. The transcript stays in the spoken language. A language whose script the translator cannot read stays untranslated, and the window says why. Sound can run without faces, and faces can run without sound. With lip reading off, the faces are still found, and **Read lips** can read the picked face later. Matching a voice to a face runs only when both the sound words and the faces are present.
 
-**Use these settings** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved settings. The default remains whole file, with every step on, so a time frame can be tried and compared.
+**Use these settings** saves the choice for the next assessment. The button stays available while a file is being assessed. If the choice changed during that assessment, the current run stops and the file is assessed again with the new length. **Assess this file again** runs the open file with the saved settings. The default remains whole file, with every step on, so a time frame can be tried and compared.
 
 ## Threads
 

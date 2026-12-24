@@ -22,6 +22,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -86,19 +87,29 @@ class App:
             self.session.analyze()
 
     def set_sections(self, body: dict):
-        """Save the assessment length and which steps run. `rerun` assesses the open file again."""
+        """Save the assessment length and which steps run.
+
+        `rerun` assesses the open file again. If that file is still being
+        assessed and the saved choice changed, the current assessment stops
+        and starts again with the new length.
+        """
         from cwlib.sections import clean_sections
 
         sections = clean_sections(body)
         with self.lock:
-            if body.get("rerun") and self.session and self.session.busy:
-                raise Busy(self.session.stage)
-            self.sections = sections
             session = self.session
-        if body.get("rerun"):
-            if session is None:
-                raise ValueError("no file is open")
-            self.open(session.path, session.language)
+            changed = session is not None and session.sections != sections
+            self.sections = sections
+        restart = bool(body.get("rerun")) or (session is not None and session.busy and changed)
+        if not restart:
+            return
+        if session is None:
+            raise ValueError("no file is open")
+        if session.busy:
+            session.request_stop()
+            while session.busy:
+                time.sleep(0.05)
+        self.open(session.path, session.language)
 
     def listing(self, d: str | None) -> dict:
         """Folders and media files in one directory, for the Open file dialog."""

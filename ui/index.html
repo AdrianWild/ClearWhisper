@@ -278,7 +278,7 @@ dialog::backdrop { background: #000a; }
 <dialog id="advDlg">
   <div class="dlgIn">
     <h3>Advanced</h3>
-    <p class="hint">One length covers transcribing sound, translating into English, finding faces, and reading lips. A shorter length finishes that stretch, then continues with the next stretch. Whole file waits until the assessment finishes. These settings apply the next time a file is assessed.</p>
+    <p class="hint">One length covers transcribing sound, translating into English, finding faces, and reading lips. A shorter length finishes that stretch, then continues with the next stretch. Whole file waits until the assessment finishes. Use these settings saves the choice. If this file is still being assessed and the choice changed, the assessment starts again with the new length.</p>
     <label class="secRow">Assessment length
       <select id="secLength" aria-label="Assessment length"></select>
     </label>
@@ -496,8 +496,8 @@ function renderStatus() {
   const canCancel = !!(st && st.open && st.has_audio && !st.busy);
   $("advPick").disabled = !canCancel;
   $("advClear").disabled = !canCancel;
-  $("advAgain").disabled = !(st && st.open && !st.busy);
-  $("advApply").disabled = !!(st && st.busy);
+  $("advAgain").disabled = !(st && st.open);
+  $("advApply").disabled = false;
   if (st && st.open && st.language && [...$("langSel").options].some(o => o.value === st.language)) $("langSel").value = st.language;
   if (!st || !st.open) { el.textContent = flashMsg; el.className = flashMsg ? "err" : ""; bar.style.display = "none"; $("fileName").textContent = ""; $("stageWrap").classList.remove("audioOnly"); return; }
   $("fileName").textContent = st.name; $("fileName").title = st.file;
