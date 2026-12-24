@@ -1,12 +1,14 @@
 """Assessment length and which review steps run.
 
 A length of 0 means the whole file. The other lengths are seconds. When a
-length is set, each stretch of footage is transcribed, searched for faces,
-and lip-read before the next stretch. Sound stretches overlap so a word that
-sits on a cut is still heard in full.
+length is set, each stretch of footage is transcribed, translated into English
+when that step is on, searched for faces, and lip-read before the next stretch.
+Sound stretches overlap so a word that sits on a cut is still heard in full.
 
-Sound, faces, and lips can each be turned off. Lip reading needs faces, so
-turning faces off also turns lips off. At least one of sound and faces stays on.
+Sound, faces, lips, and translation can each be turned off. Lip reading needs
+faces, so turning faces off also turns lips off. Translation needs the sound
+transcript, so turning sound off also turns translation off. At least one of
+sound and faces stays on.
 """
 from __future__ import annotations
 
@@ -14,7 +16,7 @@ SECTION_LENGTHS = (0, 15, 30, 60, 120)
 SOUND_OVERLAP = 1.5
 # Older saves named a length for each assessment. A new save uses one length.
 _OLD_KEYS = ("sound", "faces", "lips")
-_STEP_KEYS = ("sound", "faces", "lips")
+_STEP_KEYS = ("sound", "faces", "lips", "translate")
 
 
 def clean_sections(raw) -> dict:
@@ -40,6 +42,8 @@ def clean_sections(raw) -> dict:
         steps = {key: _clean_flag(raw.get(key, True), key) for key in _STEP_KEYS}
     if not steps["faces"]:
         steps["lips"] = False
+    if not steps["sound"]:
+        steps["translate"] = False
     if not steps["sound"] and not steps["faces"]:
         raise ValueError("turn on sound or faces")
     return {"length": _clean_length(value, "section"), **steps}

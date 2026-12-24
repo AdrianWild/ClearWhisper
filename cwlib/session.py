@@ -279,6 +279,7 @@ class Session:
         self.media_path: Path | None = None
         self.spec, self.spec_dt = None, 0.01
         self.audio_words: list[dict] = []
+        self.english: list[dict] = []
         self.regions: list[dict] = []
         self.language_found = None
         self.tracks: list[Track] = []
@@ -321,10 +322,15 @@ class Session:
         """True when this assessment should read lips. Lip reading needs faces."""
         return self._do_faces() and bool(self.sections.get("lips", True))
 
+    def _do_translate(self) -> bool:
+        """True when this assessment should translate the sound transcript into English."""
+        return self._do_sound() and bool(self.sections.get("translate", True))
+
     def _skip_sound(self, audio):
         """Leave the recording playable and skip transcription."""
         self.language_found = self.language
         self.audio_words = []
+        self.english = []
         if audio is None:
             self.regions = [{"start": 0.0, "end": round(self.duration, 2), "label": "no_audio"}]
         else:
@@ -402,9 +408,11 @@ class Session:
         """Steps: probe the file, load sound, publish a playable copy, draw the
         spectrogram, then assess the footage.
 
-        Whole file finds faces while the sound is transcribed, then reads lips.
-        A shared section length finishes sound, faces, and lips on each stretch
-        before the next stretch starts.
+        Whole file finds faces while the sound is transcribed, then translates
+        the transcript into English, then reads lips. A shared section length
+        finishes sound, English, faces, and lips on each stretch before the
+        next stretch starts. Translation reads the sound words. Faces and lips
+        keep the spoken language.
         """
         media_path = self.path
         self._set("Opening file")
@@ -532,7 +540,7 @@ class Session:
             self._skip_faces()
 
     def _analyze_chunks(self, audio, media_path: Path, spec_thread, spec_error: list):
-        """Assess one stretch at a time: sound, then faces, then lips.
+        """Assess one stretch at a time: sound, then English, then faces, then lips.
 
         The face tracker stays open across stretches, so a person keeps one
         identity. Frames decoded for a stretch stay available for lip reading.
@@ -557,6 +565,7 @@ class Session:
                     info, language = self._transcribe_span(
                         audio, media_path, start, end, last, index, len(spans),
                         words, regions, language)
+                    self._translate_sound()
                 if scan is not None:
                     self._advance_faces(scan, end, last, start)
                     self._store_faces(scan.tracks, scan.thumbs, scan.frame_count, done=False)
@@ -662,7 +671,7 @@ class Session:
         self._set("Drawing spectrogram")
         self.spec, self.spec_dt = spectrogram(audio)
         self._bump("spec")
-        self.audio_words, self.regions = [], []
+        self.audio_words, self.english, self.regions = [], [], []
         self._bump("words")
         self.sound_audio = audio
         self._transcribe_sound(audio, self.path)
@@ -701,6 +710,8 @@ class Session:
         if language is not None:
             info.language = language
             self.language_found = language
+        # English is written from the finished sound words, before faces and lips use them.
+        self._translate_sound(together=True)
         return info
 
     def _transcribe_span(self, audio, path, start, end, last, section_index, section_count,
@@ -741,6 +752,57 @@ class Session:
             self.language_found = info.language if language is None else language
         self._bump("words")
         return info, language
+
+    def _translate_sound(self, together: bool = False):
+        """Translate the sound words kept so far. Native words stay unchanged.
+
+        This runs after the sound transcript of the current stretch, and before
+        face finding and lip reading use those words. A phrase already translated
+        is kept when the next stretch is added.
+        """
+        if not self._do_translate():
+            if self.english:
+                self.english = []
+                self._bump("words")
+            return
+        language = self.language_found or self.language
+        from .translate import caveat, skip_note, translate_words
+
+        why = skip_note(language)
+        if language == "en" or not self.audio_words:
+            self.english = []
+            return
+        if why:
+            self.english = []
+            if why not in self.notes:
+                self.notes.append(why)
+            self._bump("words")
+            return
+        label = "Translating into English"
+        if together:
+            self._report_part("english", label)
+        else:
+            self._set(label)
+        try:
+            self.english = translate_words(self.audio_words, language, self.english)
+        except Exception as e:  # noqa: BLE001
+            self.english = []
+            note = "The English translation could not be written. The transcript stays in the spoken language."
+            if note not in self.notes:
+                self.notes.append(note)
+            # A missing model is the usual offline case. Other failures are printed for the log.
+            if "offline" not in str(e).lower() and "local" not in str(e).lower():
+                traceback.print_exc()
+        else:
+            extra = caveat(language)
+            if extra and extra not in self.notes:
+                self.notes.append(extra)
+            if self.english and "English is translated from the sound transcript." not in self.notes:
+                self.notes.append("English is translated from the sound transcript.")
+        finally:
+            if together:
+                self._report_part("english", None)
+        self._bump("words")
 
     def _iter_frames(self):
         """Yield the 25 fps frames. The first pass decodes the file and keeps a copy when it fits."""
@@ -1658,6 +1720,8 @@ class Session:
             words, mism = self.combined()
             return {"audio": view(self.audio_words), "lips": view(lips or []), "lips_read": lips is not None,
                     "combined": view(words), "regions": self.regions,
+                    "english": [{"text": line["text"], "s": round(line["start"], 3), "e": round(line["end"], 3)}
+                                for line in self.english],
                     "mismatches": [{"start": m["start"], "end": m["end"], "agreement": _pct(m["agreement"])}
                                    for m in mism]}
 
@@ -1694,9 +1758,16 @@ class Session:
         with self.lock:
             words, mism = self.combined()
             clash = [str(self.path.parent / f"{self.path.stem}{WRITERS[f]}") for f in ("txt", "jsonl", "quality")]
+            english_path = self.path.parent / f"{self.path.stem}.en.txt"
+            if self.english:
+                clash.append(str(english_path))
             clash = [c for c in clash if Path(c).exists() and c not in self.saved]
             if clash and not overwrite:
                 raise FileExistsError(*clash)
             paths = write_all(self.path.parent, self.path.stem, ["txt", "jsonl", "quality"], words, self.regions, mism)
+            if self.english:
+                from .translate import write_english
+                write_english(english_path, self.english)
+                paths.append(english_path)
             self.saved = [str(p) for p in paths]
             return self.saved

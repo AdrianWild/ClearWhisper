@@ -83,6 +83,7 @@ def test_review_window_names_the_company_and_languages():
     assert 'id="secLength"' in page
     assert "Use these settings" in page and "Assess this file again" in page
     assert 'id="stepSound"' in page and 'id="stepFaces"' in page and 'id="stepLips"' in page
+    assert 'id="stepTranslate"' in page and 'id="english"' in page
     for label in ("Whole file", "15 seconds", "30 seconds", "60 seconds", "120 seconds"):
         assert label in page or "SECTION_CHOICES" in page
 
@@ -95,11 +96,13 @@ def test_section_lengths_split_a_file_and_keep_the_word_on_the_cut():
     word = {"start": 29.8, "end": 30.4}
     assert word_in_span(word, 0.0, 30.0, False) is False
     assert word_in_span(word, 30.0, 60.0, False) is True
-    assert clean_sections({"length": 30}) == {"length": 30, "sound": True, "faces": True, "lips": True}
-    assert clean_sections({}) == {"length": 0, "sound": True, "faces": True, "lips": True}
-    assert clean_sections({"sound": 15, "faces": 15, "lips": 15}) == {"length": 15, "sound": True, "faces": True, "lips": True}
+    assert clean_sections({"length": 30}) == {"length": 30, "sound": True, "faces": True, "lips": True, "translate": True}
+    assert clean_sections({}) == {"length": 0, "sound": True, "faces": True, "lips": True, "translate": True}
+    assert clean_sections({"sound": 15, "faces": 15, "lips": 15}) == {"length": 15, "sound": True, "faces": True, "lips": True, "translate": True}
     assert clean_sections({"length": 0, "sound": True, "faces": False, "lips": True}) == {
-        "length": 0, "sound": True, "faces": False, "lips": False}
+        "length": 0, "sound": True, "faces": False, "lips": False, "translate": True}
+    assert clean_sections({"length": 0, "sound": False, "faces": True, "lips": True, "translate": True}) == {
+        "length": 0, "sound": False, "faces": True, "lips": True, "translate": False}
     with pytest.raises(ValueError):
         clean_sections({"length": 7})
     with pytest.raises(ValueError):
@@ -116,6 +119,25 @@ def test_new_languages_route_to_the_right_recognizer():
     assert get("mni").backend == "meitei" and get("mni").repo.endswith("meiteilon-stt")
     assert get("khg").note.startswith("Kham")
     assert "Bishnupriya Manipuri" in UNAVAILABLE and "Zangskari" in UNAVAILABLE
+
+
+def test_english_translation_follows_the_transcript_script():
+    from cwlib.translate import phrases, skip_note, source_code
+
+    assert source_code("es") == "spa_Latn" and source_code("ko") == "kor_Hang"
+    assert source_code("dzo") == "dzo_Tibt" and source_code("adx") == "bod_Tibt"
+    assert source_code("mvf") == "khk_Cyrl" and source_code("en") is None
+    assert source_code("mni") is None and "Meitei Mayek" in skip_note("mni")
+    assert source_code("bxr") is None and "phonetic" in skip_note("bxr")
+    assert source_code("xsr") is None and "Devanagari" in skip_note("xsr")
+    assert source_code("bft") is None and source_code("lbj") is None and source_code("xal") is None
+    words = [
+        {"word": "hola", "start": 0.0, "end": 0.4},
+        {"word": "mundo", "start": 0.5, "end": 0.9},
+        {"word": "adiós", "start": 2.0, "end": 2.4},
+    ]
+    grouped = phrases(words)
+    assert [item["text"] for item in grouped] == ["hola mundo", "adiós"]
 
 
 def test_language_tokens_keep_script_and_chinese_characters():

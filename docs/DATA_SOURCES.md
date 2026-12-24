@@ -94,6 +94,7 @@ These stay in `data/raw/` and are not in git. The pictures made from them are in
 | billingsmoore Tibetan Whisper small checkpoints | Lhasa, Amdo, Kham, and Shigatse sound → text | Apache-2.0 | huggingface.co/collections/billingsmoore/tibetan-asr |
 | mohdali1/whisper-small-balti | Balti sound → text | Apache-2.0 | huggingface.co/mohdali1/whisper-small-balti |
 | facebook/mms-1b-all | Dzongkha, Ladakhi, Sherpa, and Chakhar sound → text | CC-BY-NC 4.0 | huggingface.co/facebook/mms-1b-all |
+| facebook/nllb-200-distilled-600M | sound transcript → English | CC-BY-NC 4.0 | huggingface.co/facebook/nllb-200-distilled-600M |
 | Blgn94/whisper-small-mn-v2 | Khalkha Mongolian sound → text | Apache-2.0 | huggingface.co/Blgn94/whisper-small-mn-v2 |
 | kibaraki/wav2vec2-large-xlsr-53-shinekhen-buryat | Buryat sound → text | See the model card | huggingface.co/kibaraki/wav2vec2-large-xlsr-53-shinekhen-buryat |
 | tugstugi/wav2vec2-large-xlsr-53-kalmyk | Kalmyk sound → text | See the model card | huggingface.co/tugstugi/wav2vec2-large-xlsr-53-kalmyk |

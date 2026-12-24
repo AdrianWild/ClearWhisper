@@ -24,7 +24,9 @@ This note is the map. The files themselves carry the step comments.
 `cwlib/session.py` holds one opened file. The page in `ui/index.html` polls `/api/state`.
 
 - On a whole file, sound and faces run together when a video opens. The spectrogram is drawn on its own thread during that work.
-- A shorter assessment length finishes sound, faces, and lips on one stretch before the next stretch. The face tracker stays open across stretches.
+- A shorter assessment length finishes sound, English, faces, and lips on one stretch before the next stretch. The face tracker stays open across stretches.
+- Translation runs after the sound words of the current stretch are kept, and before faces and lips use those words. The native transcript stays. English is a second line. Advanced can turn translation off. Translation needs the sound transcript.
+- `cwlib/translate.py` translates a matching transcript into English with NLLB. A language whose script does not match that translator is left untranslated.
 - Advanced can turn sound transcription, face finding, or lip reading off. Lip reading needs faces. Voice matching runs only when both sound words and faces are present.
 - The first video decode writes `frames.rgb` in the window's temporary folder when the copy fits. Later steps read those frames. A chunked assessment can read frames already written, before the copy is finished.
 - Sound stretches overlap by 1.5 seconds. A word is kept in the stretch that contains the middle of the word.
@@ -36,3 +38,4 @@ This note is the map. The files themselves carry the step comments.
 - `cwlib/reference.py` cancels a supplied song or a same-time recording of background or atmosphere noise.
 - `cwlib/outputs.py` writes the transcript files.
 - `cwlib/sections.py` holds the shared assessment length, which steps are on, and splits a file into stretches of that length.
+- `cwlib/translate.py` writes the English line from the sound transcript.

@@ -94,7 +94,8 @@ def main() -> None:
     # Hugging Face models (Whisper, alignment, voiceprints) into the local cache,
     # so clearwhisper.py can run with no Internet access afterwards.
     from huggingface_hub import snapshot_download
-    for repo in [f"Systran/faster-whisper-{args.whisper}", "facebook/wav2vec2-base-960h"]:
+    for repo in [f"Systran/faster-whisper-{args.whisper}", "facebook/wav2vec2-base-960h",
+                 "facebook/nllb-200-distilled-600M"]:
         print(f"caching {repo}")
         snapshot_download(repo)
     sys.path.insert(0, str(ROOT))

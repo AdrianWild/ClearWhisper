@@ -17,12 +17,12 @@ While a file opens, the top right shows a percentage for transcribing sound, fin
 **Advanced** sets one assessment length: whole file, 15 seconds, 30 seconds, 60 seconds, or 120 seconds.
 
 - **Whole file** keeps the earlier behavior. Sound and faces run together, then lips are read.
-- A shorter length assesses the footage in stretches of that length. Each stretch is transcribed, searched for faces, and lip-read before the next stretch starts. The first stretch appears sooner. The whole file takes longer, because sound and faces no longer run together.
+- A shorter length assesses the footage in stretches of that length. Each stretch is transcribed, translated into English when that step is on, searched for faces, and lip-read before the next stretch starts. The first stretch appears sooner. The whole file takes longer, because sound and faces no longer run together.
 - Sound stretches overlap by 1.5 seconds. A word is kept in the stretch that contains the middle of the word, so the cut does not keep two copies.
 - Face tracking stays in time order and continues across stretches, so a person keeps one identity.
 - Lip reading uses the faces found so far. If a later stretch changes the default face, the earlier lip words are read again for the new face.
 
-**Advanced** can also turn sound transcription, face finding, or lip reading off. Lip reading needs faces. Turning faces off also turns lip reading off. Sound can run without faces, and faces can run without sound. With lip reading off, the faces are still found, and **Read lips** can read the picked face later. Matching a voice to a face runs only when both the sound words and the faces are present.
+**Advanced** can also turn sound transcription, face finding, lip reading, or translation into English off. Lip reading needs faces. Turning faces off also turns lip reading off. Translation needs the sound transcript. Turning sound off also turns translation off. English is written from the sound words of the current stretch, before faces and lips. The transcript stays in the spoken language. A language whose script the translator cannot read stays untranslated, and the window says why. Sound can run without faces, and faces can run without sound. With lip reading off, the faces are still found, and **Read lips** can read the picked face later. Matching a voice to a face runs only when both the sound words and the faces are present.
 
 **Use these settings** saves the choice for the next assessment. **Assess this file again** runs the open file with the saved settings. The default remains whole file, with every step on, so a time frame can be tried and compared.
 

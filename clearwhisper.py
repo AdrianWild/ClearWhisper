@@ -91,6 +91,8 @@ def main() -> int:
     parser.add_argument("--reference-kind", choices=["music", "noise"], default=None,
                    help="music for a song or playback capture; noise for background or atmosphere noise")
     parser.add_argument("--no-align", action="store_true", help="skip forced alignment of word times")
+    parser.add_argument("--no-translate", action="store_true",
+                        help="keep the transcript in the spoken language and skip the English line")
     parser.add_argument("--formats", default="txt,jsonl,quality",
                    help=f"comma list from: {','.join(WRITERS)} (default txt,jsonl,quality)")
     parser.add_argument("--out-dir", type=Path, default=None)
@@ -160,6 +162,28 @@ def main() -> int:
         extra = getattr(info, "note", "")
         if extra:
             log("note: " + extra, args.quiet)
+        english = []
+        if not args.no_translate and audio_words:
+            from cwlib.translate import caveat, skip_note, translate_words, write_english
+            why = skip_note(info.language)
+            if why:
+                log("note: " + why, args.quiet)
+            elif info.language != "en":
+                # Translate the sound transcript before lips. The saved words stay in the spoken language.
+                try:
+                    english = translate_words(audio_words, info.language)
+                except Exception as e:  # noqa: BLE001
+                    if _offline_miss(e):
+                        raise
+                    log("note: the English translation could not be written", args.quiet)
+                    english = []
+                if english:
+                    extra_note = caveat(info.language)
+                    if extra_note:
+                        log("note: " + extra_note, args.quiet)
+                    english_path = out_dir / f"{src.stem}.en.txt"
+                    write_english(english_path, english)
+                    log(f"wrote {english_path}", args.quiet)
     else:
         regions = [{"start": 0.0, "end": round(video_duration(src), 2), "label": "no_audio"}]
         log("sound: none (no audio track)", args.quiet)

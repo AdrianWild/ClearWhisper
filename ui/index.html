@@ -44,7 +44,7 @@ header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; borde
 @keyframes slide { from { margin-left: -35%; } to { margin-left: 100%; } }
 
 main { flex: 1; display: flex; min-height: 0; }
-#left { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+#left { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
 #stageWrap { flex: 1; position: relative; background: #000; min-height: 120px; overflow: hidden; }
 #video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
 #viz { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
@@ -62,6 +62,9 @@ main { flex: 1; display: flex; min-height: 0; }
 #caption .w small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
 #caption .w.now { background: #ffffff1c; }
 #caption .none { color: var(--muted); align-self: center; }
+#english { flex: none; min-height: 28px; padding: 4px 12px 8px; background: var(--panel); color: var(--text);
+  text-align: center; font-size: 15px; line-height: 1.35; }
+#english:empty { display: none; }
 
 #side { width: 290px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto;
   padding: 12px; display: flex; flex-direction: column; gap: 14px; }
@@ -114,7 +117,13 @@ dialog::backdrop { background: #000a; }
 .secRow select { min-width: 9.5rem; }
 @media (max-width: 800px) {
   main { flex-direction: column; }
-  #side { width: auto; max-height: 38vh; border-left: 0; border-top: 1px solid var(--line); }
+  body { overflow: auto; }
+  main { flex: none; }
+  #left { flex: none; min-height: 0; overflow: visible; }
+  #side { width: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); }
+  #stageWrap { min-height: 96px; flex: none; height: 140px; }
+  #caption { min-height: 0; }
+  #english { font-size: 14px; padding-bottom: 6px; }
   .secRow { flex-direction: column; align-items: stretch; }
   #fileName { max-width: 100%; }
 }
@@ -198,6 +207,7 @@ dialog::backdrop { background: #000a; }
         <button class="primary" id="openBtn2">Open file…</button></div>
     </div>
     <div id="caption"><span class="none">Words appear here as the file plays.</span></div>
+    <div id="english" hidden></div>
   </div>
   <aside id="side">
     <section>
@@ -268,14 +278,15 @@ dialog::backdrop { background: #000a; }
 <dialog id="advDlg">
   <div class="dlgIn">
     <h3>Advanced</h3>
-    <p class="hint">One length covers transcribing sound, finding faces, and reading lips. A shorter length finishes that stretch, then continues with the next stretch. Whole file waits until the assessment finishes. These settings apply the next time a file is assessed.</p>
+    <p class="hint">One length covers transcribing sound, translating into English, finding faces, and reading lips. A shorter length finishes that stretch, then continues with the next stretch. Whole file waits until the assessment finishes. These settings apply the next time a file is assessed.</p>
     <label class="secRow">Assessment length
       <select id="secLength" aria-label="Assessment length"></select>
     </label>
     <label class="chk"><input type="checkbox" id="stepSound" checked> Transcribe sound</label>
     <label class="chk"><input type="checkbox" id="stepFaces" checked> Find faces</label>
     <label class="chk"><input type="checkbox" id="stepLips" checked> Read lips</label>
-    <p class="hint">Lip reading needs faces. Turning faces off also turns lip reading off. Sound and faces can each run without the other. With lip reading off, faces are still found, and Read lips can read the picked face later.</p>
+    <label class="chk"><input type="checkbox" id="stepTranslate" checked> Translate into English</label>
+    <p class="hint">Lip reading needs faces. Turning faces off also turns lip reading off. Translation needs the sound transcript, so turning sound off also turns translation off. English is written from the sound words of each stretch, before faces and lips. The transcript stays in the spoken language. Sound and faces can each run without the other. With lip reading off, faces are still found, and Read lips can read the picked face later.</p>
     <div class="row">
       <button class="primary" id="advApply">Use these settings</button>
       <button id="advAgain">Assess this file again</button>
@@ -312,10 +323,10 @@ const SRC = { audio: "#5aa9ff", lips: "#ffa94d", both: "#63e6be" };
 
 const S = {
   st: null, rev: {}, file: null,
-  words: { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false },
+  words: { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false, english: [] },
   faces: null, meshes: {}, sel: null, spec: null,
   view: [0, 8], dirty: true, lastT: -1, lastFrame: -1,
-  drag: null, addMode: false, hover: null, phrases: [], phraseShown: -2, wordShown: -2,
+  drag: null, addMode: false, hover: null, phrases: [], phraseShown: -2, wordShown: -2, englishShown: "",
 };
 
 async function api(path, body) {
@@ -380,8 +391,9 @@ async function poll() {
 const faceViewSide = new Map();
 function resetFor(st) {
   S.file = st.file; S.rev = {}; S.faces = null; S.meshes = {}; S.sel = null; S.spec = null;
-  S.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false };
-  S.phrases = []; S.phraseShown = -2; S.view = [0, 8]; S.addMode = false; S.focusMode = false; S.focusRect = null; S.viewSet = false;
+  S.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false, english: [] };
+  S.phrases = []; S.phraseShown = -2; S.englishShown = ""; $("english").hidden = true; $("english").textContent = "";
+  S.view = [0, 8]; S.addMode = false; S.focusMode = false; S.focusRect = null; S.viewSet = false;
   video.removeAttribute("src"); video.load();
   syncPlayButton();
   if (freqBins) freqBins.fill(0);
@@ -443,7 +455,7 @@ async function loadWords() {
     cur.push(w);
   }
   if (cur.length) ph.push(cur);
-  S.phrases = ph; S.phraseShown = -2; S.dirty = true;
+  S.phrases = ph; S.phraseShown = -2; S.englishShown = ""; S.dirty = true;
 }
 async function loadFaces() {
   const r = await api("/api/faces");
@@ -989,6 +1001,19 @@ function renderCaption(t) {
     S.wordShown = wi;
     [...box.children].forEach((c, i) => c.classList.toggle("now", i === wi));
   }
+  const english = $("english");
+  const lines = (S.words && S.words.english) || [];
+  let line = "";
+  if (pi >= 0 && lines.length) {
+    const start = P[pi][0].s;
+    const hit = lines.find(item => Math.abs(item.s - start) < 0.05) || lines.find(item => t >= item.s - 0.3 && t <= item.e + 0.3);
+    if (hit) line = hit.text;
+  }
+  if (line !== S.englishShown) {
+    S.englishShown = line;
+    english.hidden = !line;
+    english.textContent = line;
+  }
 }
 function captionEmpty() {
   const st = S.st;
@@ -1467,11 +1492,15 @@ function stepOn(sec, key) {
 }
 function syncLipStep() {
   const facesOn = $("stepFaces").checked;
+  const soundOn = $("stepSound").checked;
   $("stepLips").disabled = !facesOn;
   if (!facesOn) $("stepLips").checked = false;
+  $("stepTranslate").disabled = !soundOn;
+  if (!soundOn) $("stepTranslate").checked = false;
   $("advSectionStatus").textContent = settingsLabel({
     length: +$("secLength").value, sound: $("stepSound").checked,
     faces: $("stepFaces").checked, lips: $("stepLips").checked,
+    translate: $("stepTranslate").checked,
   });
 }
 function settingsLabel(sec) {
@@ -1479,15 +1508,17 @@ function settingsLabel(sec) {
   steps.push(stepOn(sec, "sound") ? "sound on" : "sound off");
   steps.push(stepOn(sec, "faces") ? "faces on" : "faces off");
   steps.push(stepOn(sec, "lips") ? "lips on" : "lips off");
+  steps.push(stepOn(sec, "translate") ? "English on" : "English off");
   return sectionLabel(sec.length) + ". " + steps.join(", ") + ".";
 }
 function showAdvanced() {
   fillSectionMenus();
-  const sec = (S.st && S.st.sections) || { length: 0, sound: true, faces: true, lips: true };
+  const sec = (S.st && S.st.sections) || { length: 0, sound: true, faces: true, lips: true, translate: true };
   $("secLength").value = String(sec.length || 0);
   $("stepSound").checked = stepOn(sec, "sound");
   $("stepFaces").checked = stepOn(sec, "faces");
   $("stepLips").checked = stepOn(sec, "lips");
+  $("stepTranslate").checked = stepOn(sec, "translate");
   syncLipStep();
   $("advSectionStatus").textContent = settingsLabel(sec);
   const ref = S.st && S.st.reference;
@@ -1495,7 +1526,7 @@ function showAdvanced() {
   $("advDlg").showModal();
 }
 async function saveSections(rerun) {
-  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, rerun: !!rerun };
+  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, translate: $("stepTranslate").checked, rerun: !!rerun };
   const r = await api("/api/sections", body);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { flash(j.error || "Couldn't save those assessment settings."); return; }
@@ -1550,6 +1581,7 @@ $("advClear").onclick = clearReference;
 $("stepFaces").onchange = syncLipStep;
 $("stepSound").onchange = syncLipStep;
 $("stepLips").onchange = syncLipStep;
+$("stepTranslate").onchange = syncLipStep;
 $("secLength").onchange = syncLipStep;
 $("advApply").onclick = () => saveSections(false);
 $("advAgain").onclick = () => saveSections(true);
