@@ -25,7 +25,7 @@ def test_release_archives_contain_the_program(tmp_path: Path):
         for name in REQUIRED:
             assert f"{prefix}/{name}" in names
         assert f"source release for {platform}" in build
-        assert "Version: 2026.12.22" in build
+        assert "Version: 2026.12.25" in build
         assert f"releases/{platform}.md" in build
         for other in PLATFORMS:
             if other != platform:

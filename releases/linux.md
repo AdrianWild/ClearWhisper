@@ -1,6 +1,6 @@
 # ClearWhisper release for Linux
 
-Version 2026.12.22
+Version 2026.12.25
 
 This is the Linux release of ClearWhisper. The same source is also released for macOS and for Windows. Those notes are in `releases/macos.md` and `releases/windows.md`.
 

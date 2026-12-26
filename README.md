@@ -1,6 +1,6 @@
 # ClearWhisper
 
-Version 2026.12.22
+Version 2026.12.25
 
 Turns a video or a sound-only file into a transcript plus a separate per-word stream: each word with its start and end time, a calibrated likelihood that it is right, where it came from (sound, lips, or both), and optionally who said it.
 
@@ -25,7 +25,17 @@ A sound-only file has no picture. The landscape turns with the sound while the f
 
 ![The sound-only landscape turning while the file plays](docs/images/review-sound-landscape.gif)
 
+Russian, Chinese, and Arabic sound-only files use the same landscape. These three animations are short FLEURS test sentences. Translation into English is off in the pictures, so the window shows the words that were spoken. Russian and Chinese used Whisper `small`. Arabic used Whisper `large-v3-turbo`.
+
+![Russian sound-only review. The landscape turns while the words play: Он не смог принять препараты необходимые для облегчения боли, так как они запрещены в играх.](docs/images/review-russian.gif)
+
+![Chinese sound-only review. The landscape turns while the characters play: 他受到了新加坡副总理黄根成的欢迎并与新加坡总理李显龙探讨了贸易和恐怖主义问题](docs/images/review-chinese.gif)
+
+![Arabic sound-only review. The landscape turns while the words play: انقطاع النوم هو عملية الاستيقاظ عن عمد خلال فترة نومك الطبيعية والنوم بعد فترة قصيرة من 10 إلى 60 دقيقة](docs/images/review-arabic.gif)
+
 The English pictures are a stretch of Wikitongues' "Sam speaking English", recorded at Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. The Sound row and the Lips row both read "is the fact that it contains so much knowledge." Chinese lip words are often wrong, and the transcript keeps the words from the sound.
+
+The Russian, Chinese, and Arabic animations use FLEURS test speech, CC BY 4.0: Conneau et al., FLEURS, arXiv:2205.12446, https://huggingface.co/datasets/google/fleurs. The clips are `ru_ru` `10669014641440041936.wav`, `cmn_hans_cn` `12920606526708767779.wav`, and `ar_eg` `13811922940508003061.wav`.
 
 ![Advanced, with one assessment length, switches for sound, faces, lips, and English, and the reference cancellation controls below.](docs/images/review-advanced.png)
 

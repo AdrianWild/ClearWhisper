@@ -78,6 +78,9 @@ These stay in `data/raw/` and are not in git. The pictures made from them are in
 
 - English close-up: Wikitongues, "Sam speaking English", recorded in Cape Town during Wikimania 2018. Wikimedia Commons, CC BY-SA 4.0. https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. Author: Bogreudell. The local file is `data/raw/english_speaker/sam-wikimania.mp4`, a 3.5 second stretch. The pictures are `docs/images/review-closeup.png`, `docs/images/review-footage.gif`, and `docs/images/review-advanced.png`. On this stretch the Lips row matches the Sound row.
 - Chinese lip reading was checked on Wikitongues clips in `data/raw/chinese_speaker/`. Those lip words differed from the sound. The README pictures show the English stretch where the Lips row matches. Chinese lip words are often wrong, and the transcript keeps the words from the sound.
+- Russian sound-only animation: FLEURS `ru_ru` test clip `10669014641440041936.wav`, CC BY 4.0. The local file is `data/raw/fleurs_ru_ru/audio/test/10669014641440041936.wav`. The picture is `docs/images/review-russian.gif`. Whisper `small` wrote the words. Translation into English was off.
+- Chinese sound-only animation: FLEURS `cmn_hans_cn` test clip `12920606526708767779.wav`, CC BY 4.0. The local file is `data/raw/fleurs_cmn_hans_cn/audio/test/12920606526708767779.wav`. The picture is `docs/images/review-chinese.gif`. Whisper `small` wrote the characters. Translation into English was off.
+- Arabic sound-only animation: FLEURS `ar_eg` test clip `13811922940508003061.wav`, CC BY 4.0. The local file is `data/raw/fleurs_ar_eg/audio/test/13811922940508003061.wav`. The picture is `docs/images/review-arabic.gif`. Whisper `large-v3-turbo` wrote the words. Translation into English was off.
 
 ## Synthetic
 
