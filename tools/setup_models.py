@@ -23,6 +23,9 @@ automated downloads ("quota exceeded"), so a Hugging Face copy is used and
 checked against the MD5 prefix published in the Auto-AVSR README (49f77).
 Pass --no-lips to skip the lip-reading parts. Pass --av to also fetch the
 optional audio-visual weights. --whisper large-v3-turbo caches the turbo model.
+Pass --usr2 to clone USR 2.0 and use models/usr2/huge_high_resource_lrs2lrs3vox2avsp.pth.
+Pass --avhubert to clone AV-HuBERT and use models/avhubert/large_noise_pt_noise_ft_433h.pt.
+Those two checkpoints are placed by hand when the official download refuses an automated fetch.
 """
 from __future__ import annotations
 
@@ -96,6 +99,10 @@ def main() -> None:
                     help="Whisper size to cache (default small). large-v3-turbo comes from mobiuslabsgmbh.")
     ap.add_argument("--av", action="store_true",
                     help="also download the optional audio-visual weights")
+    ap.add_argument("--usr2", action="store_true",
+                    help="clone USR 2.0 and check for the Huge checkpoint")
+    ap.add_argument("--avhubert", action="store_true",
+                    help="clone AV-HuBERT and check for the Large noise checkpoint")
     args = ap.parse_args()
 
     # Hugging Face models (Whisper, alignment, voiceprints) into the local cache,
@@ -194,6 +201,26 @@ def main() -> None:
         sys.exit(f"Chinese lip-reading weights checksum {zh_digest} doesn't match {ZH_VSR_SHA256}; "
                  f"moved aside to {zh_w.with_suffix('.bad')}")
     print(f"ok: Chinese lip-reading weights sha256 {zh_digest}")
+
+    if args.usr2:
+        repo = ROOT / "third_party/usr2"
+        if not repo.exists():
+            subprocess.run(["git", "clone", "-q", "https://github.com/ahaliassos/usr2.git", str(repo)], check=True)
+            subprocess.run(["git", "-C", str(repo), "fetch", "-q", "origin", "e9e9c94e8d827efbb28e9a4b9d5d2d97a583b129"], check=True)
+            subprocess.run(["git", "-C", str(repo), "checkout", "-q", "e9e9c94e8d827efbb28e9a4b9d5d2d97a583b129"], check=True)
+        weights = ROOT / "models/usr2/huge_high_resource_lrs2lrs3vox2avsp.pth"
+        if not weights.is_file():
+            sys.exit(f"USR 2.0 Huge checkpoint is missing: {weights}")
+        print(f"ok: USR 2.0 Huge weights {weights.stat().st_size} bytes")
+
+    if args.avhubert:
+        repo = ROOT / "third_party/av_hubert"
+        if not repo.exists():
+            subprocess.run(["git", "clone", "-q", "https://github.com/facebookresearch/av_hubert.git", str(repo)], check=True)
+        weights = ROOT / "models/avhubert/large_noise_pt_noise_ft_433h.pt"
+        if not weights.is_file():
+            sys.exit(f"AV-HuBERT checkpoint is missing: {weights}")
+        print(f"ok: AV-HuBERT weights {weights.stat().st_size} bytes")
 
 
 if __name__ == "__main__":

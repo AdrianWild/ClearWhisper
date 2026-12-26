@@ -1242,11 +1242,11 @@ class Session:
             if note and note not in self.notes:
                 self.notes.append(note)
         lip_confidence = None if chinese or not fitted else self.models.lip_conf()
-        use_av = (not chinese) and (not fitted)
-        if use_av:
-            av_note = "Audio-visual words use the decoder probability. The fitted lip scores are not used."
-            if av_note not in self.notes:
-                self.notes.append(av_note)
+        use_av = (not chinese) and bool(getattr(reader, "needs_audio", False))
+        if not chinese and not fitted:
+            score_note = "These lip words use the decoder probability. The fitted lip scores stay with the default visual reader."
+            if score_note not in self.notes:
+                self.notes.append(score_note)
         total_frames = sum(end - start for start, end in lip_stretches)
         frames_done, lip_words = 0, list(kept_words)
         # A shared length already stops at the stretch. Whole file reads every stretch.
@@ -1525,7 +1525,9 @@ class Session:
             }
         # The audio-visual reader writes different words, so its cache is separate.
         heard = bool(getattr(self.models, "use_av", False)) and self.language_found != "zh"
-        return json.dumps([selected_ids, corrections, heard], sort_keys=True)
+        lips = getattr(self.models, "lip_model", "auto_avsr")
+        av_model = getattr(self.models, "av_model", "off")
+        return json.dumps([selected_ids, corrections, heard, lips, av_model], sort_keys=True)
 
     def _selection(self) -> dict:
         """Per-frame points, crop outline, and owner for the picked face or faces.
@@ -1677,7 +1679,12 @@ class Session:
                     "lips_available": self._lip_model_ready(), "language": self.language_found,
                     "saved": list(self.saved), "reference": dict(self.reference) if self.reference else None,
                     "sections": dict(self.sections),
-                    "weights": {"whisper": self.models.whisper_size, "av": bool(self.models.use_av)}}
+                    "weights": {
+                        "whisper": self.models.whisper_size,
+                        "lips": getattr(self.models, "lip_model", "auto_avsr"),
+                        "av": bool(self.models.use_av),
+                        "av_model": getattr(self.models, "av_model", "off"),
+                    }}
 
     def _voices_match_faces(self) -> bool:
         """True when each found voice was linked to its own face."""

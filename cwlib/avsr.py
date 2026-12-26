@@ -35,6 +35,8 @@ def available() -> bool:
 class AVReader:
     """Joint audio and lip reader. beam_size matches the visual reader."""
 
+    needs_audio = True
+
     def __init__(self, device: str | None = None, beam_size: int = 10):
         import torch
         from safetensors.torch import load_file

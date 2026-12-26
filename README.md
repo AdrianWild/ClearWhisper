@@ -101,8 +101,9 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
 
 | Option | Meaning |
 |---|---|
-| `--model small` | Whisper size. `small` is the default. `large-v3` is more accurate and slower. `large-v3-turbo` is the closer speed tradeoff. Confidence calibration exists for `small`. |
-| `--av` | Read English lips with the audio-visual weights. Off by default. Needs the sound and `tools/setup_models.py --av`. |
+| `--model small` | Whisper size. `small` is the default. `large-v3-turbo` is for cleaner meeting audio. `large-v3` is for poor room-microphone audio. Confidence calibration exists for `small`. |
+| `--lip-reader auto_avsr` | English visual lip reader. `usr2_huge` uses USR 2.0 Huge when those weights are installed. |
+| `--av` | Read English lips with an audio-visual reader. `--av` alone uses the default audio-visual reader. `--av usr2_huge` is for clean speech with a clear face. `--av avhubert` is for heavy background babble. Off by default. |
 | `--language en` | Skip language detection. Forced alignment is English-only. Lip reading runs for English and Chinese. |
 | `--lips auto\|on\|off` | `auto` lip-reads when there is no sound or more than 2 s of poor sound. |
 | `--speakers` | Label who said each word and link speakers to on-screen faces. |

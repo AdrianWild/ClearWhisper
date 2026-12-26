@@ -293,9 +293,23 @@ dialog::backdrop { background: #000a; }
         <option value="large-v3">large-v3</option>
       </select>
     </label>
-    <label class="chk"><input type="checkbox" id="stepAv"> Use audio-visual weights when reading lips</label>
+    <label class="secRow">Lip reader
+      <select id="lipReader" aria-label="Lip reader">
+        <option value="auto_avsr">Default visual reader</option>
+        <option value="usr2_huge">USR 2.0 Huge</option>
+      </select>
+    </label>
+    <label class="secRow">Lips with sound
+      <select id="avReader" aria-label="Lips with sound">
+        <option value="off">Off</option>
+        <option value="auto_avsr">Default audio-visual reader</option>
+        <option value="usr2_huge">USR 2.0 Huge</option>
+        <option value="avhubert">AV-HuBERT Large</option>
+      </select>
+    </label>
+    <p class="hint" id="weightHint"></p>
     <p class="hint">Lip reading needs faces. Turning faces off also turns lip reading off. Translation needs the sound transcript, so turning sound off also turns translation off. English is written from the sound words of each stretch, before faces and lips. The transcript stays in the spoken language. Sound and faces can each run without the other. With lip reading off, faces are still found, and Read lips can read the picked face later.</p>
-    <p class="hint">The default speech model is small. large-v3 is the more accurate choice and slower. large-v3-turbo is the closer speed tradeoff. A size other than small uses that model's own word probability. Audio-visual weights stay off unless you turn them on. They read English lips together with the sound, and they need the sound and the lip step. Chinese stays on the Chinese reader. If those weights or the sound are missing, the visual lip reader is used and the window says why.</p>
+    <p class="hint">Hover a weight menu to read the job that choice is for. The line above repeats that job after you choose. The default speech model is small. A size other than small uses that model's own word probability. Lips with sound stays off unless you choose a reader. Those readers need the sound and the lip step. Chinese stays on the Chinese reader. If the chosen weights or the sound are missing, the default reader is used and the window says why.</p>
     <div class="row">
       <button class="primary" id="advApply">Use these settings</button>
       <button id="advAgain">Assess this file again</button>
@@ -1508,16 +1522,51 @@ function syncLipStep() {
   $("stepTranslate").disabled = !soundOn;
   if (!soundOn) $("stepTranslate").checked = false;
   const lipsOn = $("stepLips").checked && facesOn;
-  $("stepAv").disabled = !lipsOn || !soundOn;
-  if (!lipsOn || !soundOn) $("stepAv").checked = false;
+  $("lipReader").disabled = !lipsOn;
+  $("avReader").disabled = !lipsOn || !soundOn;
+  if (!lipsOn || !soundOn) $("avReader").value = "off";
+  showWeightHint();
   $("advSectionStatus").textContent = settingsLabel({
     length: +$("secLength").value, sound: $("stepSound").checked,
     faces: $("stepFaces").checked, lips: $("stepLips").checked,
     translate: $("stepTranslate").checked,
   }, currentWeights());
 }
+const WEIGHT_JOBS = {
+  whisper: {
+    small: "Default speech model for ordinary transcription.",
+    "large-v3-turbo": "Cleaner meeting audio.",
+    "large-v3": "Poor room-microphone audio.",
+  },
+  lips: {
+    auto_avsr: "Default lip reading.",
+    usr2_huge: "Clearer faces, when the mouth is easy to see.",
+  },
+  av: {
+    off: "Read lips without using the sound.",
+    auto_avsr: "Lips together with usable sound.",
+    usr2_huge: "Clean speech with a clear face.",
+    avhubert: "Heavy background babble.",
+  },
+};
+function weightJob(kind, name) {
+  return (WEIGHT_JOBS[kind] && WEIGHT_JOBS[kind][name]) || "";
+}
+function showWeightHint() {
+  const whisper = $("whisperSize");
+  const lips = $("lipReader");
+  const av = $("avReader");
+  whisper.title = weightJob("whisper", whisper.value);
+  lips.title = weightJob("lips", lips.value);
+  av.title = weightJob("av", av.value);
+  const jobs = [whisper.title];
+  if (!lips.disabled) jobs.push(lips.title);
+  if (!av.disabled) jobs.push(av.title);
+  $("weightHint").textContent = jobs.filter(Boolean).join(" ");
+}
 function currentWeights() {
-  return { whisper: $("whisperSize").value, av: $("stepAv").checked };
+  const avModel = $("avReader").value || "off";
+  return { whisper: $("whisperSize").value, lips: $("lipReader").value || "auto_avsr", av: avModel !== "off", av_model: avModel };
 }
 function fillWhisperMenu(size) {
   const sel = $("whisperSize");
@@ -1541,29 +1590,33 @@ function settingsLabel(sec, weights) {
   steps.push(stepOn(sec, "faces") ? "faces on" : "faces off");
   steps.push(stepOn(sec, "lips") ? "lips on" : "lips off");
   steps.push(stepOn(sec, "translate") ? "English on" : "English off");
-  const w = weights || { whisper: "small", av: false };
+  const w = weights || { whisper: "small", lips: "auto_avsr", av: false, av_model: "off" };
   steps.push(w.whisper || "small");
-  steps.push(w.av ? "audio-visual on" : "audio-visual off");
+  steps.push(w.lips === "usr2_huge" ? "USR 2.0 Huge lips" : "default lips");
+  const avNames = { auto_avsr: "default audio-visual", usr2_huge: "USR 2.0 Huge with sound", avhubert: "AV-HuBERT Large with sound" };
+  steps.push(w.av ? (avNames[w.av_model] || "audio-visual on") : "lips with sound off");
   return sectionLabel(sec.length) + ". " + steps.join(", ") + ".";
 }
 function showAdvanced() {
   fillSectionMenus();
   const sec = (S.st && S.st.sections) || { length: 0, sound: true, faces: true, lips: true, translate: true };
-  const weights = (S.st && S.st.weights) || { whisper: "small", av: false };
+  const weights = (S.st && S.st.weights) || { whisper: "small", lips: "auto_avsr", av: false, av_model: "off" };
   $("secLength").value = String(sec.length || 0);
   $("stepSound").checked = stepOn(sec, "sound");
   $("stepFaces").checked = stepOn(sec, "faces");
   $("stepLips").checked = stepOn(sec, "lips");
   $("stepTranslate").checked = stepOn(sec, "translate");
   fillWhisperMenu(weights.whisper || "small");
-  $("stepAv").checked = !!weights.av;
+  $("lipReader").value = weights.lips || "auto_avsr";
+  $("avReader").value = weights.av_model || (weights.av ? "auto_avsr" : "off");
   syncLipStep();
   const ref = S.st && S.st.reference;
   $("advStatus").textContent = ref ? ref.reason : (S.st && S.st.open && S.st.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
   $("advDlg").showModal();
 }
 async function saveSections(rerun) {
-  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, translate: $("stepTranslate").checked, whisper: $("whisperSize").value, av: $("stepAv").checked, rerun: !!rerun };
+  const chosen = currentWeights();
+  const body = { length: +$("secLength").value, sound: $("stepSound").checked, faces: $("stepFaces").checked, lips: $("stepLips").checked, translate: $("stepTranslate").checked, whisper: chosen.whisper, lip_reader: chosen.lips, av: chosen.av, av_model: chosen.av_model, rerun: !!rerun };
   const r = await api("/api/sections", body);
   const j = await r.json().catch(() => ({}));
   if (!r.ok) { flash(j.error || "Couldn't save those assessment settings."); return; }
@@ -1619,7 +1672,8 @@ $("stepFaces").onchange = syncLipStep;
 $("stepSound").onchange = syncLipStep;
 $("stepLips").onchange = syncLipStep;
 $("stepTranslate").onchange = syncLipStep;
-$("stepAv").onchange = syncLipStep;
+$("lipReader").onchange = syncLipStep;
+$("avReader").onchange = syncLipStep;
 $("whisperSize").onchange = syncLipStep;
 $("secLength").onchange = syncLipStep;
 $("advApply").onclick = () => saveSections(false);

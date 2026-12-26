@@ -51,8 +51,14 @@ class Models:
     whisper_size: str = "small"
     device: str = "cpu"
     compute_type: str = "int8"
-    use_av: bool = False
+    lip_model: str = "auto_avsr"
+    av_model: str = "off"
     _cache: dict = field(default_factory=dict)
+
+    @property
+    def use_av(self) -> bool:
+        """True when an audio-visual reader is selected."""
+        return self.av_model != "off"
 
     def set_whisper_size(self, size: str):
         """Switch Whisper size and drop the model loaded for the previous size."""
@@ -62,11 +68,26 @@ class Models:
         self._cache.pop("aconf", None)
         self.whisper_size = size
 
+    def set_lip_model(self, name: str):
+        """Switch the visual lip reader and drop the model loaded for the previous one."""
+        if name == self.lip_model:
+            return
+        self._cache.pop("lips", None)
+        self._cache.pop("usr2_v", None)
+        self.lip_model = name
+
     def set_av(self, on: bool):
-        """Turn the audio-visual reader on or off. Turning it off frees that model."""
-        self.use_av = bool(on)
-        if not self.use_av:
-            self._cache.pop("av", None)
+        """Turn the default audio-visual reader on or off. Kept for the older switch."""
+        self.set_av_model("auto_avsr" if on else "off")
+
+    def set_av_model(self, name: str):
+        """Switch the audio-visual reader. `off` frees the loaded audio-visual model."""
+        if name == self.av_model:
+            return
+        self._cache.pop("av", None)
+        self._cache.pop("usr2_av", None)
+        self._cache.pop("avhubert", None)
+        self.av_model = name
 
     def whisper(self):
         """The shipped faster-whisper model."""
@@ -96,34 +117,76 @@ class Models:
         return self._cache["aligner"]
 
     def lip_reader(self):
-        """English Auto-AVSR lip reader."""
+        """English visual lip reader chosen in Advanced."""
+        if self.lip_model == "usr2_huge":
+            from .usr2 import Usr2Reader, available
+            if available():
+                if "usr2_v" not in self._cache:
+                    self._cache["usr2_v"] = Usr2Reader("v", device=self.device)
+                return self._cache["usr2_v"]
         if "lips" not in self._cache:
             from .vsr import LipReader
-            self._cache["lips"] = LipReader()
+            self._cache["lips"] = LipReader(device=self.device)
         return self._cache["lips"]
 
     def av_reader(self):
-        """English audio-visual reader. Loaded only when Advanced turns it on."""
+        """English audio-visual reader chosen in Advanced."""
+        if self.av_model == "usr2_huge":
+            if "usr2_av" not in self._cache:
+                from .usr2 import Usr2Reader
+                self._cache["usr2_av"] = Usr2Reader("av", device=self.device)
+            return self._cache["usr2_av"]
+        if self.av_model == "avhubert":
+            if "avhubert" not in self._cache:
+                from .avhubert import AvHubertReader
+                self._cache["avhubert"] = AvHubertReader(device=self.device)
+            return self._cache["avhubert"]
         if "av" not in self._cache:
             from .avsr import AVReader
-            self._cache["av"] = AVReader()
+            self._cache["av"] = AVReader(device=self.device)
         return self._cache["av"]
+
+    def _visual_reader(self):
+        """Return the visual reader, and whether its fitted lip scores apply."""
+        note = None
+        if self.lip_model == "usr2_huge":
+            from .usr2 import available
+            if not available():
+                note = "USR 2.0 Huge weights are not installed, so the default visual lip reader was used."
+        reader = self.lip_reader()
+        fitted = type(reader).__name__ == "LipReader"
+        return reader, fitted, note
+
+    def _av_ready(self) -> str | None:
+        """Return a fallback note when the chosen audio-visual reader cannot run."""
+        if self.av_model == "usr2_huge":
+            from .usr2 import available
+            if not available():
+                return "USR 2.0 Huge weights are not installed, so the chosen lip reader was used."
+            return None
+        if self.av_model == "avhubert":
+            from .avhubert import missing_reason
+            return missing_reason()
+        from .avsr import available
+        if not available():
+            return "Audio-visual weights are not installed, so the visual lip reader was used."
+        return None
 
     def english_reader(self, audio):
         """Choose the English reader. Returns (reader, use_fitted_confidence, note).
 
-        The audio-visual reader runs only when it is turned on, its weights are
-        present, and the clip has sound. Otherwise the shipped visual reader stays.
+        The audio-visual reader runs only when it is chosen, its weights are
+        present, and the clip has sound. Otherwise the chosen visual reader stays.
         """
-        if not self.use_av:
-            return self.lip_reader(), True, None
-        from .avsr import available
-        if not available():
-            return self.lip_reader(), True, (
-                "Audio-visual weights are not installed, so the visual lip reader was used."
-            )
+        if self.av_model == "off":
+            return self._visual_reader()
+        note = self._av_ready()
+        if note:
+            reader, fitted, visual_note = self._visual_reader()
+            return reader, fitted, visual_note or note
         if audio is None or len(audio) == 0:
-            return self.lip_reader(), True, (
+            reader, fitted, visual_note = self._visual_reader()
+            return reader, fitted, visual_note or (
                 "Audio-visual reading needs sound, so the visual lip reader was used."
             )
         return self.av_reader(), False, None
@@ -269,7 +332,7 @@ def lip_path(path, models: Models, min_coverage: float = 0.3, language: str | No
         crops = mouth_crops_from_points(stretch_frames, points)
         stretch_motion = motion[main_face.frames[start]:main_face.frames[end - 1] + 1]
         window_audio = None
-        if not chinese and not fitted and audio is not None:
+        if not chinese and getattr(reader, "needs_audio", False) and audio is not None:
             from .asr import SR
             a = int(round(main_face.frames[start] / 25.0 * SR))
             b = int(round((main_face.frames[end - 1] + 1) / 25.0 * SR))

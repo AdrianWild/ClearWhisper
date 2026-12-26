@@ -62,7 +62,7 @@ class App:
         self.models = Models(whisper_size=model)
         self.language = language
         self.sections = {"length": 0, "sound": True, "faces": True, "lips": True, "translate": True}
-        self.weights = {"whisper": model, "av": False}
+        self.weights = {"whisper": model, "lips": "auto_avsr", "av": False, "av_model": "off"}
         self.token = secrets.token_urlsafe(16)
         self.session: Session | None = None
         self.lock = threading.Lock()
@@ -98,14 +98,16 @@ class App:
         from cwlib.weights import clean_weights
 
         sections = clean_sections(body)
-        weights = clean_weights(body, current=self.weights["whisper"]) if ("whisper" in body or "av" in body) else dict(self.weights)
+        weight_keys = ("whisper", "av", "av_model", "lip_reader")
+        weights = clean_weights(body, current=self.weights["whisper"]) if any(key in body for key in weight_keys) else dict(self.weights)
         with self.lock:
             session = self.session
             changed = session is not None and (session.sections != sections or self.weights != weights)
             self.sections = sections
             self.weights = weights
             self.models.set_whisper_size(weights["whisper"])
-            self.models.set_av(weights["av"])
+            self.models.set_lip_model(weights["lips"])
+            self.models.set_av_model(weights["av_model"])
         restart = bool(body.get("rerun")) or (session is not None and session.busy and changed)
         if not restart:
             return

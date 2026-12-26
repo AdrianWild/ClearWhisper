@@ -78,8 +78,12 @@ def main() -> int:
     parser.add_argument("--model", default="small",
                         help="Whisper size: small, large-v3-turbo, or large-v3 (default small). "
                              "tiny, base, and medium still load.")
-    parser.add_argument("--av", action="store_true",
-                        help="read English lips with the audio-visual weights (off by default)")
+    parser.add_argument("--av", nargs="?", const="auto_avsr", default="off",
+                        choices=["off", "auto_avsr", "usr2_huge", "avhubert"],
+                        help="read English lips with an audio-visual reader: auto_avsr, usr2_huge, or avhubert. "
+                             "--av alone keeps the default audio-visual reader. Off by default.")
+    parser.add_argument("--lip-reader", choices=["auto_avsr", "usr2_huge"], default="auto_avsr",
+                        help="English visual lip reader. auto_avsr is the default. usr2_huge is USR 2.0 Huge.")
     parser.add_argument("--language", default=None, help="e.g. en; default auto-detect (lip reading is English and Chinese)")
     parser.add_argument("--device", default="cpu", help="Whisper device: cpu (default) or cuda")
     parser.add_argument("--compute-type", default="int8")
@@ -118,7 +122,7 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     t_start = time.time()
     models = Models(whisper_size=args.model, device=args.device, compute_type=args.compute_type,
-                    use_av=args.av)
+                    lip_model=args.lip_reader, av_model=args.av)
 
     has_audio, has_video = has_audio_stream(src), has_video_stream(src)
     audio_words, regions, audio = [], [], None

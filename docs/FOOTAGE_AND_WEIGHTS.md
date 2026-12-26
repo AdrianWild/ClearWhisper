@@ -115,10 +115,12 @@ DeepFilterNet was the denoiser the research notes preferred. It did not build on
 
 ## Weights named in the plan and not downloaded
 
-- Whisper `large-v3` and `large-v3-turbo` can be chosen in Advanced, or with `--model`. `small` stays the default. On the GRID clips used for that comparison, `large-v3` was more accurate and slower, and `large-v3-turbo` was the closer speed tradeoff. There is no fitted confidence file for either size, so those words keep the model's own probability. `medium` was the weakest of the sizes tried on the noisy GRID clips and is not offered in Advanced.
+- Whisper `large-v3` and `large-v3-turbo` can be chosen in Advanced, or with `--model`. `small` stays the default. On the later CUDA assessment, `large-v3-turbo` was the best of these sizes on clean meeting audio and clean GRID, and `large-v3` was the best on the poor room microphone. There is no fitted confidence file for either size, so those words keep the model's own probability. `medium` is not offered in Advanced.
 - pyannote speaker diarisation. It was the original Phase 7 plan. It needs a Hugging Face account and accepted model terms. ECAPA clustering was used instead. pyannote would be the upgrade for two people talking at once. It does not replace the face link.
-- The Auto-AVSR audio-visual checkpoint can be turned on in Advanced. It stays off by default. On the same GRID clips it helped most when the sound was noisy. Its word scores are the decoder probability. The fitted lip scores stay with the visual reader.
-- AV-HuBERT, Whisper-Flamingo, mWhisper-Flamingo, Looking to Listen, ROVER, and the sentence-gap correctors in the README. They were read. None of their weights were fetched or run. Looking to Listen has no official weights. Whisper-Flamingo's smallest audio-visual checkpoint is 651M parameters plus AV-HuBERT, and the authors ran it on a 24 GB GPU. This machine has 10 GB of memory and no GPU.
+- The Auto-AVSR audio-visual checkpoint can be chosen in Advanced. It stays off by default. Its word scores are the decoder probability. The fitted lip scores stay with the visual reader.
+- USR 2.0 Huge can be chosen as the visual lip reader, or as the audio-visual reader for clean speech with a clear face. The checkpoint is `models/usr2/huge_high_resource_lrs2lrs3vox2avsp.pth`, and the code is cloned by `tools/setup_models.py --usr2`. On the CUDA assessment it was the best lip reader on clean GRID. Its word scores are the decoder probability.
+- AV-HuBERT Large `large_noise_pt_noise_ft_433h.pt` can be chosen as the audio-visual reader for heavy background babble. The checkpoint is `models/avhubert/large_noise_pt_noise_ft_433h.pt`, and the code is cloned by `tools/setup_models.py --avhubert`. It also needs fairseq. If that runtime is missing, the window says so and uses the chosen visual reader.
+- Whisper-Flamingo, mWhisper-Flamingo, Looking to Listen, ROVER, and the sentence-gap correctors in the README. They were read. None of their weights are on the Advanced path. Looking to Listen has no official weights.
 
 ## What is on disk, and what git carries
 
