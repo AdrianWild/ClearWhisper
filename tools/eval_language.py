@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score a language pack on FLEURS test clips.
+"""Score a language on FLEURS test clips.
 
 Each language keeps its clips and transcripts in data/raw/fleurs_<code>/.
 French stays in data/raw/fleurs_fr/. The script picks one recording of each of
@@ -176,7 +176,7 @@ def run_language(model, language: str, sentence_ids: list[str]) -> dict:
     unit = spec["unit"]
     label = "Characters wrong" if unit == "characters" else "Words wrong"
     report = [
-        f"{spec['name']} language pack check.",
+        f"{spec['name']} language check.",
         f"Speech: FLEURS {spec['name']} test ({spec['fleurs']}), one recording of each of {len(picked)} sentences.",
         "The sentences are the same IDs in every language in this check.",
         f"Model: Whisper small, language set to {spec['name']}. Lip reading off.",

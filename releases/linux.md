@@ -78,7 +78,7 @@ That check shows the Linux build runs. The word-error and confidence percentages
 
 On 21 December 2026 the same Linux machine scored French. `tools/eval_french.py` transcribed 40 FLEURS French test clips with Whisper `small` and `--language fr`. Words wrong were 25.0%. The table is `docs/checks/french_pack_check.txt`. `clearwhisper.py` on one of those clips printed that the fitted English confidence scores were not used. `pytest tests -q` passed 29 tests.
 
-Later the same day the machine scored the other language packs on 40 shared FLEURS sentences. Words wrong were English 5.4%, Spanish 5.5%, Russian 8.9%, French 20.1%, Arabic 35.3%, and Hindi 56.4%. Chinese was 9.0% characters wrong after Traditional characters were converted to Simplified. The summary is `docs/checks/language_pack_check.txt`.
+Later the same day the machine scored the other languages on 40 shared FLEURS sentences. Words wrong were English 5.4%, Spanish 5.5%, Russian 8.9%, French 20.1%, Arabic 35.3%, and Hindi 56.4%. Chinese was 9.0% characters wrong after Traditional characters were converted to Simplified. The summary is `docs/checks/language_pack_check.txt`.
 
 The same day the sound-only landscape was checked against the spectrogram. The landscape had been reading frequencies out to 22 or 24 kHz, so 37 of its 56 ridges sat above the spectrogram's 8 kHz top and did not move. It now uses 0–8 kHz. `pytest tests -q` passed 31 tests.
 

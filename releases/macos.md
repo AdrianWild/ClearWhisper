@@ -36,7 +36,7 @@ python3 -m venv .venv
 
 A sound-only file opens in the same review window. There is no face to read. A blue and orange landscape follows the sound and turns while the file plays. The ridges cover 0–8 kHz, the same band as the spectrogram.
 
-The language menu offers Detect automatically and the spoken languages listed in `docs/SUPPORTED_LANGUAGES.md`, including Korean, Japanese, Manipuri, the Tibetan dialects, and the Mongolian languages. English lip reading and the fitted confidence file stay English. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The seven-language scores in the README were measured on Linux. The header shows the ECLECTIC DESIGNS mark in front of ClearWhisper, with “by ECLECTIC DESIGNS Inc.” under the name.
+The language menu offers Detect automatically and the spoken languages listed in `docs/SUPPORTED_LANGUAGES.md`, including Korean, Japanese, Manipuri, the Tibetan dialects, and the Mongolian languages. English lip reading and the fitted confidence file stay English. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The seven-language FLEURS scores in that note were measured on Linux. The header shows the ECLECTIC DESIGNS mark in front of ClearWhisper, with “by ECLECTIC DESIGNS Inc.” under the name.
 
 The synthetic test tools use macOS `say`.
 

@@ -2,56 +2,84 @@
 
 Version 2026.12.25
 
-Turns a video or a sound-only file into a transcript plus a separate per-word stream: each word with its start and end time, a calibrated likelihood that it is right, where it came from (sound, lips, or both), and optionally who said it.
+ClearWhisper turns a video or a sound-only file into a transcript. Each word keeps its start and end time, a percentage for how likely it is right, the source of the word (sound, lips, or both), and optionally who said it.
+
+## What it does
 
 - **Sound first.** Whisper (faster-whisper) transcribes the audio. English word times are refined by forced alignment. A noise-aware model turns raw scores into percentages.
 - **Lips when the sound fails.** Where the sound is missing or poor, the speaker's mouth is tracked and lip-read (Auto-AVSR), and the two sources are combined word by word.
-- **Says how sure it is.** A quality file marks good, poor, no-speech, and no-audio stretches, and flags places where sound and lips confidently disagree.
-- **Spoken languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The words come back in the language that was spoken. When translation is on, an English line is written from that transcript for the languages whose script the translator can read. English lip reading uses the fitted confidence percentages. Chinese lip reading fills the Lips row and leaves the sound transcript in place. The other languages keep the recognizer's own times and its own word probability. Bishnupriya Manipuri and Zangskari are not in the menu: no continuous speech-to-text model for them could be run. The codes, the grouped menu, and the model notes are in `docs/SUPPORTED_LANGUAGES.md`.
+- **Confidence and quality.** A quality file marks good, poor, no-speech, and no-audio stretches, and flags places where sound and lips confidently disagree.
+- **Languages.** English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk. The transcript stays in the language that was spoken. Codes, models, translation, and the FLEURS scores are in `docs/SUPPORTED_LANGUAGES.md`.
 
-The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. How to read the code: `docs/CODE.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`. Supported languages: `docs/SUPPORTED_LANGUAGES.md`. The rest of the notes are listed in `docs/README.md`.
+The longer record of the review-window changes, the section lengths, and the thread assessment is `docs/CHANGES.md`. How to read the code: `docs/CODE.md`. Phase measurements: `docs/PLAN.md`. Footage and weights: `docs/FOOTAGE_AND_WEIGHTS.md`. Papers: `docs/PAPERS.md`. The rest of the notes are listed in `docs/README.md`.
 
 ## What the review window looks like
 
 The header order is Open file, Language, then Advanced. A chosen face plays enlarged in a corner of the picture. A face near the middle stays in that corner. The small square at the bottom left is the mouth patch the lip reader gets. The rows under the picture are Combined, Sound, and Lips, with the spectrogram beneath them.
 
+### English video and lip reading
+
 ![English close-up. The face mesh is on the speaker, the chosen face is enlarged, and the Lips row follows the spoken words.](docs/images/review-closeup.png)
+
+This still is Wikitongues' "Sam speaking English", recorded at Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. Author: Bogreudell. The Sound row and the Lips row both read "is the fact that it contains so much knowledge."
 
 ![The same clip playing. The face, the caption, and the playhead move together.](docs/images/review-footage.gif)
 
-A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram.
+The animation is that same stretch while the file plays.
+
+### Sound-only files
+
+A sound-only file has no picture. The landscape turns with the sound while the file plays. Its ridges use the same 0–8 kHz band as the spectrogram. The Faces panel says there is no face to read, and the Lips row stays empty.
 
 ![Sound-only review window, with the landscape, the recognised words, and a green quality strip](docs/images/review-sound-landscape.png)
 
+On this clean clip the words read "The birch canoe slid on the smooth planks. Please put the lamp beside the window. We were away a year ago." The quality strip is green, and the percentages sit in the high 80s and 90s.
+
 ![The sound-only landscape turning while the file plays](docs/images/review-sound-landscape.gif)
 
-Russian, Chinese, and Arabic sound-only files use the same landscape. These three animations are short FLEURS test sentences. Translation into English is off in the pictures, so the window shows the words that were spoken. Russian and Chinese used Whisper `small`. Arabic used Whisper `large-v3-turbo`.
+The animation is the same clean clip while the landscape turns.
 
-![Russian sound-only review. The landscape turns while the words play: Он не смог принять препараты необходимые для облегчения боли, так как они запрещены в играх.](docs/images/review-russian.gif)
+![Sound-only review window on a poor recording, with an amber quality strip and low word percentages](docs/images/review-sound-poor.png)
 
-![Chinese sound-only review. The landscape turns while the characters play: 他受到了新加坡副总理黄根成的欢迎并与新加坡总理李显龙探讨了贸易和恐怖主义问题](docs/images/review-chinese.gif)
+On a poor recording the same landscape plays, the quality strip is amber, and the words can be wrong with percentages near zero. This picture reads "No more sheets of it on this line of arms, and being made alive."
 
-![Arabic sound-only review. The landscape turns while the words play: انقطاع النوم هو عملية الاستيقاظ عن عمد خلال فترة نومك الطبيعية والنوم بعد فترة قصيرة من 10 إلى 60 دقيقة](docs/images/review-arabic.gif)
+### Russian
 
-The English pictures are a stretch of Wikitongues' "Sam speaking English", recorded at Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Sam_speaking_English.webm. The Sound row and the Lips row both read "is the fact that it contains so much knowledge." Chinese lip words are often wrong, and the transcript keeps the words from the sound.
+Translation into English is off in these pictures, so the window shows the words that were spoken. Lip reading is English and Chinese only, so the Russian mouth was not read.
 
-The Russian, Chinese, and Arabic animations use FLEURS test speech, CC BY 4.0: Conneau et al., FLEURS, arXiv:2205.12446, https://huggingface.co/datasets/google/fleurs. The clips are `ru_ru` `10669014641440041936.wav`, `cmn_hans_cn` `12920606526708767779.wav`, and `ar_eg` `13811922940508003061.wav`.
+![Russian footage. Amir Aharoni is speaking, the face mesh is on, and the words play under the picture.](docs/images/review-russian-footage.gif)
 
-The same three languages are also shown on footage, with the speaker's face in the picture. Translation into English is off, so the window shows the words that were spoken. These three pictures used Whisper `large-v3`. Lip reading runs for English and Chinese. On the Russian and Arabic clips the window says the mouth was not read.
+Amir Aharoni is in Wikitongues' "Amir speaking Russian and Hebrew", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Amir_speaking_Russian_and_Hebrew.webm. Author: Bogreudell. The picture is a 13.4 second stretch. Whisper `large-v3` wrote the words: Я ездил со своей семьей на каникулы в Украину, там я видел украинский язык, и мне очень -очень понравилось, что он немножко похож на русский, но не совсем, и с тех пор я интересуюсь языками.
 
-![Russian footage. Amir Aharoni is speaking, the face mesh is on, and the words play: Я ездил со своей семьей на каникулы в Украину, там я видел украинский язык, и мне очень -очень понравилось, что он немножко похож на русский, но не совсем, и с тех пор я интересуюсь языками.](docs/images/review-russian-footage.gif)
+![Russian sound-only review. The landscape turns while the spoken words play.](docs/images/review-russian.gif)
 
-![Chinese footage. He Yujuan is speaking, the face mesh is on, and the Sound row matches the burned-in captions: 我就觉得能力有多大就是责任有多大就带着情怀去帮助我们当地老百姓的农副产品往全国销售我觉得是一件很开心的事情. The Lips row is a separate lip reading, and those lip words differ from the sound.](docs/images/review-chinese-footage.gif)
+The sound-only picture is FLEURS `ru_ru` test clip `10669014641440041936.wav`, CC BY 4.0. Whisper `small` wrote: Он не смог принять препараты необходимые для облегчения боли, так как они запрещены в играх.
 
-![Arabic footage. Mahmoud Al-Rawi is speaking, the face mesh is on, and the words play: أنا محمود الراوي من بغداد ولدت في بغداد في الحقيقة أنا ولدت عام 1983 درست في مدارس بغداد.](docs/images/review-arabic-footage.gif)
+### Chinese
 
-Amir Aharoni is in Wikitongues' "Amir speaking Russian and Hebrew", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Amir_speaking_Russian_and_Hebrew.webm. Author: Bogreudell. The picture is a 13.4 second stretch.
+Translation into English is off. The Sound row keeps the words from the sound. Chinese lip words go in the Lips row, and those lip words are often wrong.
 
-He Yujuan (何瑜娟) is in China News Service's report of 30 March 2019, used under CC BY 3.0: https://commons.wikimedia.org/wiki/File:何瑜娟dressed_in_Gyalrong_costume.webm. The picture is an 11.2 second stretch. The Sound row keeps the words from the sound. Chinese lip words are often wrong.
+![Chinese footage. He Yujuan is speaking, the face mesh is on, and the Sound row matches the burned-in captions.](docs/images/review-chinese-footage.gif)
 
-Mahmoud Al-Rawi is in Wikitongues' "Mahmoud speaking Iraqi Arabic", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Mahmoud_speaking_Iraqi_Arabic.webm. Author: Bogreudell. The picture is a 12.2 second stretch. A pause between the two sentences is marked poor, and the words on either side were recognised.
+He Yujuan (何瑜娟) is in China News Service's report of 30 March 2019, used under CC BY 3.0: https://commons.wikimedia.org/wiki/File:何瑜娟dressed_in_Gyalrong_costume.webm. The picture is an 11.2 second stretch. Whisper `large-v3` wrote: 我就觉得能力有多大就是责任有多大就带着情怀去帮助我们当地老百姓的农副产品往全国销售我觉得是一件很开心的事情. The Lips row is a separate lip reading, and those lip words differ from the sound.
 
-![Advanced, with one assessment length, switches for sound, faces, lips, and English, and the reference cancellation controls below.](docs/images/review-advanced.png)
+![Chinese sound-only review. The landscape turns while the characters play.](docs/images/review-chinese.gif)
+
+The sound-only picture is FLEURS `cmn_hans_cn` test clip `12920606526708767779.wav`, CC BY 4.0. Whisper `small` wrote: 他受到了新加坡副总理黄根成的欢迎并与新加坡总理李显龙探讨了贸易和恐怖主义问题.
+
+### Arabic
+
+Translation into English is off. Lip reading is English and Chinese only, so the Arabic mouth was not read.
+
+![Arabic footage. Mahmoud Al-Rawi is speaking, the face mesh is on, and the words play under the picture.](docs/images/review-arabic-footage.gif)
+
+Mahmoud Al-Rawi is in Wikitongues' "Mahmoud speaking Iraqi Arabic", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Mahmoud_speaking_Iraqi_Arabic.webm. Author: Bogreudell. The picture is a 12.2 second stretch. Whisper `large-v3` wrote: أنا محمود الراوي من بغداد ولدت في بغداد في الحقيقة أنا ولدت عام 1983 درست في مدارس بغداد. A pause between the two sentences is marked poor, and the words on either side were recognised.
+
+![Arabic sound-only review. The landscape turns while the spoken words play.](docs/images/review-arabic.gif)
+
+The sound-only picture is FLEURS `ar_eg` test clip `13811922940508003061.wav`, CC BY 4.0. Whisper `large-v3-turbo` wrote: انقطاع النوم هو عملية الاستيقاظ عن عمد خلال فترة نومك الطبيعية والنوم بعد فترة قصيرة من 10 إلى 60 دقيقة.
+
+The FLEURS clips are Conneau et al., FLEURS, arXiv:2205.12446, https://huggingface.co/datasets/google/fleurs. The other picture sources are listed in `docs/DATA_SOURCES.md`.
 
 ## Platforms
 
@@ -139,7 +167,7 @@ On Windows, use `.venv\Scripts\python` in place of `.venv/bin/python`.
 
 Exit codes: 0 ok, 1 bad input, 3 nothing usable.
 
-## Review window
+## Using the review window
 
 ```sh
 .venv/bin/python clearwhisper_ui.py video.mp4
@@ -156,19 +184,25 @@ The window is served on 127.0.0.1 only, with a one-time key in the address. Noth
 - Click a word to jump there. Scroll to zoom. Space plays or pauses. The speed menu includes 1.25×. That rate is for listening. The recognizer still reads the original recording.
 - **Save files** writes the transcript, the word list, and the quality file next to the video.
 
-**Advanced** can choose Whisper `small`, `large-v3-turbo`, or `large-v3`, and can turn the audio-visual weights on or off. The default stays `small`, with those weights off. Cache a larger size with `tools/setup_models.py --whisper large-v3` or `--whisper large-v3-turbo`. Fetch the audio-visual weights with `tools/setup_models.py --av`.
+### Advanced
+
+**Advanced** can choose Whisper `small`, `large-v3-turbo`, or `large-v3`, the English lip reader, and whether lips are read together with the sound. Hovering a weight menu shows the job that choice is for. The default stays `small`, the default visual reader, and lips with sound off. Cache a larger size with `tools/setup_models.py --whisper large-v3` or `--whisper large-v3-turbo`. Fetch the audio-visual weights with `tools/setup_models.py --av`.
 
 **Advanced** sets one assessment length: whole file, 15, 30, 60, or 120 seconds. Whole file waits until the assessment finishes. A shorter length finishes that stretch of sound, English, faces, and lips, shows those results, then continues with the next stretch. The file can be played while later stretches run. The same dialog can turn sound transcription, face finding, lip reading, or translation into English off. Lip reading needs faces, so turning faces off also turns lip reading off. Translation needs the sound transcript, so turning sound off also turns translation off. English is written from the sound words after that stretch is transcribed, and before faces and lips. The transcript stays in the spoken language. With lip reading off, faces are still found, and **Read lips** can read the picked face later. **Use these settings** saves the choice for the next assessment. If a file is still being assessed and the choice changed, that assessment stops and starts again with the new length. **Assess this file again** runs the open file with those settings. The default is whole file, with every step on. Sound stretches overlap by 1.5 seconds so a word on the cut is not lost. Face tracking stays in time order, and a person keeps one identity across stretches.
 
 The same dialog cancels background music or a noise reference when a second file is supplied. The recording that plays stays the original. **Use the original sound** puts the first transcript back.
 
+![Advanced, with assessment length, the step switches, the speech and lip-reader menus, and the reference cancellation controls.](docs/images/review-advanced.png)
+
+The picture is the English close-up with Advanced open. Assessment length is whole file. Sound, faces, lips, and translation into English are on. The speech model is `small`, the lip reader is the default visual reader, and lips with sound are off.
+
 The top right shows a percentage while sound is transcribed, the transcript is translated into English, faces are found, and lips are read. On a video assessed as a whole file, sound and faces run together. A shorter assessment length runs those steps one stretch at a time. The playable copy appears before those assessments finish.
 
 Sound-only files work the same way without the picture. Cover art in a sound file is ignored. Files a browser cannot play get a temporary playable copy.
 
-## Supported languages
+## Languages
 
-The language codes, the grouped menu, and the model notes are in `docs/SUPPORTED_LANGUAGES.md`. The seven-language scores are in `docs/LANGUAGE_PACKS.md`.
+The language codes, the grouped menu, the models, translation, and the seven-language FLEURS scores are in `docs/SUPPORTED_LANGUAGES.md`.
 
 ## Background music, noise, and the equalizer
 

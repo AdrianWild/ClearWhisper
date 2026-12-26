@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Score the French language pack on FLEURS test clips.
+"""Score French on FLEURS test clips.
 
 The clips and transcripts stay in data/raw/fleurs_fr/. This script picks one
 recording of each of the first 40 sentences, transcribes each clip with
@@ -104,7 +104,7 @@ def main() -> int:
         lines.append(f"{wav.name}\t{err}\t{n}\t{info.language}")
 
     report = [
-        "French language pack check.",
+        "French language check.",
         f"Speech: FLEURS French test, one recording of each of {len(picked)} sentences.",
         "Model: Whisper small, language set to French. Lip reading off.",
         "Words wrong keeps accented letters. Lower is better.",

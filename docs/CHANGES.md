@@ -67,13 +67,13 @@ English, Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, and Jap
 
 Manipuri, Lhasa, Amdo, Kham, and Shigatse Tibetan, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha and Chakhar Mongolian, Buryat, and Kalmyk download a separate model the first time that language is chosen. That first run needs `--online`. After the model is in `models/lang/`, the language runs offline.
 
-The transcript stays in the language that was spoken. This version does not translate it. Lip reading runs for English and Chinese. Chinese lip words go in the Lips row. The transcript keeps the words from the sound.
+The transcript stays in the language that was spoken. When translation is on, an English line is written from that transcript. Lip reading runs for English and Chinese. Chinese lip words go in the Lips row. The transcript keeps the words from the sound.
 
 Automatic detection uses the shipped Whisper model, so it will not choose Manipuri, the Tibetan dialects, Balti, Dzongkha, Ladakhi, Sherpa, Khalkha, Chakhar, Buryat, or Kalmyk. Pick those languages in the menu.
 
 Bishnupriya Manipuri is not offered. The speech paper found for it recognizes 28 isolated words, and there is no continuous model. Zangskari is not offered. The work found for it does not publish a recognizer this program can run. Kham Tibetan is offered, and the published checkpoint's own test score is weak. Dzongkha, Ladakhi, Sherpa, and Chakhar use the MMS model, which is CC-BY-NC 4.0. Chakhar uses the MMS Mongolian adapter, which writes Cyrillic. The Buryat model writes the phonetic spelling from its training set. Kalmyk's published model card reports about 50% words wrong.
 
-The seven-language FLEURS scores are in `docs/LANGUAGE_PACKS.md`. The raw summary is `docs/checks/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The language list, the grouped menu, and the model notes are in `docs/SUPPORTED_LANGUAGES.md`. The score table is not repeated in the README.
+The language list, the grouped menu, the model notes, and the seven-language FLEURS scores are in `docs/SUPPORTED_LANGUAGES.md`. The raw summary is `docs/checks/language_pack_check.txt`. Korean, Japanese, and the other added languages were not part of that 40-sentence table. The score table is not repeated in the README.
 
 ## Background music and a noise reference
 
@@ -96,7 +96,9 @@ The equalizer and background-noise check is in `docs/checks/eq_noise_check.txt` 
 
 Paper decisions, including the papers left for later and the papers left out, are in `docs/PAPERS.md` and `docs/PLAN.md`.
 
-The pictures in the README were taken from the current review window. The English pictures use a stretch where the Lips row matches the spoken words. The footage animation is `docs/images/review-footage.gif`. The sound-only animation is `docs/images/review-sound-landscape.gif`. The Russian, Chinese, and Arabic animations are `docs/images/review-russian.gif`, `docs/images/review-chinese.gif`, and `docs/images/review-arabic.gif`. Those three pictures use FLEURS test sentences. Translation into English is off, so the window shows the spoken words. Russian and Chinese used Whisper `small`. Arabic used Whisper `large-v3-turbo`.
+The pictures in the README were taken from the current review window. Each picture sits with the caption and the source credit for that clip. The English pictures use a stretch where the Lips row matches the spoken words. The footage animation is `docs/images/review-footage.gif`. The sound-only pictures are `docs/images/review-sound-landscape.png`, `docs/images/review-sound-landscape.gif`, and `docs/images/review-sound-poor.png`. The Advanced picture is `docs/images/review-advanced.png`.
+
+The Russian, Chinese, and Arabic sound-only animations are `docs/images/review-russian.gif`, `docs/images/review-chinese.gif`, and `docs/images/review-arabic.gif`. Those three pictures use FLEURS test sentences. Translation into English is off, so the window shows the spoken words. Russian and Chinese used Whisper `small`. Arabic used Whisper `large-v3-turbo`.
 
 The README also shows footage in those three languages: `docs/images/review-russian-footage.gif`, `docs/images/review-chinese-footage.gif`, and `docs/images/review-arabic-footage.gif`. Each picture has the speaker's face, the face mesh, and the spoken words. Translation into English is off. These three pictures used Whisper `large-v3`. The Russian clip is Amir Aharoni, CC BY-SA 4.0. The Chinese clip is He Yujuan, China News Service, CC BY 3.0. The Arabic clip is Mahmoud Al-Rawi, CC BY-SA 4.0. The sources are in `docs/DATA_SOURCES.md`. On the Chinese clip the Sound row matches the burned-in captions, and the Lips row is a separate lip reading whose words differ from the sound. Lip reading is English and Chinese only, so the Russian and Arabic mouths were not read.
 
