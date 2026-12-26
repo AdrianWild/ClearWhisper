@@ -37,6 +37,20 @@ The English pictures are a stretch of Wikitongues' "Sam speaking English", recor
 
 The Russian, Chinese, and Arabic animations use FLEURS test speech, CC BY 4.0: Conneau et al., FLEURS, arXiv:2205.12446, https://huggingface.co/datasets/google/fleurs. The clips are `ru_ru` `10669014641440041936.wav`, `cmn_hans_cn` `12920606526708767779.wav`, and `ar_eg` `13811922940508003061.wav`.
 
+The same three languages are also shown on footage, with the speaker's face in the picture. Translation into English is off, so the window shows the words that were spoken. These three pictures used Whisper `large-v3`. Lip reading runs for English and Chinese. On the Russian and Arabic clips the window says the mouth was not read.
+
+![Russian footage. Amir Aharoni is speaking, the face mesh is on, and the words play: Я ездил со своей семьей на каникулы в Украину, там я видел украинский язык, и мне очень -очень понравилось, что он немножко похож на русский, но не совсем, и с тех пор я интересуюсь языками.](docs/images/review-russian-footage.gif)
+
+![Chinese footage. He Yujuan is speaking, the face mesh is on, and the Sound row matches the burned-in captions: 我就觉得能力有多大就是责任有多大就带着情怀去帮助我们当地老百姓的农副产品往全国销售我觉得是一件很开心的事情. The Lips row is a separate lip reading, and those lip words differ from the sound.](docs/images/review-chinese-footage.gif)
+
+![Arabic footage. Mahmoud Al-Rawi is speaking, the face mesh is on, and the words play: أنا محمود الراوي من بغداد ولدت في بغداد في الحقيقة أنا ولدت عام 1983 درست في مدارس بغداد.](docs/images/review-arabic-footage.gif)
+
+Amir Aharoni is in Wikitongues' "Amir speaking Russian and Hebrew", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Amir_speaking_Russian_and_Hebrew.webm. Author: Bogreudell. The picture is a 13.4 second stretch.
+
+He Yujuan (何瑜娟) is in China News Service's report of 30 March 2019, used under CC BY 3.0: https://commons.wikimedia.org/wiki/File:何瑜娟dressed_in_Gyalrong_costume.webm. The picture is an 11.2 second stretch. The Sound row keeps the words from the sound. Chinese lip words are often wrong.
+
+Mahmoud Al-Rawi is in Wikitongues' "Mahmoud speaking Iraqi Arabic", recorded in Cape Town during Wikimania 2018, used under CC BY-SA 4.0: https://commons.wikimedia.org/wiki/File:WIKITONGUES-_Mahmoud_speaking_Iraqi_Arabic.webm. Author: Bogreudell. The picture is a 12.2 second stretch. A pause between the two sentences is marked poor, and the words on either side were recognised.
+
 ![Advanced, with one assessment length, switches for sound, faces, lips, and English, and the reference cancellation controls below.](docs/images/review-advanced.png)
 
 ## Platforms
