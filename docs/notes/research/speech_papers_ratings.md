@@ -1,6 +1,6 @@
 # Speech Papers ratings, 30 December 2026
 
-Sixty papers are rated here. Fifty-nine are in the table below. The other is Su, Liu, Wang, and Yang, *Cross-Domain Deep Visual Feature Generation for Mandarin Audio-Visual Speech Recognition*, TASLP 2020. *Investigations on the Optimal Estimation of Speech Envelopes for the Two-Stage Speech Enhancement* was also read, and it is listed under papers not in the set. The Tibetan lip-reading dataset paper, DOI 10.1109/ICICSP50920.2020.9231973, was not assessed from the full text.
+Sixty papers are rated here. Fifty-nine are in the table below. The other is Su, Liu, Wang, and Yang, *Cross-Domain Deep Visual Feature Generation for Mandarin Audio-Visual Speech Recognition*, TASLP 2020. The full text of that paper was read on 30 December 2026, and the rating stays Low. *Investigations on the Optimal Estimation of Speech Envelopes for the Two-Stage Speech Enhancement* was also read, and it is listed under papers not in the set. The Tibetan lip-reading dataset paper, DOI 10.1109/ICICSP50920.2020.9231973, was not assessed from the full text.
 
 Scores below are the papers' own numbers. None of these models has been run on the ClearWhisper clips. A rating is the value of the paper to this tool: writing a transcript from sound, lips, or both.
 
@@ -85,7 +85,7 @@ The Tibetan-Chinese speech-to-speech paper reports BLEU 26.46. It translates Tib
 | Joint enhancement and intent classification, Sensors 2022 | Denoising plus command intent | Intent accuracy | Low. |
 | Two-stage ICU lip reading, Scientific Reports 2023 | Silent ICU sentences | Word error 6.3% on the ICU set | Medium. Closed clinical sentences. |
 | Gabor lip features, Entropy 2020 | GRID sentences from hand features | Overlapping speakers about 78% to 86% accuracy; unseen speakers much lower | Low. |
-| Su, Liu, Wang, and Yang, Mandarin visual feature generation, TASLP 2020 | Builds visual features from audio, then recognizes Mandarin | Up to 3.3 points lower character error on broadcast and telephone audio | Low. The test audio has no face. |
+| Su, Liu, Wang, and Yang, Mandarin visual feature generation, TASLP 2020 | Builds visual features from audio, then recognizes Mandarin | GALE broadcast character error 8.0% with generated visual features, against 8.5% for audio only, with no significant difference. Telephone character error 33.0%, against 36.3% for audio only. | Low. The full text was read. The test audio has no face. |
 
 ## Not in the set
 

@@ -40,8 +40,11 @@ These papers were assessed from the published page.
 
 | Paper | Why it is not assessed from the full text |
 |---|---|
-| Su, Liu, Wang, and Yang, *Cross-Domain Deep Visual Feature Generation for Mandarin Audio-Visual Speech Recognition*, IEEE/ACM TASLP 2020. | The full text was not assessed. The abstract says the system generates visual features from audio, then recognises Mandarin speech. The target tasks are broadcast and telephone audio, not a silent face. |
 | Gan, Zeng, Yang, and Zhou, *Construction of word level Tibetan Lip Reading Dataset*, ICICSP 2020. | The full text was not assessed. The abstract describes TLRW-50, a 50-word Tibetan set, and a quality score. It does not report a sentence reader. |
+
+## Read from the full text on 30 December 2026
+
+Su, Liu, Wang, and Yang, *Cross-Domain Deep Visual Feature Generation for Mandarin Audio-Visual Speech Recognition*, IEEE/ACM TASLP 2020. The full text was read. The system predicts lip-marker features from audio, then recognizes Mandarin sentences. On the inversion set, with visual features generated from audio, CNN character error falls from 8.6% to 7.0%. On GALE broadcast the best generated-visual system is 8.0% character error, against 8.5% for audio only, and the paper finds no significant difference. On Mandarin telephone speech the best result is 33.0%, against 36.3% for audio only. The camera is not the input on those tests. Rating: low. The test audio has no face, and the only real visual data are lip markers.
 
 ## What this changes
 

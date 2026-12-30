@@ -74,11 +74,17 @@ Canceling a song needs the playback signal. A downloaded copy of the same song i
 
 ## Face-to-text papers read on 29 December 2026
 
-The write-up is `docs/notes/research/face_to_text_papers.md`. The papers read cover pose-invariant word lip reading, cross-modal distillation, sentence lip reading, audiovisual fusion, Mandarin lip reading, and the Romanian, Bengali, and Tibetan word sets. None of those models has been run on the ClearWhisper clips. The published LRS2 visual word errors that can be compared are 48.86%, 51.3%, and 67.2%. A 35.4% LRS2 claim in Fenghour et al. has no public weights and was not reproduced.
+The write-up is `docs/notes/research/face_to_text_papers.md`. The papers read cover pose-invariant word lip reading, cross-modal distillation, sentence lip reading, audiovisual fusion, Mandarin lip reading, and the Romanian, Bengali, and Tibetan word sets. None of those models has been run on the ClearWhisper clips. The published LRS2 visual word errors that can be compared are 48.86%, 51.3%, and 67.2%. A 35.4% LRS2 claim in Fenghour et al. has no public weights and was not reproduced. The TASLP 2020 Mandarin paper was read from the full text on 30 December 2026. It predicts visual features from audio. The Tibetan dataset paper is still not assessed from the full text.
 
 ## Lip, translation, and enhancement papers saved on 30 December 2026
 
 The ratings are in `docs/notes/research/speech_papers_ratings.md`. None of those models has been run on the ClearWhisper clips. The best sentence lip-reading number in that batch is 40.1% word error on LRS2, which does not beat the lip reader already in use.
+
+## Upscaling and sentence-context papers read on 30 December 2026
+
+Sixteen upscaling and face-restoration papers are rated in `docs/notes/research/upscaling_papers.md`. None measures lip-reading word error. Eight report picture quality only. Eight measure face detection, recognition, identity, or landmarks after enlargement or restoration. Nothing in that batch is a reason to enlarge a face before lip reading.
+
+Twenty-one sentence-context papers are rated in `docs/notes/research/sentence_context_papers.md`. The one high rating is the noisy lip-reading comparison already noted above, read again from the full text. The language-model papers can lower error on their own sets. They do not keep the original word or its confidence. Context still should not rewrite a word by default.
 
 ## Why the output is not forensic evidence
 

@@ -20,4 +20,6 @@ The program notes live here. Measurement files are in `checks/`. The short repor
 - `reports/` — write-ups for work that was considered and not shipped
 - `notes/research/face_to_text_papers.md` — face-to-text papers read on 29 December 2026
 - `notes/research/speech_papers_ratings.md` — lip, translation, and enhancement papers rated on 30 December 2026
+- `notes/research/upscaling_papers.md` — upscaling and face-restoration papers rated on 30 December 2026
+- `notes/research/sentence_context_papers.md` — sentence-context papers rated on 30 December 2026
 - `images/` — review-window pictures

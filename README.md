@@ -31,8 +31,10 @@ A scored yes means the language or weight was run and the result was recorded. I
 | Papers and releases in the program | 12 | 12 | These are the sources the program uses. |
 | Papers read and still usable | 19 | 19 read | None of these 19 is in the program yet. A larger Whisper confidence file and pyannote are also still open. |
 | Paper groups checked and left out | 7 | 7 | Denoising, one global confidence curve, face upscaling, lip-to-speech, LLM lip-reading decoders as the default, general transcript cleanup, and typed or handwritten text that is not in the recording. |
-| Face-to-text papers read on 29 December 2026 | 22 | 20 assessed | 2 were not assessed from the full text. None of these models has been run on the ClearWhisper clips. |
+| Face-to-text papers read on 29 December 2026 | 22 | 21 assessed | 1 was not assessed from the full text. None of these models has been run on the ClearWhisper clips. |
 | Speech papers rated on 30 December 2026 | 62 | 61 rated | 1 high, 8 medium, 52 low, and 1 not rated because the full text was not assessed. None of these models has been run on the ClearWhisper clips. |
+| Upscaling papers read on 30 December 2026 | 16 | 16 rated | 0 high, 9 medium, 7 low. None measures lip-reading word error. |
+| Sentence-context papers read on 30 December 2026 | 21 | 21 rated | 1 high, 16 medium, 4 low. The high rating is a comparison, not a replacement. |
 
 VSP-LLM freeze sound only is still unscored. Llama-AVSR 3B and Llama-AVSR 8B are downloaded and not scored. The step-by-step reading of a file is in `docs/PIPELINE.md`.
 
