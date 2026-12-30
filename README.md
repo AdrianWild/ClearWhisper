@@ -6,7 +6,7 @@ Version 2026.12.25
 
 Built with Grok Build.
 
-ClearWhisper turns a video or a sound-only file into a transcript. Each word keeps its start and end time, a percentage for how likely it is right, the source of the word (sound, lips, or both), and optionally who said it.
+ClearWhisper turns a video with sound, a video with no sound, or a sound-only file into a transcript. It measures the signal-to-noise ratio automatically and uses that measurement when it scores each word. The transcript stays in the language that was spoken. When translation is on, it also writes an English line. Once configured, it is an offline-only tool. Each word keeps its start and end time, a percentage for how likely it is right, the source of the word (sound, lips, or both), and optionally who said it.
 
 No other tool found in this project's paper review writes that transcript. Open lip-reading repositories write words from a mouth. ClearWhisper writes the start time, the end time, a calibrated percentage, and whether the word came from sound, lips, or both. It does that offline, after setup, for a video or a sound-only file. Where the sound is poor, it reads the mouth for that stretch and keeps both readings. The review found no open lip-reading repository that supplies per-word timestamps or a calibrated confidence. Both of those were written here and fitted on this project's clips.
 
