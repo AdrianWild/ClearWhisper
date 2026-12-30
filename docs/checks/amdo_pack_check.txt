@@ -1,0 +1,51 @@
+Tibetan, Amdo language pack check.
+Speech: MUC public speech-translation test, Amdo, the first 40 clips.
+Model: the Tibetan, Amdo model ClearWhisper uses for that language. Temperature 0, unless the transcript repeats and the usual fallback reads the clip again. Lip reading off.
+Syllables wrong splits on the mark ་ and on spaces. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Syllables wrong: 80.0% (503 of 629)
+
+clip	errors	syllables	language
+01.wav	24	40	adx
+02.wav	2	5	adx
+03.wav	13	16	adx
+04.wav	9	11	adx
+05.wav	5	3	adx
+06.wav	12	17	adx
+07.wav	9	14	adx
+08.wav	15	11	adx
+09.wav	10	13	adx
+10.wav	20	26	adx
+11.wav	16	20	adx
+12.wav	2	7	adx
+13.wav	3	12	adx
+14.wav	13	17	adx
+15.wav	12	19	adx
+16.wav	9	14	adx
+17.wav	6	13	adx
+18.wav	18	12	adx
+19.wav	9	18	adx
+20.wav	10	10	adx
+21.wav	5	9	adx
+22.wav	19	16	adx
+23.wav	6	11	adx
+24.wav	16	16	adx
+25.wav	22	28	adx
+26.wav	10	15	adx
+27.wav	29	38	adx
+28.wav	2	3	adx
+29.wav	11	18	adx
+30.wav	15	12	adx
+31.wav	15	11	adx
+32.wav	18	11	adx
+33.wav	36	43	adx
+34.wav	2	4	adx
+35.wav	21	15	adx
+36.wav	8	16	adx
+37.wav	7	10	adx
+38.wav	13	17	adx
+39.wav	19	18	adx
+40.wav	12	20	adx

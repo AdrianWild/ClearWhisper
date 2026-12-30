@@ -1,0 +1,51 @@
+Buryat language pack check.
+Speech: Shinekhen-Buryat test, the first 40 clips, scored against the phonetic spelling.
+Model: the Buryat model ClearWhisper uses for that language. Lip reading off.
+Words wrong keeps the letters of that language. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Words wrong: 48.6% (153 of 315)
+
+clip	errors	words	language
+015_seg12.mp3	2	8	bxr
+006_seg75.mp3	13	18	bxr
+009_seg22.mp3	4	7	bxr
+100_seg77.mp3	2	8	bxr
+100_seg49.mp3	3	7	bxr
+100_seg59.mp3	0	4	bxr
+005_seg3.mp3	3	12	bxr
+006_seg77.mp3	9	19	bxr
+009_seg31.mp3	6	10	bxr
+013_seg20.mp3	2	5	bxr
+007_seg2.mp3	1	2	bxr
+014_seg1.mp3	4	7	bxr
+100_seg269.mp3	2	6	bxr
+011_seg61.mp3	0	6	bxr
+006_seg8.mp3	1	1	bxr
+017_seg103.mp3	2	2	bxr
+100_seg122.mp3	2	11	bxr
+100_seg71.mp3	1	6	bxr
+100_seg251.mp3	1	4	bxr
+002_seg69.mp3	6	11	bxr
+015_seg5.mp3	4	12	bxr
+013_seg1.mp3	4	9	bxr
+012_seg42.mp3	4	11	bxr
+100_seg26.mp3	3	5	bxr
+006_seg13.mp3	5	4	bxr
+004_seg9.mp3	3	8	bxr
+012_seg12.mp3	2	4	bxr
+100_seg54.mp3	2	4	bxr
+006_seg18.mp3	4	7	bxr
+017_seg51.mp3	2	2	bxr
+003_seg13.mp3	3	12	bxr
+017_seg140.mp3	12	18	bxr
+007_seg41.mp3	10	13	bxr
+011_seg106.mp3	8	13	bxr
+017_seg74.mp3	8	14	bxr
+015_seg17.mp3	1	3	bxr
+009_seg20.mp3	0	5	bxr
+006_seg94.mp3	5	6	bxr
+003_seg44.mp3	4	4	bxr
+013_seg26.mp3	5	7	bxr

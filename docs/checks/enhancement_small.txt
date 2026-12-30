@@ -1,0 +1,8 @@
+Words wrong (WER) by noise-removal method, Whisper small. Lower is better.
+
+  folder                                       none      noisereduce  noisereduce_mix        metricgan    metricgan_mix
+  data/real/poor_audio                        36.8%            46.9%            37.5%            88.5%            50.5%
+  data/synthetic/babble_+5dB                   5.3%            14.5%             7.2%            15.7%             6.6%
+  data/synthetic/babble_+0dB                  23.3%            38.7%            29.2%            47.8%            20.8%
+  data/synthetic/babble_-5dB                  86.8%           106.0%            88.4%           107.9%            91.8%
+  data/synthetic/clean                         2.5%             5.3%             3.8%             4.1%             3.5%

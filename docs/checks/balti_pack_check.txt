@@ -1,0 +1,51 @@
+Balti language pack check.
+Speech: BaltiVoice validation, the first 40 clips. Those speakers are not in the training speakers.
+Model: the Balti model ClearWhisper uses for that language, temperature 0. Lip reading off.
+Words wrong keeps the letters of that language. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Words wrong: 76.0% (269 of 354)
+
+clip	errors	words	language
+01.wav	8	8	bft
+02.wav	4	10	bft
+03.wav	4	11	bft
+04.wav	0	5	bft
+05.wav	4	11	bft
+06.wav	5	10	bft
+07.wav	5	12	bft
+08.wav	1	8	bft
+09.wav	8	6	bft
+10.wav	9	10	bft
+11.wav	6	10	bft
+12.wav	3	10	bft
+13.wav	2	7	bft
+14.wav	1	7	bft
+15.wav	1	6	bft
+16.wav	0	8	bft
+17.wav	3	10	bft
+18.wav	3	7	bft
+19.wav	0	10	bft
+20.wav	17	10	bft
+21.wav	3	11	bft
+22.wav	0	9	bft
+23.wav	1	8	bft
+24.wav	1	6	bft
+25.wav	2	4	bft
+26.wav	0	3	bft
+27.wav	0	7	bft
+28.wav	2	17	bft
+29.wav	0	6	bft
+30.wav	3	12	bft
+31.wav	3	12	bft
+32.wav	0	12	bft
+33.wav	2	8	bft
+34.wav	121	12	bft
+35.wav	7	11	bft
+36.wav	29	8	bft
+37.wav	6	9	bft
+38.wav	0	8	bft
+39.wav	3	8	bft
+40.wav	2	7	bft

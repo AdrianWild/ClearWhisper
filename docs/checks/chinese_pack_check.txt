@@ -1,0 +1,53 @@
+Chinese language pack check.
+Speech: FLEURS Chinese test (cmn_hans_cn), one recording of each of 40 sentences.
+The sentences are the same IDs in every language in this check.
+Model: Whisper small, language set to Chinese. Lip reading off.
+Characters wrong is scored after Traditional characters are converted to Simplified. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Word times are Whisper's own times. The English aligner is not used.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Characters wrong: 9.0% (137 of 1525)
+
+clip	errors	characters	language
+6391769708811013093.wav	4	43	zh
+15514325222679879585.wav	2	23	zh
+10182944938509562796.wav	6	33	zh
+16260709137886124787.wav	4	22	zh
+17461359558156586401.wav	5	60	zh
+5015535883847905629.wav	7	25	zh
+6849942069308921648.wav	1	34	zh
+5772332023499738889.wav	1	35	zh
+18370546873797594293.wav	1	34	zh
+14547706008031241011.wav	7	61	zh
+207141767713642945.wav	2	66	zh
+14058870824643679118.wav	9	67	zh
+5911371549960676194.wav	2	59	zh
+17583737491396833597.wav	5	20	zh
+1616036760280829004.wav	1	15	zh
+16603961392996818946.wav	0	31	zh
+9041813900151153793.wav	6	45	zh
+2195127065625774269.wav	6	48	zh
+6881171516424879297.wav	4	31	zh
+13503204199376428824.wav	4	24	zh
+13333464656670504120.wav	4	36	zh
+15574694116276939010.wav	2	48	zh
+191404423350255920.wav	7	28	zh
+2808841965582657611.wav	2	31	zh
+6155642579709908820.wav	3	39	zh
+6463880991756566513.wav	3	24	zh
+5654565011598137308.wav	5	31	zh
+6119869420349327544.wav	6	33	zh
+16106752411261640702.wav	2	38	zh
+11220805329666166649.wav	0	37	zh
+14550638651919221566.wav	2	54	zh
+8386178783748510855.wav	2	41	zh
+680780473159647483.wav	0	16	zh
+5939257322452725781.wav	4	45	zh
+7110502387721136579.wav	3	20	zh
+12033397112670692604.wav	0	59	zh
+10797488489095533876.wav	4	23	zh
+13557978123891400445.wav	7	68	zh
+206679170921238609.wav	1	46	zh
+12856136325121435625.wav	3	32	zh

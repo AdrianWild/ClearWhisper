@@ -1,0 +1,51 @@
+Tibetan, Kham language pack check.
+Speech: MUC public speech-translation test, Kham, the first 40 clips.
+Model: the Tibetan, Kham model ClearWhisper uses for that language. Temperature 0, unless the transcript repeats and the usual fallback reads the clip again. Lip reading off.
+Syllables wrong splits on the mark ་ and on spaces. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Syllables wrong: 90.3% (626 of 693)
+
+clip	errors	syllables	language
+01.wav	18	28	khg
+02.wav	16	14	khg
+03.wav	20	11	khg
+04.wav	9	14	khg
+05.wav	10	17	khg
+06.wav	24	28	khg
+07.wav	19	20	khg
+08.wav	21	21	khg
+09.wav	16	19	khg
+10.wav	10	16	khg
+11.wav	6	9	khg
+12.wav	22	29	khg
+13.wav	13	7	khg
+14.wav	11	11	khg
+15.wav	17	15	khg
+16.wav	13	6	khg
+17.wav	9	9	khg
+18.wav	12	14	khg
+19.wav	10	13	khg
+20.wav	9	11	khg
+21.wav	12	12	khg
+22.wav	12	13	khg
+23.wav	18	22	khg
+24.wav	14	11	khg
+25.wav	13	16	khg
+26.wav	24	26	khg
+27.wav	12	14	khg
+28.wav	15	17	khg
+29.wav	18	24	khg
+30.wav	41	59	khg
+31.wav	18	13	khg
+32.wav	16	16	khg
+33.wav	9	7	khg
+34.wav	31	43	khg
+35.wav	12	10	khg
+36.wav	17	16	khg
+37.wav	17	11	khg
+38.wav	13	20	khg
+39.wav	13	14	khg
+40.wav	16	17	khg

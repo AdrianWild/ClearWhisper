@@ -1,0 +1,31 @@
+model: small   data: data/grid
+calibration fitted on 200 words: a=1.039 b=0.125  -> /dev/null
+
+Held-out half (not used for fitting):
+  condition           WER  words   right  stated  ECE raw  ECE cal
+  s1                18.9%     77   79.2%   69.9%    0.147    0.127
+  s4                 5.3%    126   93.7%   78.5%    0.152    0.133
+  ALL               10.4%    203   88.2%   75.2%    0.131    0.110
+
+Reliability, held-out, raw confidence:
+    0- 10%      1 words  stated   9.7%  actually right   0.0%
+   10- 20%      5 words  stated  15.2%  actually right  40.0%
+   20- 30%      6 words  stated  24.0%  actually right  66.7%
+   30- 40%      7 words  stated  34.5%  actually right  71.4%
+   40- 50%     12 words  stated  46.0%  actually right  75.0%
+   50- 60%     18 words  stated  54.5%  actually right  83.3%
+   60- 70%     16 words  stated  64.9%  actually right  75.0%
+   70- 80%     32 words  stated  76.3%  actually right  93.8%
+   80- 90%     36 words  stated  85.6%  actually right  97.2%
+   90-100%     70 words  stated  95.7%  actually right  95.7%
+
+Reliability, held-out, calibrated confidence:
+   10- 20%      6 words  stated  15.0%  actually right  33.3%
+   20- 30%      5 words  stated  24.6%  actually right  60.0%
+   30- 40%      5 words  stated  33.1%  actually right  80.0%
+   40- 50%     11 words  stated  45.8%  actually right  63.6%
+   50- 60%     17 words  stated  55.4%  actually right  82.4%
+   60- 70%     13 words  stated  63.2%  actually right  76.9%
+   70- 80%     23 words  stated  74.9%  actually right  91.3%
+   80- 90%     45 words  stated  84.9%  actually right  95.6%
+   90-100%     78 words  stated  96.0%  actually right  96.2%

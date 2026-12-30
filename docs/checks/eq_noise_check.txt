@@ -1,0 +1,145 @@
+Equalizer and noise cancellation on real background noise.
+Speech: LibriSpeech test-clean, 6 clips. Noise: DEMAND plus a fan and a hum, mixed at 5 dB.
+Words wrong: lower is better. SI-SDR against the clean speech: higher is better.
+
+condition          method        words wrong  SI-SDR dB
+clean speech       none                2.3%     145.47
+clean speech       highpass            3.1%      19.58
+clean speech       speech_lift         2.3%      17.68
+clean speech       highcut             0.8%      22.64
+clean speech       eq_all              3.1%      12.63
+clean speech       noisereduce         3.1%       6.04
+clean speech       noisereduce_mix        2.3%       9.44
+clean speech       metricgan           2.3%      10.84
+clean speech       metricgan_mix        2.3%      14.05
+
+street traffic     none                2.3%       5.00
+street traffic     highpass            2.3%       8.93
+street traffic     speech_lift         1.6%       4.96
+street traffic     highcut             4.7%       4.52
+street traffic     eq_all              2.3%       7.14
+street traffic     noisereduce         5.4%       4.65
+street traffic     noisereduce_mix        2.3%       6.43
+street traffic     metricgan           4.7%       5.40
+street traffic     metricgan_mix        3.1%       7.32
+
+public square      none                3.1%       5.00
+public square      highpass            3.1%      12.75
+public square      speech_lift         2.3%       5.30
+public square      highcut             3.1%       4.50
+public square      eq_all              3.1%      10.14
+public square      noisereduce         6.2%       4.10
+public square      noisereduce_mix        2.3%       5.61
+public square      metricgan           3.9%       8.23
+public square      metricgan_mix        2.3%       9.38
+
+car                none                3.1%       4.99
+car                highpass            3.1%      17.17
+car                speech_lift         3.1%       5.34
+car                highcut             1.6%       4.49
+car                eq_all              3.1%      12.23
+car                noisereduce         2.3%       5.39
+car                noisereduce_mix        2.3%       7.17
+car                metricgan           1.6%      12.83
+car                metricgan_mix        2.3%      11.88
+
+bus                none                3.1%       5.00
+bus                highpass            3.1%      13.43
+bus                speech_lift         3.1%       5.32
+bus                highcut             2.3%       4.51
+bus                eq_all              3.1%      10.64
+bus                noisereduce         4.7%       4.65
+bus                noisereduce_mix        2.3%       6.26
+bus                metricgan           2.3%       7.51
+bus                metricgan_mix        2.3%       8.86
+
+metro              none                2.3%       5.00
+metro              highpass            2.3%      10.29
+metro              speech_lift         3.1%       5.21
+metro              highcut             2.3%       4.51
+metro              eq_all              3.1%       8.46
+metro              noisereduce         4.7%       4.02
+metro              noisereduce_mix        2.3%       5.66
+metro              metricgan           2.3%       5.40
+metro              metricgan_mix        1.6%       7.25
+
+kitchen            none                1.6%       5.00
+kitchen            highpass            3.1%      12.36
+kitchen            speech_lift         1.6%       5.20
+kitchen            highcut             1.6%       4.72
+kitchen            eq_all              1.6%      10.33
+kitchen            noisereduce         6.2%       5.90
+kitchen            noisereduce_mix        3.9%       7.57
+kitchen            metricgan           3.9%       6.53
+kitchen            metricgan_mix        2.3%       8.28
+
+washing machine    none                3.1%       5.00
+washing machine    highpass            3.1%      19.45
+washing machine    speech_lift         1.6%       5.35
+washing machine    highcut             3.1%       4.50
+washing machine    eq_all              1.6%      12.62
+washing machine    noisereduce         4.7%       5.73
+washing machine    noisereduce_mix        3.1%       7.49
+washing machine    metricgan           1.6%      11.37
+washing machine    metricgan_mix        3.1%      11.15
+
+office             none                1.6%       5.00
+office             highpass            0.8%      17.73
+office             speech_lift         3.1%       5.35
+office             highcut             2.3%       4.50
+office             eq_all              2.3%      12.31
+office             noisereduce         4.7%       4.48
+office             noisereduce_mix        2.3%       5.98
+office             metricgan           2.3%       9.48
+office             metricgan_mix        2.3%      10.14
+
+station            none                3.1%       5.01
+station            highpass            3.1%       8.32
+station            speech_lift         3.1%       5.02
+station            highcut             2.3%       4.52
+station            eq_all              3.1%       6.78
+station            noisereduce         3.9%       4.39
+station            noisereduce_mix        4.7%       6.38
+station            metricgan           7.8%       4.80
+station            metricgan_mix        6.2%       6.72
+
+cafeteria          none                3.1%       5.02
+cafeteria          highpass            2.3%       6.46
+cafeteria          speech_lift         3.1%       5.10
+cafeteria          highcut             3.9%       4.53
+cafeteria          eq_all              5.4%       5.67
+cafeteria          noisereduce        11.6%       3.75
+cafeteria          noisereduce_mix        6.2%       5.55
+cafeteria          metricgan          10.9%       3.19
+cafeteria          metricgan_mix        5.4%       5.33
+
+table fan          none                1.6%       4.98
+table fan          highpass            2.3%       5.38
+table fan          speech_lift         2.3%       5.29
+table fan          highcut             2.3%       4.48
+table fan          eq_all              2.3%       5.03
+table fan          noisereduce         3.9%       3.10
+table fan          noisereduce_mix        3.1%       5.37
+table fan          metricgan           7.0%       2.82
+table fan          metricgan_mix        2.3%       5.13
+
+air-conditioner hum none                3.1%       5.00
+air-conditioner hum highpass            2.3%       4.83
+air-conditioner hum speech_lift         5.4%       4.07
+air-conditioner hum highcut             8.5%       4.52
+air-conditioner hum eq_all              5.4%       3.37
+air-conditioner hum noisereduce         8.5%       4.21
+air-conditioner hum noisereduce_mix        3.1%       6.14
+air-conditioner hum metricgan          14.7%       2.26
+air-conditioner hum metricgan_mix        5.4%       4.67
+
+Overall, noisy mixes only (clean speech left out):
+  none         words wrong 2.6%   SI-SDR 5.00 dB
+  highpass     words wrong 2.6%   SI-SDR 11.43 dB
+  speech_lift  words wrong 2.8%   SI-SDR 5.13 dB
+  highcut      words wrong 3.2%   SI-SDR 4.52 dB
+  eq_all       words wrong 3.0%   SI-SDR 8.73 dB
+  noisereduce  words wrong 5.6%   SI-SDR 4.53 dB
+  noisereduce_mix words wrong 3.2%   SI-SDR 6.30 dB
+  metricgan    words wrong 5.2%   SI-SDR 6.65 dB
+  metricgan_mix words wrong 3.2%   SI-SDR 8.01 dB

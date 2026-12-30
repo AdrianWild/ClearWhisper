@@ -1,0 +1,39 @@
+Lip reading check (picture only), Auto-AVSR vsr_trlrs2lrs3vox2avsp_base
+
+  condition              clips skipped     WER  words  right
+  grid/s1                   40       0   66.2%    208  33.2%
+  grid/s4                   40       0   75.8%    240  28.7%
+  real/clean                20      22  138.8%   3668  21.3%
+  real/no_audio              2       2  102.0%    352  31.8%
+
+Word timing (matched words). Best spike->span setting on GRID: lead 0.1s, tail 0.25s
+
+  grid/s1
+  start                  n=  64  median +0.010s  |median| 0.030s  90th pct |err| 0.077s  within 0.1s 93.8%
+  end                    n=  64  median +0.020s  |median| 0.050s  90th pct |err| 0.127s  within 0.1s 75.0%
+  grid/s4
+  start                  n=  63  median +0.000s  |median| 0.040s  90th pct |err| 0.096s  within 0.1s 88.9%
+  end                    n=  63  median +0.000s  |median| 0.040s  90th pct |err| 0.158s  within 0.1s 74.6%
+  real/clean
+  start                  n= 797  median -0.035s  |median| 0.080s  90th pct |err| 3.040s  within 0.1s 61.1%
+  end                    n= 797  median -0.050s  |median| 0.100s  90th pct |err| 3.043s  within 0.1s 50.7%
+  real/no_audio
+  start                  n= 117  median -0.070s  |median| 0.090s  90th pct |err| 0.196s  within 0.1s 59.0%
+  end                    n= 117  median -0.090s  |median| 0.110s  90th pct |err| 0.856s  within 0.1s 47.9%
+
+Confidence on held-out clips (ECE: 0 = honest)
+  condition              words  right    raw  model  ECE raw ECE model
+  grid/s1                   77  33.8%  55.7%  30.5%    0.221     0.131
+  grid/s4                  153  27.5%  57.1%  27.8%    0.297     0.071
+  real/clean              1958  21.7%  63.7%  21.5%    0.424     0.019
+  ALL                     2188  22.5%  63.0%  22.2%    0.407     0.013
+
+Weights:
+  logit_ctc         +1.584
+  window_dec_mean   +0.317
+  face_seen         +0.278
+  logit_dec_min     +0.201
+  n_tokens          -0.129
+  logit_dec_mean    +0.079
+  mouth_motion      +0.042
+  n_chars           -0.016

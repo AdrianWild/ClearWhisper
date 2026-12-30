@@ -1,0 +1,20 @@
+Weight assessment for Hindi, French, and Arabic.
+Speech: the same 40 FLEURS sentence IDs as the language pack check. Lip reading off.
+Lower is better.
+
+The shipped checks before this assessment were Hindi 56.4% words wrong on Whisper small, French 20.1% on Whisper small, and Arabic 35.3% on Whisper small.
+
+Hindi, ARTPARK-IISc/whisper-small-vaani-hindi.
+The usual decoder scored 36.2% on one run. Two later runs of that decoder scored 40.0% and 38.7%, and 15 of 40 clips changed. ClearWhisper reads this model at temperature 0, the same way as the other Whisper fine-tunes. That check scored 30.6%, and a second run scored 31.7%. The committed Hindi check is the second run.
+
+Hindi, vasista22/whisper-hindi-large-v2.
+The first clips were worse than the Vaani model. On the first clip the large model wrote the sentence and then added a radio sign-off. The full 40 clips were not scored. This model is not used.
+
+French, bofenghuang/whisper-small-cv11-french.
+Temperature 0 scored 26.2%. The usual decoder scored 26.5%. Both are worse than Whisper small at 20.1%. French stays on Whisper small.
+
+Arabic, oddadmix/whisper-small-arabic-dialectal-v2.
+The usual decoder scored 48.4%, worse than Whisper small at 35.3%. This model is not used.
+
+Arabic, Whisper large-v3-turbo.
+The assessment scored 18.8%. The product check scored 19.0%. Arabic uses this model when the speech model is left at the default.

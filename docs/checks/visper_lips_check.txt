@@ -1,0 +1,43 @@
+ViSpeR visual lip reading, scored against the sound transcript of the same face video.
+
+The reader is visper_vsr_base.pth. Beam size 10. Mouth crops are the ClearWhisper 96x96 patches unless a line says otherwise.
+
+Spanish, full face video, three 20-second windows:
+  es-000  18 of 53 words wrong
+  es-020   7 of 65 words wrong
+  es-032  10 of 59 words wrong
+  overall about 18% words wrong
+
+Spanish, native ViSpeR mouth crops:
+  es-020  5 of 65 words wrong
+  es-032 10 of 59 words wrong
+  es-000 18 of 53 words wrong
+
+French, full face video:
+  opening window fr-000  10 of 50 words wrong
+  later windows were weaker, and the whole video was about 54% words wrong
+  native crops did not fix the later windows
+
+Arabic face video:
+  ar-short 11 of 17 words wrong
+  ar-00    19 of 33 words wrong
+  ar-40    26 of 37 words wrong
+  some stretches matched the spoken sentence, and other stretches did not
+
+Chinese close-ups, characters wrong:
+  zh-hey  ViSpeR 28 of 53, earlier Chinese reader 51 of 53
+  zh-ying ViSpeR 54 of 88, earlier Chinese reader 84 of 88
+
+English short close-up:
+  en-sam 1 of 9 words wrong
+  English stays on the existing English reader
+
+Audio-visual weights, same Spanish and French windows, with the original sound:
+  es-020 1 of 65, es-032 4 of 59, es-000 12 of 53
+  fr-000 3 of 50, fr-160 12 of 57
+  The product lip reader uses the visual weights. The audio-visual weights were measured and not installed as the default.
+
+Product path, silent 20-second Spanish clip from the same face video:
+  7 of 65 words wrong. The transcript is the lip words, because the file has no sound.
+
+YouTube blocked the labeled ViSpeR test downloads, so these scores are from the local face videos.

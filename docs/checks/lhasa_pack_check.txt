@@ -1,0 +1,51 @@
+Tibetan, Lhasa language pack check.
+Speech: NICT-Tib1 test, the first 40 clips. The three test speakers are not in the training speakers.
+Model: the Tibetan, Lhasa model ClearWhisper uses for that language. Temperature 0, unless the transcript repeats and the usual fallback reads the clip again. Lip reading off.
+Syllables wrong splits on the mark ་ and on spaces. Lower is better.
+A space beside an apostrophe is not an error. A digit and a spoken number are different words.
+Confidence is not scored here. The English confidence file was fitted on English clips.
+
+Clips: 40
+Syllables wrong: 36.8% (426 of 1157)
+
+clip	errors	syllables	language
+01.wav	4	35	bo
+02.wav	1	28	bo
+03.wav	5	35	bo
+04.wav	13	39	bo
+05.wav	0	18	bo
+06.wav	16	22	bo
+07.wav	10	43	bo
+08.wav	13	26	bo
+09.wav	20	33	bo
+10.wav	26	29	bo
+11.wav	3	30	bo
+12.wav	8	36	bo
+13.wav	7	27	bo
+14.wav	21	23	bo
+15.wav	24	26	bo
+16.wav	33	33	bo
+17.wav	1	17	bo
+18.wav	4	27	bo
+19.wav	7	21	bo
+20.wav	18	20	bo
+21.wav	16	22	bo
+22.wav	3	18	bo
+23.wav	5	30	bo
+24.wav	6	38	bo
+25.wav	5	25	bo
+26.wav	14	40	bo
+27.wav	19	23	bo
+28.wav	17	30	bo
+29.wav	3	18	bo
+30.wav	18	26	bo
+31.wav	9	49	bo
+32.wav	4	26	bo
+33.wav	24	32	bo
+34.wav	6	26	bo
+35.wav	2	22	bo
+36.wav	3	23	bo
+37.wav	2	20	bo
+38.wav	3	20	bo
+39.wav	15	48	bo
+40.wav	18	53	bo

@@ -1,0 +1,2186 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ClearWhisper</title>
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+:root {
+  --bg: #0b1020; --panel: #141a2e; --panel2: #1c2740; --line: #31415f; --text: #e8eef4; --muted: #93a4b8;
+  --accent: #35b779; --sound: #5aa9ff; --lips: #ffa94d; --both: #63e6be; --bad: #ff6b6b; --warn: #f5c14a;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 13px/1.4 -apple-system, "Segoe UI", system-ui, sans-serif;
+  display: flex; flex-direction: column; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: #4a6288; background: #243250; }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); border-color: var(--accent); color: #062016; font-weight: 600; }
+button.primary:hover:not(:disabled) { background: #5dce96; border-color: #5dce96; }
+button.on { border-color: var(--accent); color: var(--accent); }
+button.icon { padding: 5px 8px; min-width: 30px; }
+select, input[type=text] { background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+header { display: flex; align-items: center; gap: 12px; padding: 8px 12px; border-bottom: 1px solid var(--line);
+  background: var(--panel); flex: none; flex-wrap: wrap; }
+#langLabel { display: flex; align-items: center; gap: 6px; color: var(--muted); white-space: nowrap; }
+#langSel { max-width: 16rem; }
+#brand { display: flex; align-items: center; gap: 8px; color: inherit; text-decoration: none; min-width: 0; }
+#brandLogo { width: 36px; height: 36px; display: block; border-radius: 6px; flex: none; }
+#brandText { display: flex; flex-direction: column; line-height: 1.15; min-width: 0; }
+#brandText h1 { font-size: 14px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+#brandText span { font-size: 11px; color: var(--muted); }
+#fileName { color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 34vw; }
+#status { margin-left: auto; display: flex; align-items: center; gap: 10px; min-width: 0; }
+#stage { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#stage.err { color: var(--bad); }
+#bar { width: 150px; height: 6px; background: var(--panel2); border-radius: 3px; overflow: hidden; display: none; }
+#bar i { display: block; height: 100%; width: 0; background: var(--accent); }
+#bar.indet i { width: 35%; animation: slide 1.2s linear infinite; }
+@keyframes slide { from { margin-left: -35%; } to { margin-left: 100%; } }
+
+main { flex: 1; display: flex; min-height: 0; }
+#left { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; }
+#stageWrap { flex: 1; position: relative; background: #000; min-height: 120px; overflow: hidden; }
+#video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+#viz { position: absolute; inset: 0; width: 100%; height: 100%; display: none; }
+#stageWrap.audioOnly #video { opacity: 0; }
+#stageWrap.audioOnly #viz { display: block; }
+#overlay { position: absolute; left: 0; top: 0; touch-action: none; }
+#overlay.add { cursor: crosshair; }
+#empty { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 12px; color: var(--muted); text-align: center; padding: 20px; }
+#empty b { color: var(--text); font-size: 15px; }
+#caption { flex: none; min-height: 54px; padding: 6px 12px; background: var(--panel); border-top: 1px solid var(--line);
+  display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: flex-start; justify-content: center; }
+#caption .w { display: flex; flex-direction: column; align-items: center; padding: 1px 5px; border-radius: 5px; cursor: pointer; }
+#caption .w span { font-size: 17px; line-height: 1.25; }
+#caption .w small { font-size: 10.5px; font-variant-numeric: tabular-nums; }
+#caption .w.now { background: #ffffff1c; }
+#caption .w.tagged { background: #f5c14a33; box-shadow: inset 0 -2px 0 #f5c14a; }
+#findRow { flex: none; display: flex; align-items: center; gap: 8px; padding: 4px 12px 6px; background: var(--panel); }
+#findHits { display: flex; flex-direction: column; gap: 4px; }
+#findHits button { text-align: left; }
+#findIn { width: 100%; min-height: 88px; resize: vertical; background: var(--panel2); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
+#caption .none { color: var(--muted); align-self: center; }
+#english { flex: none; min-height: 28px; padding: 4px 12px 8px; background: var(--panel); color: var(--text);
+  text-align: center; font-size: 15px; line-height: 1.35; }
+#english:empty { display: none; }
+
+#side { width: 290px; flex: none; border-left: 1px solid var(--line); background: var(--panel); overflow-y: auto;
+  padding: 12px; display: flex; flex-direction: column; gap: 14px; }
+#side h2 { font-size: 11px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.face { display: flex; align-items: center; gap: 9px; padding: 6px; border: 1px solid var(--line); border-radius: 8px;
+  margin-bottom: 6px; cursor: pointer; background: var(--panel2); width: 100%; text-align: left; }
+.face.sel { border-color: var(--accent); background: #163528; }
+.face img, .face .ph { width: 44px; height: 44px; border-radius: 6px; object-fit: cover; background: #000; flex: none; }
+.face .ph { display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; border: 1px dashed var(--line); }
+.face div { min-width: 0; flex: 1; }
+.face b { display: block; font-weight: 600; }
+.face small { color: var(--muted); display: block; }
+.face small.warn { color: var(--warn); }
+.hint { color: var(--muted); font-size: 12px; margin: 0; }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+#cropBox { position: absolute; left: 10px; bottom: 10px; margin: 0; width: 122px; background: #000c; border: 1px solid var(--line);
+  border-radius: 8px; padding: 5px; display: none; pointer-events: none; z-index: 2; }
+#cropBox figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+#crop { width: 110px; height: 110px; background: #000; border-radius: 4px; display: block; }
+#crop:not([src]) { display: none; }
+.faceViews { position: absolute; top: 10px; display: flex; flex-direction: column; gap: 8px; pointer-events: none; z-index: 2; }
+.faceView { margin: 0; background: #000c; border: 1px solid var(--accent); border-radius: 8px; padding: 5px; }
+.faceView canvas { display: block; background: #000; border-radius: 4px; }
+.faceView figcaption { font-size: 11px; color: var(--muted); margin-top: 4px; line-height: 1.3; }
+#notes { color: var(--warn); font-size: 12px; margin: 0; padding: 0; list-style: none; }
+#notes li { margin-bottom: 4px; }
+#saved { font-size: 11.5px; color: var(--muted); word-break: break-all; }
+
+#transport { flex: none; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-top: 1px solid var(--line);
+  background: var(--panel); flex-wrap: wrap; }
+#time { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 130px; }
+.sp { flex: 1; }
+label.chk { display: flex; align-items: center; gap: 5px; color: var(--muted); cursor: pointer; user-select: none; }
+.legend { display: flex; gap: 10px; color: var(--muted); font-size: 11.5px; align-items: center; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 4px; vertical-align: -1px; }
+#tlWrap { flex: none; position: relative; border-top: 1px solid var(--line); background: #090d18; }
+#tl { display: block; width: 100%; cursor: pointer; }
+#closed { position: fixed; inset: 0; background: var(--bg); z-index: 50; display: none; flex-direction: column;
+  align-items: center; justify-content: center; gap: 10px; color: var(--muted); }
+#closed b { color: var(--text); font-size: 17px; }
+#tip, #advTip { position: fixed; pointer-events: none; background: #000d; border: 1px solid var(--line); border-radius: 6px;
+  padding: 6px 9px; font-size: 12px; display: none; z-index: 20; max-width: 280px; }
+#advTip { z-index: 6; max-width: min(300px, 86vw); color: var(--text); }
+#advDlg { overflow: visible; }
+#advDlg [data-tip] { cursor: help; }
+#tip b { font-size: 14px; }
+
+dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0;
+  width: min(680px, 92vw); }
+dialog::backdrop { background: #000a; }
+.dlgIn { padding: 14px; display: flex; flex-direction: column; gap: 10px; max-height: 80vh; overflow-y: auto; }
+.secRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.secRow select { min-width: 9.5rem; }
+@media (max-width: 800px) {
+  main { flex-direction: column; }
+  body { overflow: auto; }
+  main { flex: none; }
+  #left { flex: none; min-height: 0; overflow: visible; }
+  #side { width: auto; max-height: none; border-left: 0; border-top: 1px solid var(--line); }
+  #stageWrap { min-height: 96px; flex: none; height: 140px; }
+  #caption { min-height: 0; }
+  #english { font-size: 14px; padding-bottom: 6px; }
+  .secRow { flex-direction: column; align-items: stretch; }
+  #fileName { max-width: 100%; }
+  #advDlg .dlgIn { max-height: 92vh; }
+}
+.dlgIn h3 { margin: 0; font-size: 15px; }
+#helpDlg { width: min(760px, 94vw); }
+#helpDlg h4 { margin: 4px 0 0; font-size: 13px; }
+#helpDlg p, #helpDlg li { margin: 0; }
+#helpDlg ul { margin: 0; padding-left: 1.2em; display: flex; flex-direction: column; gap: 4px; }
+#helpDlg code { font-size: 12px; }
+#helpNav { display: flex; flex-wrap: wrap; gap: 6px; }
+#helpNav a { color: var(--accent); text-decoration: none; }
+#helpNav a:hover { text-decoration: underline; }
+#dirRow { display: flex; gap: 6px; }
+#dirRow input { flex: 1; min-width: 0; }
+#list { overflow-y: auto; border: 1px solid var(--line); border-radius: 8px; min-height: 200px; max-height: 46vh; background: var(--bg); }
+#list button { display: flex; width: 100%; border: 0; border-bottom: 1px solid #24304a; border-radius: 0; background: none; }
+  text-align: left; padding: 7px 10px; gap: 8px; }
+#list button:hover { background: var(--panel2); }
+#list button small { margin-left: auto; color: var(--muted); }
+#list .msg { padding: 14px; color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <a id="brand" href="https://Eclecticdesigns.ca" target="_blank" rel="noopener">
+    <img id="brandLogo" alt="ECLECTIC DESIGNS">
+    <span id="brandText">
+      <h1>ClearWhisper</h1>
+      <span>by ECLECTIC DESIGNS Inc.</span>
+    </span>
+  </a>
+  <button id="openBtn">Open file…</button>
+  <label id="langLabel">Language
+    <select id="langSel" title="The transcript stays in this language. Help lists which languages get an English line. Lip reading runs for English, Spanish, French, Arabic, and Chinese.">
+      <option value="">Detect automatically</option>
+      <option value="en" selected>English</option>
+      <optgroup label="Also on Whisper">
+        <option value="es">Spanish</option>
+        <option value="fr">French</option>
+        <option value="zh">Chinese</option>
+        <option value="ru">Russian</option>
+        <option value="ar">Arabic</option>
+      </optgroup>
+      <optgroup label="Hindi">
+        <option value="hi">Hindi</option>
+      </optgroup>
+      <optgroup label="Korean and Japanese">
+        <option value="ko">South Korean</option>
+        <option value="kp">North Korean</option>
+        <option value="ja">Japanese</option>
+      </optgroup>
+      <optgroup label="Manipuri">
+        <option value="mni">Manipuri</option>
+      </optgroup>
+      <optgroup label="Tibetan">
+        <option value="bo">Tibetan, Lhasa</option>
+        <option value="adx">Tibetan, Amdo</option>
+        <option value="khg">Tibetan, Kham</option>
+        <option value="sgs">Tibetan, Shigatse</option>
+      </optgroup>
+      <optgroup label="Near Tibet">
+        <option value="bft">Balti</option>
+        <option value="dzo">Dzongkha</option>
+        <option value="lbj">Ladakhi</option>
+        <option value="xsr">Sherpa</option>
+      </optgroup>
+      <optgroup label="Mongolian languages">
+        <option value="mn">Mongolian, Khalkha</option>
+        <option value="mvf">Mongolian, Chakhar</option>
+        <option value="bxr">Buryat</option>
+        <option value="xal">Kalmyk</option>
+      </optgroup>
+    </select>
+  </label>
+  <button id="advBtn" title="Assessment sections, background music, or a noise reference">Advanced</button>
+  <button id="helpBtn" title="How the review window, Advanced, and the command line work">Help</button>
+  <span id="fileName"></span>
+  <div id="status"><span id="stage"></span><div id="bar"><i></i></div></div>
+  <button id="exitBtn" title="Close ClearWhisper (stops the program as well as this page)">Exit</button>
+</header>
+
+<main>
+  <div id="left">
+    <div id="stageWrap">
+      <video id="video" playsinline preload="auto"></video>
+      <canvas id="viz" aria-hidden="true"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="faceViewsL" class="faceViews"></div>
+      <div id="faceViewsR" class="faceViews"></div>
+      <figure id="cropBox"><img id="crop" alt="Mouth patch at this frame"><figcaption id="cropHint"></figcaption></figure>
+      <div id="empty"><b>No file open</b><span>Open a video or sound file to see its words, spectrogram and faces.</span>
+        <button class="primary" id="openBtn2">Open file…</button></div>
+    </div>
+    <div id="caption"><span class="none">Words appear here as the file plays.</span></div>
+    <div id="english" hidden></div>
+    <div id="findRow">
+      <button id="findBtn" disabled title="Watch for words in the Combined transcript and tag each match">Find words</button>
+      <span id="findStatus" class="hint"></span>
+    </div>
+  </div>
+  <aside id="side">
+    <section>
+      <h2>Faces</h2>
+      <div id="faces"><p class="hint">Faces found in the picture are listed here.</p></div>
+      <div class="row" style="margin-top:6px">
+        <button id="focusBtn" title="For a small or distant face the tracker missed: click here, then drag a box around the head and shoulders. Faces are searched for again inside that box.">Focus on an area</button>
+        <button id="addBtn" title="For a face the tracker still can't find: click here, then click its mouth in the picture">+ Add a face by hand</button>
+      </div>
+      <p class="hint" style="margin-top:8px">Click a face (here or in the picture) to choose whose lips to read.
+        Shift-click adds another piece of the same person, or a second face. The chosen face plays enlarged in a
+        corner of the picture, and a face near the middle stays in that corner. Small or distant face not found? Use Focus on an area.</p>
+    </section>
+    <section>
+      <div class="row">
+        <button class="primary" id="lipsBtn" disabled>Read lips</button>
+        <button id="saveBtn" disabled title="Writes the transcript, word list and quality file next to the video">Save files</button>
+      </div>
+      <p class="hint" id="lipsInfo" style="margin-top:8px"></p>
+      <ul id="notes"></ul>
+      <div id="saved"></div>
+    </section>
+    <section>
+      <h2>Correcting the mouth patch</h2>
+      <p class="hint">Pause, then drag the yellow box or the four dots (eyes, nose, mouth). The small square at the
+        bottom left of the picture shows what the lip reader gets. A correction carries to the next one and fades out after a second.</p>
+      <div class="row" style="margin-top:8px">
+        <button id="kfDel" disabled>Remove this correction</button>
+        <button id="kfClear" disabled>Clear all</button>
+      </div>
+      <p class="hint" id="kfInfo" style="margin-top:6px"></p>
+    </section>
+  </aside>
+</main>
+
+<div id="transport">
+  <button class="icon" id="playBtn" title="Play / pause (Space)">▶</button>
+  <button class="icon" id="backBtn" title="Back one frame (←)">◀</button>
+  <button class="icon" id="fwdBtn" title="Forward one frame (→)">▶</button>
+  <span id="time">0:00.00 / 0:00.00</span>
+  <select id="rate" title="Playback speed"><option value="1.25">1.25×</option><option value="1" selected>1×</option><option value="0.5">0.5×</option><option value="0.25">0.25×</option></select>
+  <label class="chk"><input type="checkbox" id="meshChk" checked> Mesh</label>
+  <label class="chk"><input type="checkbox" id="followChk" checked> Follow playhead</label>
+  <span class="sp"></span>
+  <span class="legend"><span><i style="background:var(--sound)"></i>sound</span><span><i style="background:var(--lips)"></i><span id="lipLegend">lips</span></span>
+    <span><i style="background:var(--both)"></i>both agree</span></span>
+  <button class="icon" id="zoomOut" title="Zoom out">−</button>
+  <button class="icon" id="zoomIn" title="Zoom in">+</button>
+  <button id="zoomFit" title="Show the whole file">Fit</button>
+</div>
+<div id="tlWrap"><canvas id="tl"></canvas></div>
+<div id="tip"></div>
+<div id="closed"><b>ClearWhisper has been closed.</b><span>You can close this tab. To use it again, start it from the terminal.</span></div>
+
+<dialog id="dlg">
+  <div class="dlgIn">
+    <h3>Open a video or sound file</h3>
+    <div id="dirRow"><button id="upBtn" class="icon" title="Up one folder">↑</button><input type="text" id="dirIn" spellcheck="false" aria-label="Folder or file path"><button id="goBtn">Go</button></div>
+    <div id="list"></div>
+    <div class="row">
+      <span class="sp" style="flex:1"></span>
+      <button id="cancelBtn">Cancel</button>
+    </div>
+    <p class="hint" id="dlgHint">The language beside Open file is the one used for this file. Lip reading works for English, Spanish, French, Arabic, and Chinese. Help lists which languages get an English line. Paste a full path above to open a file directly.</p>
+  </div>
+</dialog>
+
+<dialog id="advDlg">
+  <div class="dlgIn">
+    <h3>Advanced</h3>
+    <p class="hint">Hover a control, or tap it once, to read what it does.</p>
+    <label class="secRow" data-tip="One length covers sound, English, faces, and lips. Whole file waits until the assessment finishes. A shorter length finishes that stretch, then continues.">Assessment length
+      <select id="secLength" aria-label="Assessment length"></select>
+    </label>
+    <label class="chk" data-tip="Turns the sound transcript on or off. Translation needs the sound transcript, so turning sound off also turns translation off."><input type="checkbox" id="stepSound" checked> Transcribe sound</label>
+    <label class="chk" data-tip="Turns face finding on or off. Lip reading needs faces, so turning faces off also turns lip reading off. Sound and faces can each run without the other."><input type="checkbox" id="stepFaces" checked> Find faces</label>
+    <label class="chk" data-tip="Turns lip reading on or off. With lip reading off, faces are still found, and Read lips can read the picked face later."><input type="checkbox" id="stepLips" checked> Read lips</label>
+    <label class="chk" data-tip="Writes an English line from the sound transcript. A video and a sound-only file use that same line. The transcript stays in the spoken language. Help lists the languages."><input type="checkbox" id="stepTranslate" checked> Translate into English</label>
+    <label class="secRow" data-tip="small is for ordinary transcription. large-v3-turbo is for cleaner meeting audio. large-v3 is for poor room-microphone audio. A size other than small uses that model's own word probability.">Speech model
+      <select id="whisperSize" aria-label="Speech model">
+        <option value="small">small</option>
+        <option value="large-v3-turbo">large-v3-turbo</option>
+        <option value="large-v3">large-v3</option>
+      </select>
+    </label>
+    <label class="secRow" data-tip="The default visual reader is the shipped reader. USR 2.0 Huge is for a clearer face. Chinese stays on the Chinese reader. Spanish, French, Arabic, and Chinese use their own reader.">Lip reader
+      <select id="lipReader" aria-label="Lip reader">
+        <option value="auto_avsr">Default visual reader</option>
+        <option value="usr2_huge">USR 2.0 Huge</option>
+      </select>
+    </label>
+    <label class="secRow" data-tip="Off reads lips without the sound. The default audio-visual reader uses lips together with usable sound. USR 2.0 Huge is for clean speech with a clear face. AV-HuBERT Large is for heavy background babble. These readers need sound and lip reading.">Lips with sound
+      <select id="avReader" aria-label="Lips with sound">
+        <option value="off">Off</option>
+        <option value="auto_avsr">Default audio-visual reader</option>
+        <option value="usr2_huge">USR 2.0 Huge</option>
+        <option value="avhubert">AV-HuBERT Large</option>
+      </select>
+    </label>
+    <label class="secRow" data-tip="Viridis is the default. It runs from dark blue through teal and green to yellow, next to the word rows. Inferno is the earlier purple and orange picture. Changing this redraws the spectrogram. It does not assess the file again.">Spectrogram
+      <select id="specScheme" aria-label="Spectrogram">
+        <option value="viridis" selected>Viridis</option>
+        <option value="inferno">Inferno</option>
+        <option value="magma">Magma</option>
+        <option value="cividis">Cividis</option>
+        <option value="green">Green</option>
+      </select>
+    </label>
+    <div class="row">
+      <button class="primary" id="advApply" data-tip="Saves the choice. If this file is still being assessed and the choice changed, the assessment starts again.">Use these settings</button>
+      <button id="advAgain" data-tip="Runs the open file with the saved settings.">Assess this file again</button>
+    </div>
+    <p class="hint" id="advSectionStatus"></p>
+    <label class="chk" data-tip="Choose the song, or a recording of what the speaker played. The recording you play stays the same. The words are read again from the cancelled sound."><input type="radio" name="cancelKind" value="music" checked> Background music</label>
+    <label class="chk" data-tip="Choose a same-time recording of the background or atmosphere noise. The recording you play stays the same."><input type="radio" name="cancelKind" value="noise"> Noise reference</label>
+    <div class="row" style="margin-top:10px">
+      <button class="primary" id="advPick" data-tip="Opens a second file whose sound should be cancelled from this recording.">Choose reference file…</button>
+      <button id="advClear" data-tip="Puts the first transcript back and uses the original sound.">Use the original sound</button>
+      <span class="sp" style="flex:1"></span>
+      <button id="advClose">Close</button>
+    </div>
+    <p class="hint" id="advStatus" style="margin-top:8px"></p>
+  </div>
+  <div id="advTip" role="tooltip"></div>
+</dialog>
+
+<dialog id="findDlg">
+  <div class="dlgIn">
+    <h3>Find words</h3>
+    <p class="hint">One word or phrase on each line. A match in the Combined words is tagged. The percentage stays on the word.</p>
+    <textarea id="findIn" spellcheck="false" aria-label="Words to find"></textarea>
+    <div class="row">
+      <button class="primary" id="findRun">Find and tag</button>
+      <button id="findClear">Clear tags</button>
+      <span class="sp" style="flex:1"></span>
+      <button id="findClose">Close</button>
+    </div>
+    <p class="hint" id="findResult"></p>
+    <div id="findHits"></div>
+  </div>
+</dialog>
+
+<dialog id="helpDlg">
+  <div class="dlgIn">
+    <h3>Help</h3>
+    <p class="hint">This window stays on this machine. The page is served on 127.0.0.1, and the address needs the one-time key printed in the terminal.</p>
+    <nav id="helpNav" aria-label="Help sections">
+      <a href="#helpWindow">Review window</a>
+      <a href="#helpLanguages">Languages</a>
+      <a href="#helpFaces">Faces and lips</a>
+      <a href="#helpWords">Words and timeline</a>
+      <a href="#helpAdvanced">Advanced</a>
+      <a href="#helpCli">Command line</a>
+    </nav>
+    <h4 id="helpWindow">Review window</h4>
+    <ul>
+      <li><b>Open file</b> chooses a video or a sound-only file. A sound-only file has no picture. The landscape turns with the sound, and the Lips row stays empty.</li>
+      <li><b>Language</b> is the language of the transcript. Detect automatically lets the recognizer choose. Changing the language reads the open file again. The Languages section lists translation and lip reading.</li>
+      <li>The top right shows a percentage while sound is transcribed, the transcript is translated into English, faces are found, and lips are read. The playable copy appears before those assessments finish.</li>
+      <li>Space plays or pauses. The arrows step one frame, or one second with Shift. The speed menu includes 1.25×. That rate is for listening. The recognizer still reads the original recording.</li>
+      <li>Click a word to jump there. Scroll or use − and + to zoom. <b>Fit</b> shows the whole file.</li>
+      <li><b>Find words</b> sits under the caption. Enter one word or phrase on each line. A match in the Combined words is tagged, and the percentage stays on the word. Click a match to jump there. <b>Save files</b> also writes the word list and the tags.</li>
+      <li><b>Save files</b> writes the transcript, the word list, and the quality file next to the video.</li>
+      <li><b>Exit</b> closes this page and stops the program.</li>
+    </ul>
+    <h4 id="helpLanguages">Languages</h4>
+    <ul>
+      <li>The transcript stays in the language that was spoken. A video and a sound-only file use the same transcript.</li>
+      <li>Translation into English is written from the sound transcript. The English line sits under the caption. Lip words stay in the spoken language.</li>
+      <li>English needs no translation line.</li>
+      <li>These languages get an English line: Spanish, Russian, Chinese, French, Arabic, Hindi, South Korean, North Korean, Japanese, Lhasa, Amdo, Kham, and Shigatse Tibetan, Dzongkha, and Khalkha and Chakhar Mongolian.</li>
+      <li>Chinese is translated as Simplified Chinese. Amdo, Kham, and Shigatse use the Standard Tibetan translator. Chakhar uses the Mongolian translator. North Korean uses the Korean translator.</li>
+      <li>Manipuri, Balti, Ladakhi, Sherpa, Buryat, and Kalmyk stay in the spoken script. The window says why when one of those files is open.</li>
+      <li>Lip reading runs for English, Spanish, French, Arabic, and Chinese. Spanish, French, Arabic, and Chinese can also show the English line. That line is written from the sound transcript.</li>
+      <li>Hindi uses the Vaani Whisper model. The first Hindi run downloads it. Arabic uses Whisper large-v3-turbo when the speech model is left at the default. Detect automatically uses Whisper small, so pick Hindi or Arabic in the menu.</li>
+    </ul>
+    <h4 id="helpFaces">Faces and lips</h4>
+    <ul>
+      <li>Click a face, in the picture or in the Faces list, to choose whose lips to read. Shift-click adds another piece of the same person, or a second face.</li>
+      <li>The chosen face plays enlarged in a corner of the picture. A face near the middle stays in that corner.</li>
+      <li>A small face is often missed because the tracker looks at the whole picture shrunk down. <b>Focus on an area</b> searches again inside a box around the head and shoulders. Faces under about 50 px wide are flagged.</li>
+      <li>If the tracker still cannot find a face, <b>Add a face by hand</b> and click its mouth.</li>
+      <li>The small square at the bottom left is the mouth patch the lip reader gets. Pause, then drag the yellow box or the four dots to correct that patch. A correction carries to the next frame and fades out after a second. Then press <b>Read lips</b>.</li>
+      <li><b>Mesh</b> draws the face points. <b>Follow playhead</b> keeps the timeline on the current time.</li>
+    </ul>
+    <h4 id="helpWords">Words and timeline</h4>
+    <ul>
+      <li>The rows under the picture are Combined, Sound, and Lips. Combined keeps the words from the sound, and uses lips where the sound is missing or poor.</li>
+      <li>Each word has a percentage for how likely it is right. A percentage of 25 or below is red. Higher percentages move from yellow toward green.</li>
+      <li>The quality strip marks good sound, poor sound, no speech, and no sound. A mark appears where sound and lips confidently disagree.</li>
+      <li>The spectrogram under those rows uses the 0–8 kHz band. English under the caption is a translation of the sound words. The transcript itself stays in the spoken language.</li>
+      <li><b>Spectrogram</b> in Advanced chooses the spectrogram colours. Viridis is the default. Inferno, Magma, Cividis, and Green can be chosen instead. The choice redraws the picture and does not assess the file again.</li>
+      <li>A tagged word is one that matched the Find words list. The tag does not change the confidence colour.</li>
+    </ul>
+    <h4 id="helpAdvanced">Advanced</h4>
+    <ul>
+      <li><b>Assessment length</b> is whole file, or 15, 30, 60, or 120 seconds. Whole file waits until the assessment finishes. A shorter length finishes that stretch of sound, English, faces, and lips, shows those results, then continues. The file can be played while later stretches run.</li>
+      <li>Sound, faces, lips, and translation into English can each be turned off. Lip reading needs faces. Translation needs the sound transcript. With lip reading off, faces are still found, and <b>Read lips</b> can read the picked face later.</li>
+      <li><b>Speech model</b> defaults to Whisper <code>small</code>. <code>large-v3-turbo</code> is for cleaner meeting audio. <code>large-v3</code> is for poor room-microphone audio. A size other than <code>small</code> uses that model's own word probability.</li>
+      <li><b>Lip reader</b> defaults to the shipped visual reader. USR 2.0 Huge is for a clearer face. Chinese stays on the Chinese reader. Spanish, French, Arabic, and Chinese use their own reader.</li>
+      <li><b>Lips with sound</b> stays off unless a reader is chosen. The default audio-visual reader uses lips together with usable sound. USR 2.0 Huge is for clean speech with a clear face. AV-HuBERT Large is for heavy background babble. Those readers need the sound and the lip step.</li>
+      <li>Hover a control in Advanced, or tap it once, to read what it does. A second tap changes the setting. If the chosen weights or the sound are missing, the default reader is used and the window says why.</li>
+      <li><b>Spectrogram</b> chooses the spectrogram colours. Viridis is the default. The choice is kept in this browser and does not assess the file again.</li>
+      <li><b>Use these settings</b> saves the choice for the next assessment. If this file is still being assessed and the choice changed, the assessment starts again. <b>Assess this file again</b> runs the open file with the saved settings.</li>
+      <li>Background music or a noise reference can be cancelled when a second file is supplied. The recording that plays stays the original. <b>Use the original sound</b> puts the first transcript back. The reference has to be the signal that was playing.</li>
+    </ul>
+    <h4 id="helpCli">Command line</h4>
+    <p>On macOS and Linux, run <code>.venv/bin/python clearwhisper.py video.mp4</code> to write the transcript files, or <code>.venv/bin/python clearwhisper_ui.py video.mp4</code> to open this window. On Windows, use <code>.venv\Scripts\python</code>. Add <code>--help</code> to either command for the same list.</p>
+    <p><b>clearwhisper.py</b></p>
+    <ul>
+      <li><code>--model small</code> chooses the Whisper size. <code>large-v3-turbo</code> and <code>large-v3</code> can also be named. <code>tiny</code>, <code>base</code>, and <code>medium</code> still load.</li>
+      <li><code>--language en</code> skips language detection. The default is automatic detection.</li>
+      <li><code>--lips auto|on|off</code>. <code>auto</code> lip-reads when there is no sound or more than 2 seconds of poor sound. <code>on</code> always reads lips. <code>off</code> never reads lips.</li>
+      <li><code>--lip-reader auto_avsr</code> is the default English visual reader. <code>usr2_huge</code> uses USR 2.0 Huge when those weights are installed.</li>
+      <li><code>--av</code> reads English lips with an audio-visual reader. <code>--av</code> alone uses the default reader. <code>--av usr2_huge</code> is for clean speech with a clear face. <code>--av avhubert</code> is for heavy background babble. Off by default.</li>
+      <li><code>--speakers</code> labels who said each word and links speakers to on-screen faces.</li>
+      <li><code>--separate</code> keeps the on-screen face's voice before transcribing. Off by default.</li>
+      <li><code>--reference</code> names a song, playback capture, or same-time background or atmosphere noise to cancel. <code>--reference-kind music|noise</code> says which kind it is.</li>
+      <li><code>--formats</code> chooses any of <code>txt,jsonl,quality,vtt,srt,ctm</code>. The default is <code>txt,jsonl,quality</code>.</li>
+      <li><code>--out-dir</code> writes the files in that folder. The default is the folder of the input file.</li>
+      <li><code>--no-align</code> keeps Whisper's own word times. <code>--no-translate</code> skips the English line.</li>
+      <li><code>--device cpu</code> is the default. <code>cuda</code> uses a GPU when one is available. <code>--compute-type</code> defaults to <code>int8</code>.</li>
+      <li><code>--quiet</code> hides progress lines. <code>--online</code> lets missing models download. The default is offline.</li>
+    </ul>
+    <p>Exit codes: 0 ok, 1 bad input, 2 a model is missing, 3 nothing usable.</p>
+    <p><b>clearwhisper_ui.py</b></p>
+    <ul>
+      <li>The file name is optional. Without it, the window opens empty and <b>Open file</b> chooses the recording.</li>
+      <li><code>--language en</code> is the default. <code>auto</code> detects the language.</li>
+      <li><code>--model small</code> chooses the Whisper size. <code>--port 8765</code> is the first port tried. <code>--no-browser</code> starts the window without opening a browser.</li>
+      <li><code>--reference</code> and <code>--reference-kind</code> cancel a second file after the recording opens. <code>--online</code> lets missing models download.</li>
+    </ul>
+    <div class="row">
+      <span class="sp" style="flex:1"></span>
+      <button id="helpClose">Close</button>
+    </div>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+/* Review page. The server is clearwhisper_ui.py. This page polls /api/state and
+   reloads words, faces, the selection, or the spectrogram when that part's
+   revision count changes. Word records use short keys: w word, s start, e end,
+   c confidence percent, src source, ca sound confidence, cl lip confidence.
+   page is the page state. GUTTER is the left gutter of the timeline, in pixels. */
+const PAGE_KEY = new URLSearchParams(location.search).get("k") || "";
+const byId = id => document.getElementById(id);
+const video = byId("video"), overlay = byId("overlay"), overlayContext = overlay.getContext("2d"), timeline = byId("tl"), timelineContext = timeline.getContext("2d");
+const FPS = 25, GUTTER = 74;
+const LANES = { ruler: 22, comb: 48, snd: 38, lip: 38, qual: 12, spec: 180, pres: 16 };
+const SRC = { audio: "#5aa9ff", lips: "#ffa94d", both: "#63e6be" };
+
+const page = {
+  state: null, revisions: {}, file: null,
+  words: { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false, english: [] },
+  faces: null, meshes: {}, selection: null, spec: null, specSource: null, specScheme: "viridis",
+  view: [0, 8], dirty: true, lastTime: -1, lastFrame: -1,
+  drag: null, addMode: false, hover: null, phrases: [], phraseShown: -2, wordShown: -2, englishShown: "",
+};
+
+async function requestApi(path, body) {
+  const response = await fetch(path, body === undefined
+    ? { headers: { "X-CW-Key": PAGE_KEY } }
+    : { method: "POST", headers: { "X-CW-Key": PAGE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+  return response;
+}
+async function postJson(path, body) {
+  const response = await requestApi(path, body || {});
+  const payload = await response.json().catch(() => ({}));
+  // A failed request shows the server's error and does not refresh the page.
+  if (!response.ok) { showFlash(payload.error || "That didn't work."); return null; }
+  await pollState();
+  return payload;
+}
+function decodeBase64(encoded, ArrayType) {
+  const binary = atob(encoded), bytes = new Uint8Array(binary.length);
+  // Copy each decoded byte into the typed array the caller asked for.
+  for (let byteIndex = 0; byteIndex < binary.length; byteIndex++) bytes[byteIndex] = binary.charCodeAt(byteIndex);
+  return new ArrayType(bytes.buffer);
+}
+const clamp = (value, low, high) => Math.min(high, Math.max(low, value));
+function formatTime(seconds, decimals = 2) {
+  seconds = Math.max(0, seconds || 0);
+  const minutes = Math.floor(seconds / 60), remainder = seconds - minutes * 60;
+  return minutes + ":" + (remainder < 10 ? "0" : "") + remainder.toFixed(decimals);
+}
+function confidenceColor(confidence, alpha = 1) {
+  const hue = clamp((confidence - 25) / 70, 0, 1) * 135;
+  return `hsla(${hue}, 75%, 58%, ${alpha})`;
+}
+let flashTimer = 0, flashMessage = "";
+function showFlash(message) {
+  flashMessage = message;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { flashMessage = ""; renderStatus(); }, 6000);
+  renderStatus();
+}
+
+/* ------------------------------------------------------------------ state polling */
+let polling = false, closed = false;
+async function pollState() {
+  // One poll at a time. A closed window stops polling.
+  if (polling || closed) return;
+  polling = true;
+  try {
+    const response = await requestApi("/api/state");
+    // A failed state request means the review window is no longer reachable.
+    if (!response.ok) { byId("stage").textContent = "Lost contact with ClearWhisper. Is it still running?"; byId("stage").className = "err"; return; }
+    const state = await response.json();
+    const newFile = state.open && state.file !== page.file;
+    // A newly opened file clears the previous words, faces, and picture.
+    if (newFile) resetForFile(state);
+    page.state = state;
+    if (state.open) {
+      const revisions = state.rev, previous = page.revisions;
+      page.revisions = { ...revisions };
+      // Reload the playable copy when its revision changes.
+      if (revisions.media !== previous.media && revisions.media > 0) loadMedia(revisions.media);
+      const jobs = [];
+      // Each part is reloaded only when its revision count changes.
+      if (revisions.spec !== previous.spec && revisions.spec > 0) jobs.push(loadSpectrogram());
+      if (revisions.faces !== previous.faces && revisions.faces > 0) jobs.push(loadFaces());
+      if (revisions.sel !== previous.sel) jobs.push(loadSelection());
+      if (revisions.words !== previous.words) jobs.push(loadWords());
+      await Promise.all(jobs);
+    }
+    renderStatus(); renderSide();
+  } catch (error) {
+    byId("stage").textContent = "Lost contact with ClearWhisper. Is it still running?"; byId("stage").className = "err";
+  } finally { polling = false; }
+}
+const facePreviewSides = new Map();
+function resetForFile(state) {
+  page.file = state.file; page.revisions = {}; page.faces = null; page.meshes = {}; page.selection = null; page.spec = null; page.specSource = null;
+  page.words = { audio: [], lips: [], combined: [], regions: [], mismatches: [], lips_read: false, english: [] };
+  page.phrases = []; page.phraseShown = -2; page.englishShown = ""; byId("english").hidden = true; byId("english").textContent = "";
+  page.view = [0, 8]; page.addMode = false; page.focusMode = false; page.focusRect = null; page.viewSet = false;
+  video.removeAttribute("src"); video.load();
+  syncPlayButton();
+  // Clear the sound-only picture so the next file starts from a quiet landscape.
+  if (frequencyBins) frequencyBins.fill(0);
+  if (timeDomainBins) timeDomainBins.fill(128);
+  if (visualizerHistory) visualizerHistory.fill(0);
+  byId("crop").removeAttribute("src");
+  byId("faceViewsL").textContent = ""; byId("faceViewsR").textContent = "";
+  facePreviewSides.clear();
+  page.dirty = true;
+}
+setInterval(() => pollState(), 700);
+
+function loadMedia(revision) {
+  video.src = `/media?k=${encodeURIComponent(PAGE_KEY)}&r=${revision}&f=${encodeURIComponent(page.file)}`;
+  video.playbackRate = +byId("rate").value;
+  syncPlayButton();
+}
+const SPEC_SCHEMES = {
+  viridis: [[68, 1, 84], [72, 40, 120], [62, 74, 137], [49, 104, 142], [38, 130, 142], [31, 158, 137], [53, 183, 121], [109, 205, 89], [180, 222, 44], [253, 231, 37]],
+  inferno: [[0, 0, 4], [31, 12, 72], [85, 15, 109], [136, 34, 106], [186, 54, 85], [227, 89, 51], [249, 140, 10], [249, 201, 50], [252, 255, 164]],
+  magma: [[0, 0, 4], [28, 16, 68], [79, 18, 123], [129, 37, 129], [181, 54, 122], [229, 80, 100], [251, 135, 97], [254, 194, 135], [252, 253, 191]],
+  cividis: [[0, 32, 76], [0, 42, 102], [46, 73, 110], [87, 104, 110], [124, 123, 110], [163, 145, 98], [201, 168, 75], [239, 192, 39], [253, 231, 55]],
+  green: [[8, 12, 10], [16, 40, 28], [22, 78, 48], [36, 120, 68], [62, 158, 86], [110, 186, 96], [176, 206, 92], [230, 214, 110], [245, 236, 170]],
+};
+const SPEC_SCHEME_KEY = "clearwhisper-spec-scheme";
+function savedSpecScheme() {
+  try {
+    const saved = localStorage.getItem(SPEC_SCHEME_KEY);
+    if (saved && SPEC_SCHEMES[saved]) return saved;
+  } catch (error) {}
+  return "viridis";
+}
+function setSpecScheme(name) {
+  const scheme = SPEC_SCHEMES[name] ? name : "viridis";
+  page.specScheme = scheme;
+  try { localStorage.setItem(SPEC_SCHEME_KEY, scheme); } catch (error) {}
+  if (byId("specScheme")) byId("specScheme").value = scheme;
+  if (page.specSource) paintSpectrogram();
+}
+async function loadSpectrogram() {
+  const response = await requestApi("/api/spec");
+  // The spectrogram is not ready yet.
+  if (!response.ok) return;
+  const bins = +response.headers.get("X-Bins"), cols = +response.headers.get("X-Cols"), secondsPerColumn = +response.headers.get("X-Dt");
+  const data = new Uint8Array(await response.arrayBuffer());
+  page.specSource = { bins, cols, secondsPerColumn, data };
+  paintSpectrogram();
+}
+function paintSpectrogram() {
+  const source = page.specSource;
+  // A scheme change waits until the spectrogram bytes are loaded.
+  if (!source) return;
+  const lookup = colourLookup(SPEC_SCHEMES[page.specScheme] || SPEC_SCHEMES.viridis), tileWidth = 1024, tiles = [];
+  const { bins, cols, secondsPerColumn, data } = source;
+  // Draw the spectrogram in tiles, so one canvas does not have to hold every column.
+  for (let columnStart = 0; columnStart < cols; columnStart += tileWidth) {
+    const width = Math.min(tileWidth, cols - columnStart), canvas = document.createElement("canvas");
+    canvas.width = width; canvas.height = bins;
+    const context = canvas.getContext("2d"), image = context.createImageData(width, bins), pixels = image.data;
+    // Each row is one frequency bin, drawn with the lowest frequency at the bottom.
+    for (let row = 0; row < bins; row++) {
+      const sourceIndex = (bins - 1 - row) * cols + columnStart;
+      let pixel = row * width * 4;
+      // Colour each column of this tile from the spectrogram byte.
+      for (let column = 0; column < width; column++, pixel += 4) {
+        const colour = data[sourceIndex + column] * 3;
+        pixels[pixel] = lookup[colour]; pixels[pixel + 1] = lookup[colour + 1]; pixels[pixel + 2] = lookup[colour + 2]; pixels[pixel + 3] = 255;
+      }
+    }
+    context.putImageData(image, 0, 0);
+    tiles.push(canvas);
+  }
+  page.spec = { bins, cols, secondsPerColumn, tiles, tileWidth };
+  page.dirty = true;
+}
+function colourLookup(stops) {
+  const lookup = new Uint8Array(768);
+  // Blend the colour stops into a 256-entry lookup table.
+  for (let level = 0; level < 256; level++) {
+    const position = level / 255 * (stops.length - 1);
+    const stop = Math.min(stops.length - 2, Math.floor(position)), fraction = position - stop;
+    // Each colour channel is blended between this stop and the next.
+    for (let channel = 0; channel < 3; channel++) lookup[level * 3 + channel] = Math.round(stops[stop][channel] + (stops[stop + 1][channel] - stops[stop][channel]) * fraction);
+  }
+  return lookup;
+}
+async function loadWords() {
+  // Combined words are grouped into phrases for the caption above the picture.
+  const response = await requestApi("/api/words");
+  // The words are not ready yet.
+  if (!response.ok) return;
+  page.words = await response.json();
+  const phrases = []; let current = [];
+  // A pause longer than 0.8 seconds, or 12 words, starts a new caption phrase.
+  for (const word of page.words.combined) {
+    if (current.length && (word.s - current[current.length - 1].e > 0.8 || current.length >= 12)) { phrases.push(current); current = []; }
+    current.push(word);
+  }
+  // Keep the last phrase when the transcript ends mid-phrase.
+  if (current.length) phrases.push(current);
+  page.phrases = phrases; page.phraseShown = -2; page.englishShown = ""; page.dirty = true;
+  showFind(page.words.find || { queries: [], matches: [] });
+}
+async function loadFaces() {
+  const response = await requestApi("/api/faces");
+  // The face list is not ready yet.
+  if (!response.ok) return;
+  const faces = await response.json();
+  faces.mesh = new Uint16Array(faces.mesh_edges); faces.lip = new Uint16Array(faces.lip_edges);
+  page.faces = faces;
+  page.meshes = {};
+  // Each tracked face has its own mesh, loaded beside the face list.
+  await Promise.all(faces.faces.filter(face => face.kind === "tracked").map(async face => {
+    const meshResponse = await requestApi("/api/mesh?track=" + face.id);
+    // A missing mesh leaves that face without an outline.
+    if (!meshResponse.ok) return;
+    // Mesh bytes: int32 frame count, int32 frame numbers, then int16 x/y pairs.
+    const buffer = await meshResponse.arrayBuffer(), frameCount = new Int32Array(buffer, 0, 1)[0];
+    // A mesh with no frames cannot be drawn.
+    if (!frameCount) return;
+    const frames = new Int32Array(buffer, 4, frameCount), points = new Int16Array(buffer, 4 + 4 * frameCount);
+    const index = new Int32Array(faces.n_frames).fill(-1);
+    // Map each stored frame number to its place in the mesh arrays.
+    for (let frameIndex = 0; frameIndex < frameCount; frameIndex++) if (frames[frameIndex] < faces.n_frames) index[frames[frameIndex]] = frameIndex;
+    page.meshes[face.id] = { points, index, pointCount: points.length / frameCount / 2 };
+  }));
+  layoutStage(); page.dirty = true;
+}
+async function loadSelection() {
+  const response = await requestApi("/api/selection");
+  // The selection is not ready yet.
+  if (!response.ok) return;
+  const payload = await response.json();
+  // No selected frames means no face is chosen.
+  if (!payload.n) { page.selection = null; page.dirty = true; return; }
+  page.selection = { ids: payload.ids, n: payload.n, pts: decodeBase64(payload.pts, Float32Array), quads: decodeBase64(payload.quads, Float32Array),
+            owner: decodeBase64(payload.owner, Int16Array), segments: payload.segments, keyframes: payload.keyframes, lipsRead: payload.lips_read };
+  page.dirty = true; page.cropFor = null;
+}
+
+/* ------------------------------------------------------------------ header + side panel */
+function renderStatus() {
+  const state = page.state, stage = byId("stage"), bar = byId("bar");
+  byId("empty").style.display = state && state.open ? "none" : "flex";
+  byId("langSel").disabled = !!(state && state.busy);
+  byId("advBtn").disabled = false;
+  const canCancel = !!(state && state.open && state.has_audio && !state.busy);
+  byId("advPick").disabled = !canCancel;
+  byId("advClear").disabled = !canCancel;
+  byId("advAgain").disabled = !(state && state.open);
+  byId("advApply").disabled = false;
+  byId("lipLegend").textContent = lipWord();
+  // Keep the language menu on the language of the open file.
+  if (state && state.open && state.language && [...byId("langSel").options].some(option => option.value === state.language)) byId("langSel").value = state.language;
+  // With no file open, the stage shows only a flash message.
+  if (!state || !state.open) { stage.textContent = flashMessage; stage.className = flashMessage ? "err" : ""; bar.style.display = "none"; byId("fileName").textContent = ""; byId("stageWrap").classList.remove("audioOnly"); return; }
+  byId("fileName").textContent = state.name; byId("fileName").title = state.file;
+  document.title = state.name + " – ClearWhisper";
+  // A flash message, an error, a busy stage, and a ready file each have their own line.
+  if (flashMessage) { stage.textContent = flashMessage; stage.className = "err"; }
+  else if (state.error) { stage.textContent = "Stopped: " + state.error; stage.className = "err"; }
+  else if (state.busy) {
+    const shown = state.stage || "";
+    const hasPercent = shown.includes("%");
+    stage.textContent = shown + (hasPercent ? "" : (state.progress != null ? ` ${Math.round(state.progress * 100)}%` : "…"));
+    stage.className = "";
+  }
+  else { stage.textContent = state.language ? "Ready · " + languageName(state.language) : "Ready"; stage.className = ""; }
+  bar.style.display = state.busy ? "block" : "none";
+  bar.className = state.progress == null ? "indet" : "";
+  bar.firstElementChild.style.width = state.progress == null ? "" : (state.progress * 100) + "%";
+  const audioOnly = !state.has_video && state.rev.media > 0;
+  byId("stageWrap").classList.toggle("audioOnly", audioOnly);
+  // A sound-only file hides the empty-picture prompt.
+  if (audioOnly) byId("empty").style.display = "none";
+}
+function faceName(face, list) {
+  // A hand-placed face is numbered from its id, which starts at 1000.
+  if (face.kind === "manual") return "Hand-placed face " + (face.id - 999);
+  return "Face " + (list.filter(item => item.kind === "tracked").findIndex(item => item.id === face.id) + 1);
+}
+let sideSignature = "";
+function renderSide() {
+  const state = page.state, faces = page.faces, selection = page.selection, ids = selection ? selection.ids : [];
+  const busy = !!(state && state.busy);
+  const signature = JSON.stringify([faces && faces.faces, ids, busy, state && state.notes, state && state.saved, selection && selection.lipsRead, selection && selection.keyframes,
+    state && state.faces_done, state && state.lips_available, page.addMode, page.focusMode, state && state.has_video, page.words.combined.length,
+    state && state.language, state && state.sections]);
+  // Rebuild the side panel only when something it shows has changed.
+  if (signature !== sideSignature) {
+    sideSignature = signature;
+    const box = byId("faces"); box.textContent = "";
+    // Each empty case has its own sentence.
+    if (!state || !state.open) box.innerHTML = '<p class="hint">Faces found in the picture are listed here.</p>';
+    else if (!state.has_video && state.rev.media > 0) box.innerHTML = '<p class="hint">This file has sound only, so there are no faces to read.</p>';
+    else if (state.sections && state.sections.faces === false) box.innerHTML = '<p class="hint">Face finding is off for this assessment.</p>';
+    else if (!faces) box.innerHTML = '<p class="hint">Looking for faces…</p>';
+    else if (!faces.faces.length) box.innerHTML = '<p class="hint">No face was found. If you can see one, add it by hand.</p>';
+    else for (const face of faces.faces) {
+      const button = document.createElement("button");
+      button.className = "face" + (ids.includes(face.id) ? " sel" : "");
+      button.setAttribute("aria-pressed", ids.includes(face.id));
+      // A tracked face has a thumbnail. A hand-placed face shows a pencil mark.
+      if (face.thumb) { const image = document.createElement("img"); image.alt = ""; image.src = `/api/thumb?track=${face.id}&k=${encodeURIComponent(PAGE_KEY)}&f=${encodeURIComponent(page.file)}`; button.appendChild(image); }
+      else { const mark = document.createElement("span"); mark.className = "ph"; mark.textContent = "✎"; button.appendChild(mark); }
+      const details = document.createElement("div"), name = document.createElement("b"), summary = document.createElement("small");
+      name.textContent = faceName(face, faces.faces) + (face.speaker ? " · " + face.speaker : "");
+      const share = faces.n_frames ? Math.round(100 * face.count / faces.n_frames) : 0;
+      summary.textContent = `${formatTime(face.first / FPS, 1)} – ${formatTime((face.last + 1) / FPS, 1)} · on screen ${share}%`;
+      // A face that was not talking is marked in the list.
+      if (face.speaking === false) summary.textContent += " · not speaking";
+      details.append(name, summary);
+      if (face.area) summary.textContent += " · focused area";
+      // A face narrower than the lip reader can use gets a warning.
+      if (face.small) {
+        const warning = document.createElement("small"); warning.className = "warn";
+        warning.textContent = `Only ${face.width} px wide: too small to lip-read reliably`;
+        details.appendChild(warning);
+      }
+      button.appendChild(details);
+      button.onclick = event => pickFace(face.id, event.shiftKey);
+      box.appendChild(button);
+    }
+    byId("addBtn").disabled = !(state && state.faces_done && !(state.sections && state.sections.faces === false));
+    byId("addBtn").className = page.addMode ? "on" : "";
+    byId("addBtn").textContent = page.addMode ? "Now click the mouth in the picture…" : "+ Add a face by hand";
+    overlay.className = page.addMode || page.focusMode ? "add" : "";
+    byId("focusBtn").disabled = !(state && state.faces_done && !(state.sections && state.sections.faces === false)) || busy;
+    byId("focusBtn").className = page.focusMode ? "on" : "";
+    byId("focusBtn").textContent = page.focusMode ? "Drag a box around head and shoulders…" : "Focus on an area";
+    const lipsButton = byId("lipsBtn"), lipsInfo = byId("lipsInfo");
+    const canRead = !state || !state.language || ["en", "zh", "es", "fr", "ar"].includes(state.language);
+    const facesOn = !(state && state.sections && state.sections.faces === false);
+    const can = state && state.open && facesOn && state.faces_done && state.lips_available && ids.length && !busy && canRead;
+    lipsButton.disabled = !can || (selection && selection.lipsRead);
+    lipsButton.textContent = selection && selection.lipsRead && ids.length ? "Lips read ✓" : "Read lips";
+    // The line under Read lips says why the button is waiting, or what the reading did.
+    if (!state || !state.open) lipsInfo.textContent = "";
+    else if (state.language && !["en", "zh", "es", "fr", "ar"].includes(state.language)) lipsInfo.textContent = "Lip reading is not available for this language. This file is " + languageName(state.language) + ".";
+    else if (state.has_video && state.faces_done && !state.lips_available) lipsInfo.textContent = "The lip-reading model isn't installed, so only sound is shown.";
+    else if (state.faces_done && !ids.length && faces && faces.faces.length) lipsInfo.textContent = "Pick a face to read its lips.";
+    else if (ids.length && selection && !selection.segments.length) lipsInfo.textContent = "That face is on screen too briefly to read.";
+    else if (ids.length && selection && !selection.lipsRead && !busy) lipsInfo.textContent = "This choice hasn't been read yet. Press Read lips.";
+    else if (ids.length && selection && selection.lipsRead && ["zh", "es", "fr", "ar"].includes(state.language)) lipsInfo.textContent = "The Lips row shows this face. The transcript keeps the words from the sound.";
+    else if (ids.length && selection && selection.lipsRead) lipsInfo.textContent = "The Lips row shows this face. Change the face or the patch to read again.";
+    else lipsInfo.textContent = "";
+    byId("saveBtn").disabled = !(state && state.open && !busy && page.words.combined.length);
+    byId("findBtn").disabled = !(state && state.open);
+    const notes = byId("notes"); notes.textContent = "";
+    // Each assessment note is one line in the side panel.
+    for (const note of (state && state.notes) || []) { const item = document.createElement("li"); item.textContent = note; notes.appendChild(item); }
+    byId("saved").textContent = state && state.saved && state.saved.length ? "Saved: " + state.saved.join(", ") : "";
+  }
+  renderKeyframes();
+}
+function renderKeyframes() {
+  const selection = page.selection, frame = currentFrame();
+  let here = false, total = 0, owner = -1;
+  // Count the corrections on the chosen faces, and see whether this frame has one.
+  if (selection && selection.ids.length) {
+    owner = frame < selection.n ? selection.owner[frame] : -1;
+    for (const id of selection.ids) total += (selection.keyframes[id] || []).length;
+    here = owner >= 0 && (selection.keyframes[owner] || []).includes(frame);
+  }
+  const busy = !!(page.state && page.state.busy);
+  byId("kfDel").disabled = !here || busy; byId("kfClear").disabled = !total || busy;
+  const manual = !!(selection && selection.ids.some(id => id >= 1000));
+  byId("kfClear").textContent = manual ? "Delete hand-placed face" : "Clear all";
+  byId("kfInfo").textContent = total ? `${total} correction${total > 1 ? "s" : ""} on this choice (◆ on the Face row).` : "";
+}
+async function pickFace(id, add) {
+  const current = page.selection ? page.selection.ids.slice() : [];
+  let ids;
+  // Shift-click adds or removes one face. A plain click selects only that face, or clears it.
+  if (add) ids = current.includes(id) ? current.filter(item => item !== id) : current.concat([id]);
+  else ids = current.length === 1 && current[0] === id ? [] : [id];
+  await postJson("/api/select", { ids });
+}
+byId("addBtn").onclick = () => { page.addMode = !page.addMode; page.focusMode = false; if (page.addMode) video.pause(); renderSide(); };
+byId("focusBtn").onclick = () => { page.focusMode = !page.focusMode; page.addMode = false; if (page.focusMode) video.pause(); renderSide(); };
+byId("lipsBtn").onclick = () => postJson("/api/lips");
+function showFind(found) {
+  const matches = (found && found.matches) || [];
+  const tagged = new Set();
+  for (const match of matches) for (const index of match.indexes || []) tagged.add(index);
+  (page.words.combined || []).forEach((word, index) => { word.tag = tagged.has(index); });
+  page.phraseShown = -2;
+  const queries = (found && found.queries) || [];
+  byId("findStatus").textContent = queries.length ? (matches.length ? matches.length + (matches.length === 1 ? " match tagged" : " matches tagged") : "No matches yet") : "";
+  byId("findResult").textContent = queries.length ? (matches.length ? matches.length + (matches.length === 1 ? " match." : " matches.") : "No matches in the Combined words yet.") : "";
+  const hits = byId("findHits"); hits.textContent = "";
+  for (const match of matches) {
+    const button = document.createElement("button");
+    button.textContent = formatTime(match.start) + "  " + match.text + "  " + match.confidence + "%";
+    button.onclick = () => { seek(match.start + 0.001); byId("findDlg").close(); };
+    hits.appendChild(button);
+  }
+  page.dirty = true;
+}
+byId("findBtn").onclick = () => {
+  const queries = (page.words.find && page.words.find.queries) || [];
+  if (queries.length && !byId("findIn").value.trim()) byId("findIn").value = queries.join("\n");
+  byId("findDlg").showModal();
+};
+byId("findClose").onclick = () => byId("findDlg").close();
+byId("findRun").onclick = async () => {
+  const queries = byId("findIn").value.split(/\n/).map(line => line.trim()).filter(Boolean);
+  const found = await postJson("/api/find", { queries });
+  if (!found) return;
+  page.words.find = found;
+  showFind(found);
+};
+byId("findClear").onclick = async () => {
+  const found = await postJson("/api/find", { queries: [] });
+  if (!found) return;
+  byId("findIn").value = "";
+  page.words.find = found;
+  showFind(found);
+};
+byId("saveBtn").onclick = async () => {
+  const response = await requestApi("/api/save", {}), payload = await response.json().catch(() => ({}));
+  // Existing files are replaced only after the person confirms.
+  if (response.status === 409 && payload.exists) {
+    if (!confirm("These files already exist and would be replaced:\n\n" + payload.exists.join("\n") + "\n\nReplace them?")) return;
+    await postJson("/api/save", { overwrite: true });
+  } else if (!response.ok) showFlash(payload.error || "Couldn't save.");
+  else pollState();
+};
+byId("kfDel").onclick = () => { const frame = currentFrame(), owner = page.selection && page.selection.owner[frame]; if (owner >= 0) postJson("/api/keyframe", { track: owner, frame: frame, pts: null }); };
+byId("kfClear").onclick = async () => { for (const id of (page.selection ? page.selection.ids.slice() : [])) if ((page.selection.keyframes[id] || []).length) await postJson("/api/clear_keyframes", { track: id }); };
+
+/* ------------------------------------------------------------------ video + overlay */
+function currentFrame() { return Math.floor((video.currentTime || 0) * FPS + 0.01); }
+function duration() { return (page.state && page.state.duration) || video.duration || 0; }
+function seek(seconds) {
+  // Seeking needs a loaded picture or sound.
+  if (!video.src) return;
+  seconds = clamp(seconds, 0, Math.max(0, duration() - 0.001));
+  video.currentTime = seconds;
+  const [viewStart, viewEnd] = page.view;
+  // Move the timeline when the playhead leaves the visible stretch.
+  if (seconds < viewStart || seconds > viewEnd) setView(seconds - (viewEnd - viewStart) * 0.3, seconds + (viewEnd - viewStart) * 0.7);   // keep the playhead in sight
+  page.dirty = true;
+}
+function stepFrame(direction) { video.pause(); seek((currentFrame() + direction + 0.5) / FPS); }
+function syncPlayButton() {
+  byId("playBtn").textContent = (!video.getAttribute("src") || video.paused) ? "▶" : "⏸";
+}
+function togglePlay() { if (!video.src) return; if (video.paused) video.play().catch(() => {}); else video.pause(); }
+byId("playBtn").onclick = togglePlay;
+byId("backBtn").onclick = () => stepFrame(-1);
+byId("fwdBtn").onclick = () => stepFrame(1);
+byId("rate").onchange = () => { video.playbackRate = +byId("rate").value; };
+byId("meshChk").onchange = () => { page.dirty = true; };
+video.addEventListener("play", () => {
+  syncPlayButton();
+  startAudioGraph();
+});
+video.addEventListener("pause", () => { syncPlayButton(); page.dirty = true; });
+video.addEventListener("ended", () => { syncPlayButton(); page.dirty = true; });
+video.addEventListener("loadedmetadata", () => { syncPlayButton(); layoutStage(); if (!page.viewSet) { page.view = [0, Math.min(duration() || 8, 8)]; page.viewSet = true; } page.dirty = true; });
+video.addEventListener("seeked", () => { page.dirty = true; });
+
+let overlayScale = 1;   // overlay CSS pixels per video pixel
+function layoutStage() {
+  const wrap = byId("stageWrap"), wrapWidth = wrap.clientWidth, wrapHeight = wrap.clientHeight;
+  const videoWidth = (page.faces && page.faces.width) || video.videoWidth, videoHeight = (page.faces && page.faces.height) || video.videoHeight;
+  // Hide the overlay until the picture size is known.
+  if (!videoWidth || !videoHeight) { overlay.style.display = "none"; return; }
+  overlayScale = Math.min(wrapWidth / videoWidth, wrapHeight / videoHeight);
+  const shownWidth = videoWidth * overlayScale, shownHeight = videoHeight * overlayScale, pixelRatio = window.devicePixelRatio || 1;
+  overlay.style.display = "block";
+  overlay.style.left = (wrapWidth - shownWidth) / 2 + "px"; overlay.style.top = (wrapHeight - shownHeight) / 2 + "px";
+  overlay.style.width = shownWidth + "px"; overlay.style.height = shownHeight + "px";
+  overlay.width = Math.round(shownWidth * pixelRatio); overlay.height = Math.round(shownHeight * pixelRatio);
+  overlayContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  placeFaceViews();
+  page.dirty = true;
+}
+const hit = { boxes: [], handles: null, quad: null };
+function drawOverlay(frame) {
+  const faces = page.faces, width = overlay.clientWidth, height = overlay.clientHeight;
+  overlayContext.clearRect(0, 0, width, height);
+  hit.boxes = []; hit.handles = null; hit.quad = null;
+  // The focus drag is drawn as a dashed box.
+  if (page.focusRect) {
+    const [left, top, right, bottom] = page.focusRect;
+    overlayContext.setLineDash([5, 4]); overlayContext.lineWidth = 1.5; overlayContext.strokeStyle = "#fff";
+    overlayContext.strokeRect(Math.min(left, right), Math.min(top, bottom), Math.abs(right - left), Math.abs(bottom - top)); overlayContext.setLineDash([]);
+  }
+  // Nothing else is drawn until the faces have loaded.
+  if (!faces) return;
+  const shown = new Set();
+  // Draw each chosen focus area once.
+  for (const face of faces.faces) {
+    if (!face.area || !(page.selection && page.selection.ids.includes(face.id)) || shown.has(face.area.join())) continue;
+    shown.add(face.area.join());
+    const [left, top, right, bottom] = face.area;
+    overlayContext.setLineDash([2, 4]); overlayContext.lineWidth = 1; overlayContext.strokeStyle = "rgba(255,255,255,.5)";
+    overlayContext.strokeRect(left * overlayScale, top * overlayScale, (right - left) * overlayScale, (bottom - top) * overlayScale); overlayContext.setLineDash([]);
+  }
+  const ids = page.selection ? page.selection.ids : [], showMesh = byId("meshChk").checked, pointScale = overlayScale / faces.mesh_scale;
+  // Draw the mesh and the lip outline for each face seen on this frame.
+  for (const face of faces.faces) {
+    const mesh = page.meshes[face.id];
+    // A face with no mesh, or a frame past the mesh, is skipped.
+    if (!mesh || frame >= mesh.index.length) continue;
+    const meshIndex = mesh.index[frame];
+    // A frame where this face was not seen has no outline.
+    if (meshIndex < 0) continue;
+    const pointOffset = meshIndex * mesh.pointCount * 2, points = mesh.points, isSelected = ids.includes(face.id);
+    let left = 1e9, top = 1e9, right = -1e9, bottom = -1e9;
+    // The face box is the extent of the mesh points on this frame.
+    for (let point = 0; point < mesh.pointCount; point++) {
+      const pointX = points[pointOffset + 2 * point] * pointScale, pointY = points[pointOffset + 2 * point + 1] * pointScale;
+      if (pointX < left) left = pointX; if (pointX > right) right = pointX; if (pointY < top) top = pointY; if (pointY > bottom) bottom = pointY;
+    }
+    hit.boxes.push({ id: face.id, left, top, right, bottom });
+    // The full mesh is drawn only when the mesh box is checked.
+    if (showMesh) {
+      overlayContext.beginPath();
+      const meshEdges = faces.mesh;
+      for (let edge = 0; edge < meshEdges.length; edge += 2) {
+        overlayContext.moveTo(points[pointOffset + 2 * meshEdges[edge]] * pointScale, points[pointOffset + 2 * meshEdges[edge] + 1] * pointScale);
+        overlayContext.lineTo(points[pointOffset + 2 * meshEdges[edge + 1]] * pointScale, points[pointOffset + 2 * meshEdges[edge + 1] + 1] * pointScale);
+      }
+      overlayContext.lineWidth = 0.6; overlayContext.strokeStyle = isSelected ? "rgba(53,183,121,.55)" : "rgba(255,255,255,.28)"; overlayContext.stroke();
+    }
+    overlayContext.beginPath();
+    const lipEdges = faces.lip;
+    // The lip outline is always drawn.
+    for (let edge = 0; edge < lipEdges.length; edge += 2) {
+      overlayContext.moveTo(points[pointOffset + 2 * lipEdges[edge]] * pointScale, points[pointOffset + 2 * lipEdges[edge] + 1] * pointScale);
+      overlayContext.lineTo(points[pointOffset + 2 * lipEdges[edge + 1]] * pointScale, points[pointOffset + 2 * lipEdges[edge + 1] + 1] * pointScale);
+    }
+    overlayContext.lineWidth = isSelected ? 2 : 1.3; overlayContext.strokeStyle = isSelected ? "#35b779" : "rgba(255,255,255,.75)"; overlayContext.stroke();
+    const label = faceName(face, faces.faces);
+    overlayContext.font = "600 12px -apple-system, system-ui, sans-serif";
+    const labelWidth = overlayContext.measureText(label).width + 10, labelTop = Math.max(0, top - 20);
+    overlayContext.fillStyle = isSelected ? "#35b779" : "rgba(0,0,0,.6)"; overlayContext.fillRect(left, labelTop, labelWidth, 17);
+    overlayContext.fillStyle = isSelected ? "#062016" : "#fff"; overlayContext.textBaseline = "middle"; overlayContext.fillText(label, left + 5, labelTop + 9);
+  }
+  const selection = page.selection;
+  // The chosen mouth patch is drawn when this frame has one.
+  if (selection && selection.ids.length && frame < selection.n) {
+    const quads = selection.quads, corners = selection.pts, cornerOffset = frame * 8;
+    // A missing quad is stored as NaN and is not drawn.
+    if (!Number.isNaN(quads[cornerOffset])) {
+      overlayContext.beginPath();
+      for (let corner = 0; corner < 4; corner++) { const cornerX = quads[cornerOffset + 2 * corner] * overlayScale, cornerY = quads[cornerOffset + 2 * corner + 1] * overlayScale; corner ? overlayContext.lineTo(cornerX, cornerY) : overlayContext.moveTo(cornerX, cornerY); }
+      overlayContext.closePath();
+      overlayContext.setLineDash([6, 4]); overlayContext.lineWidth = 1.6; overlayContext.strokeStyle = "#ffd43b"; overlayContext.stroke(); overlayContext.setLineDash([]);
+      hit.quad = [0, 1, 2, 3].map(corner => [quads[cornerOffset + 2 * corner] * overlayScale, quads[cornerOffset + 2 * corner + 1] * overlayScale]);
+    }
+    // The four corner handles are drawn when the mouth points exist.
+    if (!Number.isNaN(corners[cornerOffset])) {
+      const canDrag = selection.owner[frame] >= 0;
+      hit.handles = canDrag ? [] : null;
+      for (let corner = 0; corner < 4; corner++) {
+        const cornerX = corners[cornerOffset + 2 * corner] * overlayScale, cornerY = corners[cornerOffset + 2 * corner + 1] * overlayScale;
+        overlayContext.beginPath(); overlayContext.arc(cornerX, cornerY, corner === 3 ? 6 : 5, 0, 6.3);
+        overlayContext.fillStyle = canDrag ? (corner === 3 ? "#ffd43b" : "#fff") : "rgba(255,255,255,.4)"; overlayContext.fill();
+        overlayContext.lineWidth = 1.5; overlayContext.strokeStyle = "#000"; overlayContext.stroke();
+        if (canDrag) hit.handles.push([cornerX, cornerY]);
+      }
+    }
+  }
+}
+function pointInPolygon(pointX, pointY, polygon) {
+  let inside = false;
+  // Each edge that crosses the horizontal line through the point flips the inside flag.
+  for (let index = 0, previous = polygon.length - 1; index < polygon.length; previous = index++)
+    if ((polygon[index][1] > pointY) !== (polygon[previous][1] > pointY) && pointX < (polygon[previous][0] - polygon[index][0]) * (pointY - polygon[index][1]) / (polygon[previous][1] - polygon[index][1]) + polygon[index][0]) inside = !inside;
+  return inside;
+}
+overlay.addEventListener("pointerdown", event => {
+  // Only the main button starts a drag or a face pick.
+  if (event.button !== 0) return;
+  const bounds = overlay.getBoundingClientRect(), pointX = event.clientX - bounds.left, pointY = event.clientY - bounds.top, frame = currentFrame();
+  // Focus mode starts a box drag.
+  if (page.focusMode) {
+    video.pause();
+    page.drag = { focus: true, startX: pointX, startY: pointY };
+    page.focusRect = [pointX, pointY, pointX, pointY];
+    overlay.setPointerCapture(event.pointerId); event.preventDefault(); page.dirty = true;
+    return;
+  }
+  // Add mode places a mouth at the click.
+  if (page.addMode) {
+    page.addMode = false; video.pause();
+    postJson("/api/manual", { frame: frame, x: pointX / overlayScale, y: pointY / overlayScale });
+    return;
+  }
+  const busy = page.state && page.state.busy;
+  // A corner handle, or the inside of the mouth patch, starts a correction drag.
+  if (hit.handles && !busy) {
+    let which = -1, best = 12;
+    hit.handles.forEach((handle, corner) => { const distance = Math.hypot(handle[0] - pointX, handle[1] - pointY); if (distance < best) { best = distance; which = corner; } });
+    // A click inside the patch, away from a corner, moves the whole patch.
+    if (which < 0 && hit.quad && pointInPolygon(pointX, pointY, hit.quad)) which = 4;   // 4 = move everything
+    if (which >= 0) {
+      video.pause();
+      page.drag = { which, frame, pointX, pointY, moved: false, track: page.selection.owner[frame] };
+      overlay.setPointerCapture(event.pointerId);
+      event.preventDefault();
+      return;
+    }
+  }
+  const chosen = hit.boxes.filter(box => pointX >= box.left && pointX <= box.right && pointY >= box.top && pointY <= box.bottom)
+    .sort((first, second) => (first.right - first.left) - (second.right - second.left))[0];
+  // A click on a face selects it. A click elsewhere toggles play.
+  if (chosen) pickFace(chosen.id, event.shiftKey); else togglePlay();
+});
+overlay.addEventListener("pointermove", event => {
+  const drag = page.drag;
+  // Nothing moves unless a drag is in progress.
+  if (!drag) return;
+  const bounds = overlay.getBoundingClientRect(), pointX = event.clientX - bounds.left, pointY = event.clientY - bounds.top;
+  // A focus drag updates the box.
+  if (drag.focus) {
+    page.focusRect = [drag.startX, drag.startY, clamp(pointX, 0, overlay.clientWidth), clamp(pointY, 0, overlay.clientHeight)];
+    page.dirty = true;
+    return;
+  }
+  const deltaX = (pointX - drag.pointX) / overlayScale, deltaY = (pointY - drag.pointY) / overlayScale;
+  // A move of zero pixels leaves the patch where it is.
+  if (!deltaX && !deltaY) return;
+  drag.pointX = pointX; drag.pointY = pointY; drag.moved = true;
+  const corners = page.selection.pts, quads = page.selection.quads, cornerOffset = drag.frame * 8;
+  // Moving the whole patch shifts every corner. Moving one corner shifts that corner, and the fourth corner also moves the patch outline.
+  if (drag.which === 4) for (let corner = 0; corner < 4; corner++) { corners[cornerOffset + 2 * corner] += deltaX; corners[cornerOffset + 2 * corner + 1] += deltaY; quads[cornerOffset + 2 * corner] += deltaX; quads[cornerOffset + 2 * corner + 1] += deltaY; }
+  else { corners[cornerOffset + 2 * drag.which] += deltaX; corners[cornerOffset + 2 * drag.which + 1] += deltaY;
+         if (drag.which === 3) for (let corner = 0; corner < 4; corner++) { quads[cornerOffset + 2 * corner] += deltaX; quads[cornerOffset + 2 * corner + 1] += deltaY; } }
+  page.dirty = true;
+});
+overlay.addEventListener("pointerup", event => {
+  const drag = page.drag;
+  // A release with no drag does nothing.
+  if (!drag) return;
+  page.drag = null;
+  // Finishing a focus drag sends the box, unless the box is too small.
+  if (drag.focus) {
+    const [left, top, right, bottom] = page.focusRect;
+    page.focusMode = false; page.focusRect = null; page.dirty = true; renderSide();
+    if (Math.abs(right - left) < 8 || Math.abs(bottom - top) < 8) { showFlash("Drag a box around the head and shoulders."); return; }
+    postJson("/api/focus", { x0: left / overlayScale, y0: top / overlayScale, x1: right / overlayScale, y1: bottom / overlayScale });
+    return;
+  }
+  // A click that did not move the patch is not a correction.
+  if (!drag.moved) return;
+  const corners = page.selection.pts, cornerOffset = drag.frame * 8, points = [];
+  for (let corner = 0; corner < 4; corner++) points.push([corners[cornerOffset + 2 * corner], corners[cornerOffset + 2 * corner + 1]]);
+  postJson("/api/keyframe", { track: drag.track, frame: drag.frame, pts: points });
+});
+overlay.addEventListener("pointercancel", () => { if (page.drag) { const focusDrag = page.drag.focus; page.drag = null; page.focusRect = null; page.dirty = true; if (!focusDrag) loadSelection(); } });
+
+const facePreviewNodes = new Map();
+function facePreviewSide(id, centreX, frameWidth) {
+  // A face near the middle used to flip the enlarged view from one corner to the other
+  // whenever the tracked centre crossed the halfway line. Keep the corner until the
+  // face is clearly on the other side.
+  const middle = frameWidth / 2, slack = frameWidth * 0.08, previous = facePreviewSides.get(id);
+  let side = previous;
+  // Stay on the left until the centre is clearly past the middle.
+  if (previous === "L") side = centreX > middle + slack ? "R" : "L";
+  else if (previous === "R") side = centreX < middle - slack ? "L" : "R";
+  else side = centreX < middle ? "L" : "R";
+  facePreviewSides.set(id, side);
+  return side;
+}
+function placeFaceViews() {
+  const wrap = byId("stageWrap"), left = parseFloat(overlay.style.left) || 0, top = parseFloat(overlay.style.top) || 0;
+  const shownWidth = overlay.clientWidth, shownHeight = overlay.clientHeight;
+  byId("faceViewsL").style.left = (left + 10) + "px";
+  byId("faceViewsL").style.top = (top + 10) + "px";
+  byId("faceViewsR").style.right = (wrap.clientWidth - left - shownWidth + 10) + "px";
+  byId("faceViewsR").style.top = (top + 10) + "px";
+  byId("cropBox").style.left = (left + 10) + "px";
+  byId("cropBox").style.bottom = (wrap.clientHeight - top - shownHeight + 10) + "px";
+}
+function faceViewNode(id) {
+  let figure = facePreviewNodes.get(id);
+  // Reuse the figure already made for this face.
+  if (figure) return figure;
+  figure = document.createElement("figure");
+  figure.className = "faceView";
+  const canvas = document.createElement("canvas"), caption = document.createElement("figcaption");
+  figure.append(canvas, caption);
+  facePreviewNodes.set(id, figure);
+  return figure;
+}
+function meshBox(id, frame) {
+  const faces = page.faces, mesh = page.meshes[id];
+  // A face with no mesh on this frame has no box.
+  if (!mesh || !faces || frame < 0 || frame >= mesh.index.length || mesh.index[frame] < 0) return null;
+  const pointOffset = mesh.index[frame] * mesh.pointCount * 2, pointScale = 1 / faces.mesh_scale, points = mesh.points;
+  let left = 1e9, top = 1e9, right = -1e9, bottom = -1e9;
+  // The box is the extent of the mesh points.
+  for (let point = 0; point < mesh.pointCount; point++) {
+    const pointX = points[pointOffset + 2 * point] * pointScale, pointY = points[pointOffset + 2 * point + 1] * pointScale;
+    if (pointX < left) left = pointX; if (pointX > right) right = pointX; if (pointY < top) top = pointY; if (pointY > bottom) bottom = pointY;
+  }
+  const pad = 0.32 * Math.max(right - left, bottom - top);
+  return [left - pad, top - pad * 1.2, right + pad, bottom + pad * 0.7];
+}
+function faceBoxAt(id, frame) {
+  const exact = meshBox(id, frame);
+  // Use the mesh on this frame when it exists.
+  if (exact) return exact;
+  const mesh = page.meshes[id], face = page.faces && page.faces.faces.find(item => item.id === id);
+  // Between two seen frames, blend the nearest boxes on either side.
+  if (mesh && face && frame >= face.first && frame <= face.last) {
+    let earlier = frame - 1, later = frame + 1;
+    // Walk back to the last frame where this face was seen.
+    while (earlier >= face.first && mesh.index[earlier] < 0) earlier--;
+    // Walk forward to the next frame where this face was seen.
+    while (later <= face.last && later < mesh.index.length && mesh.index[later] < 0) later++;
+    const leftBox = earlier >= face.first ? meshBox(id, earlier) : null;
+    const rightBox = later <= face.last && later < mesh.index.length ? meshBox(id, later) : null;
+    // Blend the two boxes when both sides exist.
+    if (leftBox && rightBox) {
+      const blend = (frame - earlier) / (later - earlier);
+      return leftBox.map((value, edge) => value + (rightBox[edge] - value) * blend);
+    }
+    if (leftBox) return leftBox;
+    if (rightBox) return rightBox;
+  }
+  // A hand-drawn focus area covers the frames where the face was listed.
+  if (face && face.area && frame >= face.first && frame <= face.last) return face.area.slice();
+  const selection = page.selection;
+  // Fall back to the chosen mouth patch when this face owns the frame.
+  if (!selection || frame >= selection.n || selection.owner[frame] !== id) return null;
+  const cornerOffset = frame * 8, corners = selection.pts;
+  // A missing mouth patch cannot make a box.
+  if (Number.isNaN(corners[cornerOffset])) return null;
+  let left = 1e9, top = 1e9, right = -1e9, bottom = -1e9;
+  for (let corner = 0; corner < 4; corner++) {
+    const cornerX = corners[cornerOffset + 2 * corner], cornerY = corners[cornerOffset + 2 * corner + 1];
+    if (cornerX < left) left = cornerX; if (cornerX > right) right = cornerX; if (cornerY < top) top = cornerY; if (cornerY > bottom) bottom = cornerY;
+  }
+  const span = Math.max(right - left, bottom - top, 24);
+  return [left - span * 0.7, top - span * 1.3, right + span * 0.7, bottom + span * 0.9];
+}
+function previewSide() {
+  const height = overlay.clientHeight || 280;
+  return clamp(Math.round(height * 0.42), 108, 188);
+}
+function drawFaceView(figure, box) {
+  const canvas = figure.querySelector("canvas"), side = previewSide(), pixelRatio = window.devicePixelRatio || 1;
+  const pixels = Math.round(side * pixelRatio);
+  // Resize the canvas only when the preview size changed.
+  if (canvas.width !== pixels) { canvas.width = pixels; canvas.height = pixels; canvas.style.width = side + "px"; canvas.style.height = side + "px"; }
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#000"; context.fillRect(0, 0, pixels, pixels);
+  // Wait until the picture can be drawn.
+  if (video.readyState < 2 || !video.videoWidth) return;
+  const frameWidth = (page.faces && page.faces.width) || video.videoWidth, frameHeight = (page.faces && page.faces.height) || video.videoHeight;
+  const scaleX = video.videoWidth / frameWidth, scaleY = video.videoHeight / frameHeight;
+  let left = box[0] * scaleX, top = box[1] * scaleY, right = box[2] * scaleX, bottom = box[3] * scaleY;
+  const centreX = (left + right) / 2, centreY = (top + bottom) / 2;
+  let span = Math.max(right - left, bottom - top, 8);
+  span = Math.min(span, video.videoWidth, video.videoHeight);
+  left = clamp(centreX - span / 2, 0, video.videoWidth - span);
+  top = clamp(centreY - span / 2, 0, video.videoHeight - span);
+  context.imageSmoothingEnabled = true;
+  context.drawImage(video, left, top, span, span, 0, 0, pixels, pixels);
+}
+function updateFaceViews(frame) {
+  const leftHost = byId("faceViewsL"), rightHost = byId("faceViewsR");
+  const ids = page.selection && page.faces ? page.selection.ids : [];
+  const frameWidth = (page.faces && page.faces.width) || video.videoWidth;
+  // Clear both corners when no face is chosen.
+  if (!ids.length || !frameWidth) {
+    leftHost.textContent = ""; rightHost.textContent = "";
+    return;
+  }
+  const left = [], right = [], seen = new Set();
+  // Put each chosen face on the side nearest its centre.
+  for (const id of ids) {
+    const box = faceBoxAt(id, frame);
+    // A face that is not on screen is skipped.
+    if (!box) continue;
+    const centreX = (box[0] + box[2]) / 2;
+    (facePreviewSide(id, centreX, frameWidth) === "L" ? left : right).push({ id, box });
+    seen.add(id);
+  }
+  const place = (host, items) => {
+    const keep = new Set(items.map(item => item.id));
+    // Remove a preview that is no longer on this side.
+    [...host.children].forEach(child => { if (!keep.has(+child.dataset.id)) child.remove(); });
+    items.forEach((item, index) => {
+      const figure = faceViewNode(item.id);
+      figure.dataset.id = item.id;
+      const face = page.faces.faces.find(entry => entry.id === item.id);
+      figure.querySelector("figcaption").textContent = face ? faceName(face, page.faces.faces) : "Face";
+      // Keep the previews in the same order as the chosen faces.
+      if (host.children[index] !== figure) host.insertBefore(figure, host.children[index] || null);
+      drawFaceView(figure, item.box);
+    });
+  };
+  place(leftHost, left);
+  place(rightHost, right);
+  // Drop a stored figure that is no longer shown.
+  for (const [id, figure] of facePreviewNodes) if (!seen.has(id) && figure.parentNode) figure.remove();
+}
+
+let cropTimer = 0;
+function updateCrop(frame) {
+  const selection = page.selection, image = byId("crop"), hint = byId("cropHint");
+  const key = selection && selection.ids.length ? `${frame}|${page.revisions.sel}` : "";
+  // The crop is fetched again only when the frame or the selection changed.
+  if (key === page.cropFor) return;
+  page.cropFor = key;
+  clearTimeout(cropTimer);
+  byId("cropBox").style.display = key ? "block" : "none";
+  // Hide the crop when no face is chosen.
+  if (!key) { image.removeAttribute("src"); return; }
+  // A frame with no mouth patch shows a short reason.
+  if (frame >= selection.n || Number.isNaN(selection.quads[frame * 8])) {
+    image.removeAttribute("src");
+    const showing = selection.ids.some(id => faceBoxAt(id, frame));
+    hint.textContent = showing ? "The mouth patch isn't available at this moment." : "The chosen face isn't on screen at this moment.";
+    return;
+  }
+  cropTimer = setTimeout(() => {
+    image.src = `/api/crop.png?frame=${frame}&k=${encodeURIComponent(PAGE_KEY)}&r=${page.revisions.sel}`;
+    hint.textContent = "What the lip reader sees";
+  }, video.paused ? 60 : 400);
+}
+byId("crop").addEventListener("error", () => { byId("crop").removeAttribute("src"); });
+
+/* ------------------------------------------------------------------ caption line */
+function renderCaption(seconds) {
+  const phrases = page.phrases;
+  let phraseIndex = -1;
+  // The caption is the last phrase that has started.
+  for (let index = 0; index < phrases.length; index++) { if (phrases[index][0].s - 0.3 <= seconds) phraseIndex = index; else break; }
+  // After a long silence, show the next phrase.
+  if (phraseIndex >= 0 && phraseIndex + 1 < phrases.length && seconds > phrases[phraseIndex][phrases[phraseIndex].length - 1].e + 2.5) phraseIndex++;   // long silence: show what comes next
+  // Before the first phrase starts, show that phrase.
+  if (phraseIndex < 0 && phrases.length) phraseIndex = 0;
+  let wordIndex = -1;
+  // Mark the word whose time covers the playhead.
+  if (phraseIndex >= 0) phrases[phraseIndex].forEach((word, index) => { if (seconds >= word.s && seconds < word.e) wordIndex = index; });
+  const box = byId("caption");
+  const why = phraseIndex < 0 && page.state && page.state.open && !phrases.length ? captionEmpty() : "";
+  // Rebuild the caption when the phrase or the empty reason changed.
+  if (phraseIndex !== page.phraseShown || why !== page.whyShown) {
+    page.whyShown = why;
+    page.phraseShown = phraseIndex; page.wordShown = -2; box.textContent = "";
+    // With no phrase, show why the caption is empty.
+    if (phraseIndex < 0) {
+      const empty = document.createElement("span"); empty.className = "none";
+      empty.textContent = phrases.length ? "" : (page.state && page.state.open ? captionEmpty() : "Words appear here as the file plays.");
+      box.appendChild(empty);
+    } else for (const word of phrases[phraseIndex]) {
+      const chip = document.createElement("div"), text = document.createElement("span"), confidence = document.createElement("small");
+      chip.className = "w"; text.textContent = word.w; confidence.textContent = Math.round(word.c) + "%";
+      confidence.style.color = confidenceColor(word.c); text.style.borderBottom = `2px solid ${SRC[word.src] || "#888"}`;
+      if (word.tag) chip.classList.add("tagged");
+      chip.title = wordTip(word); chip.onclick = () => seek(word.s + 0.001);
+      chip.append(text, confidence); box.appendChild(chip);
+    }
+  }
+  // Highlight the word under the playhead.
+  if (phraseIndex >= 0 && wordIndex !== page.wordShown) {
+    page.wordShown = wordIndex;
+    [...box.children].forEach((child, index) => child.classList.toggle("now", index === wordIndex));
+  }
+  const english = byId("english");
+  const lines = (page.words && page.words.english) || [];
+  let line = "";
+  // The English line follows the phrase that is on screen.
+  if (phraseIndex >= 0 && lines.length) {
+    const start = phrases[phraseIndex][0].s;
+    const match = lines.find(item => Math.abs(item.s - start) < 0.05) || lines.find(item => seconds >= item.s - 0.3 && seconds <= item.e + 0.3);
+    if (match) line = match.text;
+  }
+  // Update the English line only when the text changed.
+  if (line !== page.englishShown) {
+    page.englishShown = line;
+    english.hidden = !line;
+    english.textContent = line;
+  }
+}
+function captionEmpty() {
+  const state = page.state;
+  // A job that is still running says so.
+  if (state.busy) return "Working on the words…";
+  // A file with no sound explains how to read the lips.
+  if (state.rev.media > 0 && !state.has_audio) {
+    if (page.faces && !page.faces.faces.length) return "This file has no sound and no face was found, so there is nothing to read. If you can see a face, use + Add a face by hand.";
+    if (page.selection && page.selection.ids.length && !page.selection.lipsRead) return "This file has no sound. Press Read lips to get words from the chosen face.";
+    if (!page.selection || !page.selection.ids.length) return "This file has no sound. Click a face, then press Read lips.";
+    return "No words could be read from these lips.";
+  }
+  if (state.sections && state.sections.sound === false) return "Sound transcription is off for this assessment.";
+  return "No words were recognised.";
+}
+function wordTip(word) {
+  const source = { audio: "from sound", lips: lipSourceLabel(), both: "sound and lips agree" }[word.src] || word.src;
+  let text = `${word.w} — ${word.c}% likely right, ${source}`;
+  // A word heard both ways also shows the sound and lip confidences.
+  if (word.ca != null) text += ` (sound ${word.ca}%, ${lipWord()} ${word.cl}%)`;
+  if (word.tag) text += " · tagged";
+  return text + ` · ${formatTime(word.s)}–${formatTime(word.e)}`;
+}
+
+/* ------------------------------------------------------------------ timeline: words above the spectrogram */
+let timelineHeight = 0, timelineWidth = 0;
+const laneTop = {};
+function layoutTimeline() {
+  let top = 0;
+  // Stack each lane under the one above it, with a small gap after the ruler.
+  for (const lane of ["ruler", "comb", "snd", "lip", "qual", "spec", "pres"]) { laneTop[lane] = top; top += LANES[lane] + (lane === "ruler" ? 0 : 4); }
+  timelineHeight = top + 2; timelineWidth = byId("tlWrap").clientWidth;
+  const pixelRatio = window.devicePixelRatio || 1;
+  timeline.style.height = timelineHeight + "px"; timeline.width = Math.round(timelineWidth * pixelRatio); timeline.height = Math.round(timelineHeight * pixelRatio);
+  timelineContext.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  page.dirty = true;
+}
+const timeToX = seconds => GUTTER + (seconds - page.view[0]) / (page.view[1] - page.view[0]) * (timelineWidth - GUTTER);
+const xToTime = pixelX => page.view[0] + (pixelX - GUTTER) / (timelineWidth - GUTTER) * (page.view[1] - page.view[0]);
+function setView(start, end) {
+  const length = Math.max(duration(), 0.5);
+  let span = clamp(end - start, 0.5, length);
+  start = clamp(start, 0, length - span);
+  page.view = [start, start + span]; page.dirty = true;
+}
+function zoom(factor, at) {
+  const [start, end] = page.view; at = at == null ? clamp(video.currentTime, start, end) : at;
+  setView(at - (at - start) * factor, at + (end - at) * factor);
+}
+byId("zoomIn").onclick = () => zoom(0.6); byId("zoomOut").onclick = () => zoom(1 / 0.6);
+byId("zoomFit").onclick = () => setView(0, duration());
+
+function drawLane(context, words, top, height, label, emptyMsg, showSource, seconds) {
+  context.fillStyle = "#12182a"; context.fillRect(GUTTER, top, timelineWidth - GUTTER, height);
+  context.fillStyle = "#93a4b8"; context.font = "11px -apple-system, system-ui, sans-serif"; context.textBaseline = "middle"; context.textAlign = "right";
+  context.fillText(label, GUTTER - 8, top + height / 2);
+  context.textAlign = "left";
+  // An empty lane shows its reason.
+  if (!words.length) {
+    if (emptyMsg) { context.fillStyle = "#73849a"; context.fillText(emptyMsg, GUTTER + 10, top + height / 2); }
+    return;
+  }
+  const [viewStart, viewEnd] = page.view;
+  // Draw each word that overlaps the visible stretch.
+  for (const word of words) {
+    if (word.e < viewStart || word.s > viewEnd) continue;
+    const left = Math.max(GUTTER, timeToX(word.s)), right = Math.max(left + 3, timeToX(word.e) - 1), barWidth = right - left, playing = seconds >= word.s && seconds < word.e;
+    context.fillStyle = confidenceColor(word.c, playing ? 0.5 : 0.24); context.fillRect(left, top + 1, barWidth, height - 2);
+    context.fillStyle = showSource ? (SRC[word.src] || "#888") : confidenceColor(word.c, 0.9); context.fillRect(left, top + 1, barWidth, showSource ? 3 : 2);
+    // The word under the playhead gets a white outline.
+    if (playing) { context.strokeStyle = "#fff"; context.lineWidth = 1; context.strokeRect(left + 0.5, top + 1.5, barWidth - 1, height - 3); }
+    // A tagged Combined word keeps a gold mark under the confidence colour.
+    if (word.tag) { context.fillStyle = "#f5c14a"; context.fillRect(left, top + height - 3, barWidth, 2); }
+    // A bar too narrow for the word is left as a colour block.
+    if (barWidth < 14) continue;
+    context.save(); context.beginPath(); context.rect(left, top, barWidth, height); context.clip();
+    context.fillStyle = "#f1f3f5"; context.font = "12.5px -apple-system, system-ui, sans-serif";
+    context.fillText(word.w, left + 4, top + height * 0.40);
+    context.fillStyle = confidenceColor(word.c); context.font = "10.5px -apple-system, system-ui, sans-serif";
+    context.fillText(Math.round(word.c) + "%", left + 4, top + height * 0.76);
+    context.restore();
+  }
+}
+function drawTimeline(seconds) {
+  const context = timelineContext, [viewStart, viewEnd] = page.view, state = page.state;
+  context.clearRect(0, 0, timelineWidth, timelineHeight);
+  // ruler
+  const pixelsPerSecond = (timelineWidth - GUTTER) / (viewEnd - viewStart);
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 30, 60, 120, 300, 600, 1800].find(candidate => candidate * pixelsPerSecond >= 70) || 3600;
+  context.font = "10.5px -apple-system, system-ui, sans-serif"; context.textBaseline = "middle"; context.textAlign = "left";
+  // Tick marks sit on the chosen step.
+  for (let tick = Math.ceil(viewStart / step) * step; tick <= viewEnd + 1e-9; tick += step) {
+    const tickX = timeToX(tick);
+    context.fillStyle = "#3d4d6a"; context.fillRect(tickX, 14, 1, 8);
+    context.fillStyle = "#93a4b8"; context.fillText(formatTime(tick, step < 1 ? 1 : 0), tickX + 4, 9);
+  }
+  const words = page.words, open = state && state.open;
+  let lipMsg = "";
+  // The lip lane says why it is empty.
+  if (open) {
+    if (!state.has_video && state.rev.media > 0) lipMsg = "no picture in this file";
+    else if (state.sections && state.sections.faces === false) lipMsg = "face finding is off";
+    else if (!state.faces_done && !state.faces_ready) lipMsg = "waiting for faces…";
+    else if (page.faces && !page.faces.faces.length) lipMsg = "no face found in the picture";
+    else if (!page.selection || !page.selection.ids.length) lipMsg = "pick a face, then press Read lips";
+    else if (!words.lips_read) lipMsg = state.busy ? "reading…" : "not read yet for this choice — press Read lips";
+    else lipMsg = "no words read from these lips";
+  }
+  const soundMsg = open ? (state.sections && state.sections.sound === false ? "sound transcription is off" : (state.rev.words ? (state.has_audio ? "no words heard" : "no sound in this file") : "listening…")) : "";
+  drawLane(context, words.combined, laneTop.comb, LANES.comb, "Combined", open && state.rev.words && !state.busy ? "no words" : "", true, seconds);
+  drawLane(context, words.audio, laneTop.snd, LANES.snd, "Sound", soundMsg, false, seconds);
+  drawLane(context, words.lips, laneTop.lip, LANES.lip, lipLane(), lipMsg, false, seconds);
+  // sound quality strip
+  context.fillStyle = "#93a4b8"; context.font = "10.5px -apple-system, system-ui, sans-serif"; context.textAlign = "right";
+  context.fillText("Quality", GUTTER - 8, laneTop.qual + LANES.qual / 2);
+  const qualityColor = { audio_good: "#2f9e6e", audio_poor: "#e8a33d", no_speech: "#3d4d6a", no_audio: "#1c2740" };
+  // Each sound region is a coloured bar.
+  for (const region of words.regions) {
+    if (region.end < viewStart || region.start > viewEnd) continue;
+    const left = Math.max(GUTTER, timeToX(region.start)), right = Math.min(timelineWidth, timeToX(region.end));
+    context.fillStyle = qualityColor[region.label] || "#444"; context.fillRect(left, laneTop.qual, Math.max(1, right - left - 1), LANES.qual);
+  }
+  // A stretch where sound and lips disagree is outlined.
+  for (const mismatch of words.mismatches) {
+    const left = Math.max(GUTTER, timeToX(mismatch.start)), right = Math.min(timelineWidth, timeToX(mismatch.end));
+    if (right > left) { context.strokeStyle = "#ff6b6b"; context.lineWidth = 2; context.strokeRect(left + 1, laneTop.qual + 1, right - left - 2, LANES.qual - 2); }
+  }
+  // spectrogram
+  const specTop = laneTop.spec, specHeight = LANES.spec;
+  context.fillStyle = "#000004"; context.fillRect(GUTTER, specTop, timelineWidth - GUTTER, specHeight);
+  const spectrogram = page.spec;
+  // Draw the loaded spectrogram tiles that cover the visible stretch.
+  if (spectrogram) {
+    context.save(); context.beginPath(); context.rect(GUTTER, specTop, timelineWidth - GUTTER, specHeight); context.clip();
+    context.imageSmoothingEnabled = true;
+    const firstColumn = Math.max(0, Math.floor(viewStart / spectrogram.secondsPerColumn)), lastColumn = Math.min(spectrogram.cols, Math.ceil(viewEnd / spectrogram.secondsPerColumn));
+    for (let tileIndex = Math.floor(firstColumn / spectrogram.tileWidth); tileIndex * spectrogram.tileWidth < lastColumn; tileIndex++) {
+      const tile = spectrogram.tiles[tileIndex]; if (!tile) break;
+      const columnStart = Math.max(firstColumn, tileIndex * spectrogram.tileWidth), columnEnd = Math.min(lastColumn, tileIndex * spectrogram.tileWidth + tile.width);
+      // A tile with no visible columns is skipped.
+      if (columnEnd <= columnStart) continue;
+      const drawLeft = timeToX(columnStart * spectrogram.secondsPerColumn), drawRight = timeToX(columnEnd * spectrogram.secondsPerColumn);
+      context.drawImage(tile, columnStart - tileIndex * spectrogram.tileWidth, 0, columnEnd - columnStart, spectrogram.bins, drawLeft, specTop, drawRight - drawLeft + 0.5, specHeight);
+    }
+    context.restore();
+    context.textAlign = "right"; context.fillStyle = "#93a4b8";
+    // Frequency labels sit on the right of the gutter.
+    for (const kilohertz of [0, 2, 4, 6, 8]) {
+      const labelY = specTop + specHeight - kilohertz / 8 * specHeight;
+      context.fillText(kilohertz ? kilohertz + " kHz" : "0", GUTTER - 8, clamp(labelY, specTop + 6, specTop + specHeight - 6));
+      context.fillStyle = "#3d4d6a"; context.fillRect(GUTTER - 4, clamp(labelY, specTop, specTop + specHeight - 1), 4, 1); context.fillStyle = "#93a4b8";
+    }
+  } else if (open) {
+    context.textAlign = "left"; context.fillStyle = "#73849a"; context.font = "11px -apple-system, system-ui, sans-serif";
+    context.fillText(state.rev.media > 0 && !state.has_audio ? "no sound in this file" : "spectrogram appears once the sound is loaded", GUTTER + 10, specTop + specHeight / 2);
+  }
+  // chosen face: when it is on screen, and where corrections sit
+  context.textAlign = "right"; context.fillStyle = "#93a4b8"; context.font = "10.5px -apple-system, system-ui, sans-serif";
+  context.fillText("Face", GUTTER - 8, laneTop.pres + LANES.pres / 2);
+  context.fillStyle = "#12182a"; context.fillRect(GUTTER, laneTop.pres, timelineWidth - GUTTER, LANES.pres);
+  const selection = page.selection;
+  // The face lane shows when the chosen face is on screen, and each correction.
+  if (selection && selection.ids.length) {
+    context.fillStyle = "rgba(53,183,121,.55)";
+    for (const [firstFrame, lastFrame] of selection.segments) {
+      const left = Math.max(GUTTER, timeToX(firstFrame / FPS)), right = Math.min(timelineWidth, timeToX(lastFrame / FPS));
+      if (right > left) context.fillRect(left, laneTop.pres + 4, right - left, LANES.pres - 8);
+    }
+    context.fillStyle = "#ffd43b";
+    for (const id of selection.ids) for (const keyframe of selection.keyframes[id] || []) {
+      const markX = timeToX((keyframe + 0.5) / FPS), markY = laneTop.pres + LANES.pres / 2;
+      // A correction outside the visible stretch is skipped.
+      if (markX < GUTTER || markX > timelineWidth) continue;
+      context.beginPath(); context.moveTo(markX, markY - 6); context.lineTo(markX + 5, markY); context.lineTo(markX, markY + 6); context.lineTo(markX - 5, markY); context.closePath(); context.fill();
+    }
+  }
+  // playhead
+  if (seconds >= viewStart && seconds <= viewEnd) {
+    const playheadX = Math.round(timeToX(seconds)) + 0.5;
+    context.strokeStyle = "#fff"; context.lineWidth = 1; context.beginPath(); context.moveTo(playheadX, 0); context.lineTo(playheadX, timelineHeight); context.stroke();
+    context.fillStyle = "#fff"; context.beginPath(); context.moveTo(playheadX - 5, 0); context.lineTo(playheadX + 5, 0); context.lineTo(playheadX, 7); context.closePath(); context.fill();
+  }
+  context.textAlign = "left";
+}
+function laneAt(pixelY) {
+  // The lane under the pointer decides which words a click can hit.
+  if (pixelY >= laneTop.comb && pixelY < laneTop.comb + LANES.comb) return "combined";
+  if (pixelY >= laneTop.snd && pixelY < laneTop.snd + LANES.snd) return "audio";
+  if (pixelY >= laneTop.lip && pixelY < laneTop.lip + LANES.lip) return "lips";
+  if (pixelY >= laneTop.qual - 2 && pixelY < laneTop.qual + LANES.qual + 2) return "qual";
+  return null;
+}
+function wordAt(pixelX, pixelY) {
+  const lane = laneAt(pixelY);
+  // The quality lane and the gutter hold no words.
+  if (!lane || lane === "qual" || pixelX < GUTTER) return null;
+  const seconds = xToTime(pixelX);
+  return page.words[lane].find(word => seconds >= word.s && seconds <= Math.max(word.e, word.s + 3 / ((timelineWidth - GUTTER) / (page.view[1] - page.view[0])))) || null;
+}
+let scrub = false;
+timeline.addEventListener("pointerdown", event => {
+  const bounds = timeline.getBoundingClientRect(), pixelX = event.clientX - bounds.left, pixelY = event.clientY - bounds.top;
+  // A click on the lane labels does nothing.
+  if (pixelX < GUTTER) return;
+  const word = wordAt(pixelX, pixelY);
+  // A click on a word seeks to that word.
+  if (word) { seek(word.s + 0.001); return; }
+  scrub = true; timeline.setPointerCapture(event.pointerId); seek(xToTime(pixelX));
+});
+timeline.addEventListener("pointermove", event => {
+  const bounds = timeline.getBoundingClientRect(), pixelX = event.clientX - bounds.left, pixelY = event.clientY - bounds.top, tip = byId("tip");
+  // While scrubbing, the playhead follows the pointer and the tip stays hidden.
+  if (scrub) { seek(xToTime(clamp(pixelX, GUTTER, timelineWidth))); tip.style.display = "none"; return; }
+  let html = "";
+  const word = wordAt(pixelX, pixelY);
+  // A word under the pointer shows its confidence and times.
+  if (word) {
+    const source = { audio: "from sound", lips: lipSourceLabel(), both: "sound and lips agree" }[word.src] || word.src;
+    html = `<b></b><br>${word.c}% likely right · ${source}` + (word.tag ? "<br>tagged" : "") + (word.ca != null ? `<br>sound ${word.ca}% · ${lipWord()} ${word.cl}%` : "") + `<br>${formatTime(word.s)} – ${formatTime(word.e)}`;
+  } else if (laneAt(pixelY) === "qual" && pixelX >= GUTTER) {
+    const seconds = xToTime(pixelX), region = page.words.regions.find(item => seconds >= item.start && seconds < item.end);
+    const names = { audio_good: "Sound is good", audio_poor: "Sound is poor (lips can help here)", no_speech: "No speech", no_audio: "No sound track" };
+    if (region) html = names[region.label] || region.label;
+    const mismatch = page.words.mismatches.find(item => seconds >= item.start && seconds < item.end);
+    if (mismatch) html += `<br>Sound and lips disagree here (${mismatch.agreement}% agreement)`;
+  }
+  // Hide the tip when the pointer is not over a word or a quality region.
+  if (!html) { tip.style.display = "none"; return; }
+  tip.innerHTML = html;
+  if (word) tip.querySelector("b").textContent = word.w;
+  tip.style.display = "block";
+  tip.style.left = Math.min(window.innerWidth - tip.offsetWidth - 8, event.clientX + 12) + "px";
+  tip.style.top = (event.clientY - tip.offsetHeight - 10) + "px";
+});
+timeline.addEventListener("pointerup", () => { scrub = false; });
+timeline.addEventListener("pointerleave", () => { byId("tip").style.display = "none"; });
+timeline.addEventListener("wheel", event => {
+  event.preventDefault();
+  const bounds = timeline.getBoundingClientRect(), pixelX = event.clientX - bounds.left, [viewStart, viewEnd] = page.view;
+  // A sideways wheel, or shift and the wheel, slides the view.
+  if (Math.abs(event.deltaX) > Math.abs(event.deltaY) || event.shiftKey) {
+    const shift = (event.shiftKey && !event.deltaX ? event.deltaY : event.deltaX) / (timelineWidth - GUTTER) * (viewEnd - viewStart);
+    setView(viewStart + shift, viewEnd + shift);
+  } else zoom(Math.exp(clamp(event.deltaY, -80, 80) * 0.004), xToTime(clamp(pixelX, GUTTER, timelineWidth)));
+}, { passive: false });
+
+/* ------------------------------------------------------------------ main loop */
+function frameLoop() {
+  const seconds = video.currentTime || 0;
+  // Follow the playhead when the follow box is checked and the file is playing.
+  if (!video.paused && byId("followChk").checked) {
+    const [viewStart, viewEnd] = page.view, span = viewEnd - viewStart;
+    if (seconds > viewEnd - span * 0.08 || seconds < viewStart) setView(seconds - span * 0.1, seconds - span * 0.1 + span);
+  }
+  // Redraw when the playhead moved or something asked for a fresh draw.
+  if (page.dirty || seconds !== page.lastTime) {
+    const frame = currentFrame();
+    drawOverlay(frame); drawTimeline(seconds); renderCaption(seconds);
+    byId("time").textContent = `${formatTime(seconds)} / ${formatTime(duration())}`;
+    // The correction list follows the frame.
+    if (frame !== page.lastFrame) { page.lastFrame = frame; renderKeyframes(); }
+    updateCrop(frame);
+    page.lastTime = seconds; page.dirty = false;
+  }
+  updateFaceViews(currentFrame());
+  drawVisualizer();
+  requestAnimationFrame(frameLoop);
+}
+
+/* Sound-only files have no picture. A rotating blue and orange landscape follows the sound. */
+const VIZ_COLS = 56, VIZ_ROWS = 26;
+let audioContext = null, analyser = null, frequencyBins = null, timeDomainBins = null, visualizerAngle = 0.55;
+let visualizerHistory = new Float32Array(VIZ_COLS * VIZ_ROWS), visualizerPushedAt = 0;
+function startAudioGraph() {
+  // The analyser is created once, and only when the browser has an audio context.
+  if (analyser || !(window.AudioContext || window.webkitAudioContext)) return;
+  try {
+    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+    const source = audioContext.createMediaElementSource(video);
+    analyser = audioContext.createAnalyser();
+    analyser.fftSize = 2048;
+    analyser.smoothingTimeConstant = 0.72;
+    source.connect(analyser);
+    analyser.connect(audioContext.destination);
+    frequencyBins = new Uint8Array(analyser.frequencyBinCount);
+    timeDomainBins = new Uint8Array(analyser.fftSize);
+  } catch (error) {
+    analyser = null;
+  }
+  // A context that starts suspended is resumed so the picture can follow the sound.
+  if (audioContext && audioContext.state === "suspended") audioContext.resume().catch(() => {});
+}
+// The spectrogram is 0–8 kHz, because the sound is analysed at 16 kHz.
+// The browser plays that sound in a 44.1 or 48 kHz context, so a straight
+// read of the analyser runs out to 22 or 24 kHz and leaves most ridges still.
+const VIZ_HZ = 8000;
+function visualizerSample(bins, column, columnCount) {
+  // No analyser data means a silent sample.
+  if (!bins || !bins.length || !audioContext) return 0;
+  const nyquist = audioContext.sampleRate / 2;
+  const hertzStart = column / columnCount * VIZ_HZ;
+  const hertzEnd = (column + 1) / columnCount * VIZ_HZ;
+  const binStart = Math.max(0, Math.floor(hertzStart / nyquist * bins.length));
+  const binEnd = Math.min(bins.length, Math.max(binStart + 1, Math.ceil(hertzEnd / nyquist * bins.length)));
+  let peak = 0;
+  // The column takes the loudest bin in its frequency band.
+  for (let bin = binStart; bin < binEnd; bin++) if (bins[bin] > peak) peak = bins[bin];
+  return peak / 255;
+}
+function pushVisualizerRow(level) {
+  const now = performance.now();
+  // A new row is pushed only after a short pause, slower while the file is paused.
+  if (now - visualizerPushedAt < (video.paused ? 90 : 45)) return;
+  visualizerPushedAt = now;
+  // Each older row moves one step back.
+  for (let row = VIZ_ROWS - 1; row > 0; row--) {
+    for (let column = 0; column < VIZ_COLS; column++) visualizerHistory[row * VIZ_COLS + column] = visualizerHistory[(row - 1) * VIZ_COLS + column];
+  }
+  // The newest row is the current frequency sample, with a small idle wave.
+  for (let column = 0; column < VIZ_COLS; column++) {
+    const sample = frequencyBins ? visualizerSample(frequencyBins, column, VIZ_COLS) : 0;
+    const previous = visualizerHistory[VIZ_COLS + column] || 0;
+    const idle = 0.05 + 0.04 * Math.sin(column * 0.45 + visualizerAngle * 2);
+    const next = video.paused ? Math.max(idle, previous * 0.9) : Math.max(idle, previous * 0.28 + sample * (0.7 + level * 0.6));
+    visualizerHistory[column] = Math.min(1, next);
+  }
+}
+function projectLandscape(across, height, depth, centreX, horizon, focal) {
+  const cosine = Math.cos(visualizerAngle), sine = Math.sin(visualizerAngle);
+  const rotatedX = across * cosine - depth * sine, rotatedDepth = across * sine + depth * cosine;
+  const distance = rotatedDepth + 3.15;
+  // A point behind the camera is not drawn.
+  if (distance < 0.45) return null;
+  const scale = focal / distance;
+  return [centreX + rotatedX * scale, horizon + (0.42 - height) * scale];
+}
+function drawVisualizer() {
+  const state = page.state;
+  // The landscape is drawn only for an open sound-only file.
+  if (!state || !state.open || state.has_video || !(state.rev && state.rev.media > 0)) return;
+  // Resume the audio context if play started while it was suspended.
+  if (audioContext && audioContext.state === "suspended" && !video.paused) audioContext.resume().catch(() => {});
+  const wrap = byId("stageWrap"), canvas = byId("viz"), pixelRatio = window.devicePixelRatio || 1;
+  const width = wrap.clientWidth, height = wrap.clientHeight;
+  // Nothing is drawn until the stage has a size.
+  if (!width || !height) return;
+  // Resize the canvas when the stage size changed.
+  if (canvas.width !== Math.round(width * pixelRatio) || canvas.height !== Math.round(height * pixelRatio)) {
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+  }
+  const context = canvas.getContext("2d");
+  context.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+  context.fillStyle = "#0b1020";
+  context.fillRect(0, 0, width, height);
+  let level = 0;
+  // While playing, read the analyser and average the frequency bins.
+  if (analyser && frequencyBins && !video.paused) {
+    analyser.getByteFrequencyData(frequencyBins);
+    if (timeDomainBins) analyser.getByteTimeDomainData(timeDomainBins);
+    for (let bin = 0; bin < frequencyBins.length; bin++) level += frequencyBins[bin];
+    level /= frequencyBins.length * 255;
+  } else {
+    // While paused, the last bins fade toward silence.
+    if (frequencyBins) for (let bin = 0; bin < frequencyBins.length; bin++) frequencyBins[bin] = Math.round(frequencyBins[bin] * 0.82);
+    if (timeDomainBins) for (let sample = 0; sample < timeDomainBins.length; sample++) timeDomainBins[sample] = Math.round(128 + (timeDomainBins[sample] - 128) * 0.82);
+  }
+  visualizerAngle += video.paused ? 0.004 : 0.01 + level * 0.03;
+  pushVisualizerRow(level);
+  const centreX = width / 2, captionY = height - 16, horizon = height * 0.5;
+  const focal = Math.min(width * 0.46, height * 0.92);
+  const sky = context.createLinearGradient(0, 0, 0, height);
+  sky.addColorStop(0, "#070b18");
+  sky.addColorStop(0.45, "#12203a");
+  sky.addColorStop(1, "#0b1020");
+  context.fillStyle = sky;
+  context.fillRect(0, 0, width, height);
+  const glow = context.createRadialGradient(centreX, horizon, 8, centreX, horizon, Math.min(width, height) * 0.55);
+  glow.addColorStop(0, `rgba(53, 183, 121, ${0.18 + level * 0.35})`);
+  glow.addColorStop(0.45, `rgba(253, 231, 37, ${0.04 + level * 0.10})`);
+  glow.addColorStop(1, "rgba(11, 16, 32, 0)");
+  context.fillStyle = glow;
+  context.fillRect(0, 0, width, height);
+
+  context.save();
+  context.beginPath();
+  context.rect(0, 0, width, captionY - 12);
+  context.clip();
+  context.lineJoin = "round";
+  context.lineCap = "round";
+  // Draw each history row as a ridge, from the back to the front.
+  for (let row = VIZ_ROWS - 1; row >= 0; row--) {
+    const depth = (row / (VIZ_ROWS - 1) - 0.5) * 2.5;
+    const fade = 0.28 + 0.72 * (1 - row / VIZ_ROWS);
+    context.beginPath();
+    let started = false, peak = 0;
+    for (let column = 0; column < VIZ_COLS; column++) {
+      const across = (column / (VIZ_COLS - 1) - 0.5) * 3.4;
+      const ridge = visualizerHistory[row * VIZ_COLS + column];
+      peak = Math.max(peak, ridge);
+      const point = projectLandscape(across, ridge * 0.86, depth, centreX, horizon, focal);
+      // A point behind the camera breaks the ridge.
+      if (!point) { started = false; continue; }
+      if (!started) { context.moveTo(point[0], point[1]); started = true; }
+      else context.lineTo(point[0], point[1]);
+    }
+    const warm = Math.min(1, peak * 1.4);
+    context.strokeStyle = `rgba(${Math.round(49 + warm * 204)}, ${Math.round(104 + warm * 127)}, ${Math.round(142 - warm * 105)}, ${0.35 + fade * 0.55})`;
+    context.lineWidth = 1 + fade * 1.1;
+    context.shadowColor = warm > 0.45 ? "rgba(253, 231, 37, 0.55)" : "rgba(53, 183, 121, 0.65)";
+    context.shadowBlur = 6 + fade * 6;
+    context.stroke();
+  }
+  context.shadowBlur = 0;
+  // Every other column is joined from back to front.
+  for (let column = 0; column < VIZ_COLS; column += 2) {
+    context.beginPath();
+    let started = false;
+    for (let row = VIZ_ROWS - 1; row >= 0; row--) {
+      const across = (column / (VIZ_COLS - 1) - 0.5) * 3.4;
+      const depth = (row / (VIZ_ROWS - 1) - 0.5) * 2.5;
+      const point = projectLandscape(across, visualizerHistory[row * VIZ_COLS + column] * 0.86, depth, centreX, horizon, focal);
+      if (!point) { started = false; continue; }
+      if (!started) { context.moveTo(point[0], point[1]); started = true; }
+      else context.lineTo(point[0], point[1]);
+    }
+    context.strokeStyle = "rgba(72, 160, 140, 0.24)";
+    context.lineWidth = 1;
+    context.stroke();
+  }
+  // A local peak on the front row gets a vertical beam.
+  for (let column = 1; column < VIZ_COLS - 1; column++) {
+    const ridge = visualizerHistory[column];
+    if (ridge < 0.28 || ridge < visualizerHistory[column - 1] || ridge < visualizerHistory[column + 1]) continue;
+    const across = (column / (VIZ_COLS - 1) - 0.5) * 3.4;
+    const base = projectLandscape(across, 0, -1.25, centreX, horizon, focal);
+    const tip = projectLandscape(across, Math.min(0.92, ridge * 0.95), -1.25, centreX, horizon, focal);
+    // A beam whose ends are behind the camera is skipped.
+    if (!base || !tip) continue;
+    const beam = context.createLinearGradient(base[0], base[1], tip[0], tip[1]);
+    beam.addColorStop(0, "rgba(53, 183, 121, 0)");
+    beam.addColorStop(0.55, "rgba(109, 205, 89, 0.55)");
+    beam.addColorStop(1, ridge > 0.55 ? "rgba(253, 231, 37, 0.95)" : "rgba(180, 222, 90, 0.9)");
+    context.strokeStyle = beam;
+    context.lineWidth = 1.4;
+    context.shadowColor = ridge > 0.55 ? "rgba(253, 231, 37, 0.7)" : "rgba(53, 183, 121, 0.8)";
+    context.shadowBlur = 8;
+    context.beginPath();
+    context.moveTo(base[0], base[1]);
+    context.lineTo(tip[0], tip[1]);
+    context.stroke();
+  }
+  context.restore();
+
+  context.fillStyle = "#d5dbe3";
+  context.font = "13px -apple-system, Segoe UI, system-ui, sans-serif";
+  context.textAlign = "center";
+  context.fillText(video.paused ? "Sound only. Press Space to play." : "Sound only", centreX, captionY);
+}
+window.addEventListener("resize", () => { layoutStage(); layoutTimeline(); });
+new ResizeObserver(() => { layoutStage(); layoutTimeline(); }).observe(byId("stageWrap"));
+document.addEventListener("keydown", event => {
+  // Keys typed into a field, or while a dialog is open, are left alone.
+  if (event.target.matches("input, select, textarea") || byId("dlg").open || byId("advDlg").open || byId("helpDlg").open) return;
+  // Space plays or pauses. The arrows step one frame, or one second with Shift.
+  if (event.code === "Space") { event.preventDefault(); togglePlay(); }
+  else if (event.code === "ArrowLeft") { event.preventDefault(); event.shiftKey ? seek(video.currentTime - 1) : stepFrame(-1); }
+  else if (event.code === "ArrowRight") { event.preventDefault(); event.shiftKey ? seek(video.currentTime + 1) : stepFrame(1); }
+  else if (event.code === "Escape" && (page.addMode || page.focusMode)) { page.addMode = page.focusMode = false; page.focusRect = null; page.drag = null; page.dirty = true; renderSide(); }
+});
+
+/* ------------------------------------------------------------------ open dialog */
+const openDialog = byId("dlg");
+let browseMode = "open";
+async function browse(directory) {
+  const response = await requestApi("/api/ls" + (directory ? "?dir=" + encodeURIComponent(directory) : ""));
+  const listing = await response.json(), list = byId("list");
+  byId("dirIn").value = listing.dir; byId("upBtn").disabled = !listing.parent; byId("upBtn").onclick = () => browse(listing.parent);
+  list.textContent = "";
+  // A folder that cannot be read shows the error.
+  if (listing.error) { const message = document.createElement("div"); message.className = "msg"; message.textContent = listing.error; list.appendChild(message); }
+  // Each folder is a button that opens that folder.
+  for (const folder of listing.dirs) {
+    const button = document.createElement("button"); button.textContent = "📁  " + folder; button.onclick = () => browse(listing.dir + "/" + folder); list.appendChild(button);
+  }
+  // Each media file is a button that opens it, or uses it as the reference.
+  for (const file of listing.files) {
+    const button = document.createElement("button"), name = document.createElement("span"), size = document.createElement("small");
+    name.textContent = file.name; size.textContent = file.size > 1e6 ? (file.size / 1e6).toFixed(1) + " MB" : Math.ceil(file.size / 1e3) + " kB";
+    button.append(name, size); button.onclick = () => browseMode === "reference" ? useReference(listing.dir + "/" + file.name) : openFile(listing.dir + "/" + file.name); list.appendChild(button);
+  }
+  // An empty folder says so.
+  if (!listing.dirs.length && !listing.files.length && !listing.error) { const message = document.createElement("div"); message.className = "msg"; message.textContent = "No folders or media files here."; list.appendChild(message); }
+}
+const LANG_NAMES = { en: "English", ar: "Arabic", zh: "Chinese", fr: "French", hi: "Hindi", ru: "Russian", es: "Spanish", ko: "South Korean", kp: "North Korean", ja: "Japanese", mni: "Manipuri", bo: "Tibetan, Lhasa", adx: "Tibetan, Amdo", khg: "Tibetan, Kham", sgs: "Tibetan, Shigatse", bft: "Balti", dzo: "Dzongkha", lbj: "Ladakhi", xsr: "Sherpa", mn: "Mongolian, Khalkha", mvf: "Mongolian, Chakhar", bxr: "Buryat", xal: "Kalmyk" };
+function languageName(code) { return LANG_NAMES[code] || code; }
+async function openFile(path) {
+  const response = await requestApi("/api/open", { path, language: byId("langSel").value });
+  const payload = await response.json().catch(() => ({}));
+  // A failed open either browses the path, when it was a folder, or shows the error.
+  if (!response.ok) {
+    if (response.status === 400 && /not found/.test(payload.error || "")) { browse(path); return; }   // it was a folder
+    showFlash(payload.error || "Couldn't open that file."); openDialog.close(); return;
+  }
+  openDialog.close(); pollState();
+}
+function showOpen() {
+  browseMode = "open";
+  byId("dlg").querySelector("h3").textContent = "Open a video or sound file";
+  byId("dlgHint").textContent = "The language beside Open file is the one used for this file. Lip reading works for English, Spanish, French, Arabic, and Chinese. Help lists which languages get an English line. Paste a full path above to open a file directly.";
+  openDialog.showModal(); browse(byId("dirIn").value || "");
+}
+function cancelKind() {
+  const picked = document.querySelector("input[name=cancelKind]:checked");
+  return picked ? picked.value : "music";
+}
+const SECTION_CHOICES = [[0, "Whole file"], [15, "15 seconds"], [30, "30 seconds"], [60, "60 seconds"], [120, "120 seconds"]];
+function fillSectionMenus() {
+  const menu = byId("secLength");
+  // The section lengths are filled once.
+  if (menu.options.length) return;
+  for (const [value, label] of SECTION_CHOICES) {
+    const option = document.createElement("option");
+    option.value = String(value); option.textContent = label;
+    menu.appendChild(option);
+  }
+}
+function sectionLabel(length) {
+  const choice = SECTION_CHOICES.find(item => item[0] === +length);
+  return choice ? choice[1] : "Whole file";
+}
+function stepIsOn(sections, key) {
+  return !sections || sections[key] !== false;
+}
+function syncLipStep() {
+  const facesOn = byId("stepFaces").checked;
+  const soundOn = byId("stepSound").checked;
+  byId("stepLips").disabled = !facesOn;
+  if (!facesOn) byId("stepLips").checked = false;
+  byId("stepTranslate").disabled = !soundOn;
+  if (!soundOn) byId("stepTranslate").checked = false;
+  const lipsOn = byId("stepLips").checked && facesOn;
+  byId("lipReader").disabled = !lipsOn;
+  byId("avReader").disabled = !lipsOn || !soundOn;
+  if (!lipsOn || !soundOn) byId("avReader").value = "off";
+  showWeightHint();
+  byId("advSectionStatus").textContent = settingsLabel({
+    length: +byId("secLength").value, sound: byId("stepSound").checked,
+    faces: byId("stepFaces").checked, lips: byId("stepLips").checked,
+    translate: byId("stepTranslate").checked,
+  }, currentWeights());
+}
+const WEIGHT_JOBS = {
+  whisper: {
+    small: "Default speech model for ordinary transcription.",
+    "large-v3-turbo": "Cleaner meeting audio.",
+    "large-v3": "Poor room-microphone audio.",
+  },
+  lips: {
+    auto_avsr: "Default lip reading.",
+    usr2_huge: "Clearer faces, when the mouth is easy to see.",
+  },
+  av: {
+    off: "Read lips without using the sound.",
+    auto_avsr: "Lips together with usable sound.",
+    usr2_huge: "Clean speech with a clear face.",
+    avhubert: "Heavy background babble.",
+  },
+};
+function weightJob(kind, name) {
+  return (WEIGHT_JOBS[kind] && WEIGHT_JOBS[kind][name]) || "";
+}
+function showWeightHint() {
+  const whisper = byId("whisperSize");
+  const lips = byId("lipReader");
+  const av = byId("avReader");
+  // The hover text names the job of the choice that is selected now.
+  whisper.parentElement.setAttribute("data-tip", weightJob("whisper", whisper.value) + " A size other than small uses that model's own word probability.");
+  lips.parentElement.setAttribute("data-tip", weightJob("lips", lips.value) + " Chinese stays on the Chinese reader. Spanish, French, Arabic, and Chinese use their own reader.");
+  av.parentElement.setAttribute("data-tip", weightJob("av", av.value) + " These readers need sound and lip reading.");
+}
+function advTipHost(node) {
+  return node && node.closest ? node.closest("#advDlg [data-tip]") : null;
+}
+function showAdvTip(host) {
+  const tip = byId("advTip");
+  const text = host && host.getAttribute("data-tip");
+  if (!text) { tip.style.display = "none"; return; }
+  tip.textContent = text;
+  tip.style.display = "block";
+  const pad = 10;
+  const box = tip.getBoundingClientRect();
+  const hostBox = host.getBoundingClientRect();
+  const dialogBox = byId("advDlg").getBoundingClientRect();
+  // Keep the popup off the dialog controls. Use the space beside the dialog when it fits.
+  let left = dialogBox.right + 8;
+  let top = hostBox.top;
+  if (left + box.width > window.innerWidth - pad) left = dialogBox.left - box.width - 8;
+  if (left < pad || window.innerWidth <= 800) {
+    // A narrow screen has no side room, so the tip sits next to the control.
+    left = Math.max(pad, Math.min(hostBox.left, window.innerWidth - box.width - pad));
+    top = hostBox.bottom + 6;
+    if (top + box.height > window.innerHeight - pad) top = hostBox.top - box.height - 6;
+  } else if (top + box.height > window.innerHeight - pad) {
+    top = Math.max(pad, hostBox.top - box.height - 6);
+  }
+  tip.style.left = Math.max(pad, left) + "px";
+  tip.style.top = Math.max(pad, top) + "px";
+}
+let advTipArmed = null;
+let advBlockClick = false;
+function hideAdvTip() { byId("advTip").style.display = "none"; }
+function clearAdvTip() {
+  hideAdvTip();
+  advTipArmed = null;
+  advBlockClick = false;
+  advTouchTip = false;
+}
+byId("advDlg").addEventListener("pointermove", event => {
+  if (event.pointerType === "touch") return;
+  const host = advTipHost(event.target);
+  if (!host) { hideAdvTip(); return; }
+  showAdvTip(host);
+});
+byId("advDlg").addEventListener("pointerleave", event => {
+  if (event.pointerType === "touch" || advTouchTip) return;
+  hideAdvTip();
+});
+let advTouchTip = false;
+byId("advDlg").addEventListener("focusin", event => {
+  const host = advTipHost(event.target);
+  // A tap focuses the control after the tip is shown. Keep that tip up.
+  if (advTouchTip && host) { showAdvTip(host); return; }
+  // Opening the dialog focuses the first control. That focus should not pop a tip.
+  if (!host || !event.target.matches(":focus-visible")) { hideAdvTip(); return; }
+  showAdvTip(host);
+});
+byId("advDlg").addEventListener("pointerdown", event => {
+  if (event.pointerType !== "touch") {
+    advTouchTip = false;
+    advTipArmed = null;
+    advBlockClick = false;
+    return;
+  }
+  const host = advTipHost(event.target);
+  if (!host) { clearAdvTip(); return; }
+  advTouchTip = true;
+  // The first tap reads the control. A second tap on the same control changes it.
+  if (advTipArmed !== host) {
+    event.preventDefault();
+    advBlockClick = true;
+    advTipArmed = host;
+    showAdvTip(host);
+  } else {
+    advBlockClick = false;
+  }
+});
+byId("advDlg").addEventListener("click", event => {
+  if (!advBlockClick) return;
+  event.preventDefault();
+  event.stopPropagation();
+  advBlockClick = false;
+}, true);
+byId("advDlg").addEventListener("pointerup", event => {
+  if (event.pointerType !== "touch") return;
+  const host = advTipHost(event.target);
+  advTouchTip = !!host;
+  if (!host) { clearAdvTip(); return; }
+  showAdvTip(host);
+});
+byId("advDlg").addEventListener("close", clearAdvTip);
+function currentWeights() {
+  const avModel = byId("avReader").value || "off";
+  return { whisper: byId("whisperSize").value, lips: byId("lipReader").value || "auto_avsr", av: avModel !== "off", av_model: avModel };
+}
+function fillWhisperMenu(size) {
+  const menu = byId("whisperSize");
+  const known = ["small", "large-v3-turbo", "large-v3"];
+  // A size that is not in the menu is added so the current choice can be shown.
+  if (size && !known.includes(size) && ![...menu.options].some(option => option.value === size)) {
+    const option = document.createElement("option");
+    option.value = size; option.textContent = size;
+    menu.appendChild(option);
+  }
+  menu.value = size || "small";
+}
+function audioVisualOn() {
+  return !!(page.state && page.state.weights && page.state.weights.av);
+}
+function lipWord() { return audioVisualOn() ? "audio-visual" : "lips"; }
+function lipLane() { return audioVisualOn() ? "Audio-visual" : "Lips"; }
+function lipSourceLabel() { return audioVisualOn() ? "from audio-visual" : "from lips"; }
+function settingsLabel(sections, weights) {
+  const steps = [];
+  steps.push(stepIsOn(sections, "sound") ? "sound on" : "sound off");
+  steps.push(stepIsOn(sections, "faces") ? "faces on" : "faces off");
+  steps.push(stepIsOn(sections, "lips") ? "lips on" : "lips off");
+  steps.push(stepIsOn(sections, "translate") ? "English on" : "English off");
+  const chosen = weights || { whisper: "small", lips: "auto_avsr", av: false, av_model: "off" };
+  steps.push(chosen.whisper || "small");
+  steps.push(chosen.lips === "usr2_huge" ? "USR 2.0 Huge lips" : "default lips");
+  const avNames = { auto_avsr: "default audio-visual", usr2_huge: "USR 2.0 Huge with sound", avhubert: "AV-HuBERT Large with sound" };
+  steps.push(chosen.av ? (avNames[chosen.av_model] || "audio-visual on") : "lips with sound off");
+  return sectionLabel(sections.length) + ". " + steps.join(", ") + ".";
+}
+function showAdvanced() {
+  fillSectionMenus();
+  const sections = (page.state && page.state.sections) || { length: 0, sound: true, faces: true, lips: true, translate: true };
+  const weights = (page.state && page.state.weights) || { whisper: "small", lips: "auto_avsr", av: false, av_model: "off" };
+  byId("secLength").value = String(sections.length || 0);
+  byId("stepSound").checked = stepIsOn(sections, "sound");
+  byId("stepFaces").checked = stepIsOn(sections, "faces");
+  byId("stepLips").checked = stepIsOn(sections, "lips");
+  byId("stepTranslate").checked = stepIsOn(sections, "translate");
+  fillWhisperMenu(weights.whisper || "small");
+  byId("lipReader").value = weights.lips || "auto_avsr";
+  byId("avReader").value = weights.av_model || (weights.av ? "auto_avsr" : "off");
+  byId("specScheme").value = page.specScheme || "viridis";
+  syncLipStep();
+  const reference = page.state && page.state.reference;
+  byId("advStatus").textContent = reference ? reference.reason : (page.state && page.state.open && page.state.has_audio ? "No reference is in use." : "Open a file with sound to cancel a reference.");
+  clearAdvTip();
+  byId("advDlg").showModal();
+  clearAdvTip();
+}
+async function saveSections(rerun) {
+  const chosen = currentWeights();
+  const body = { length: +byId("secLength").value, sound: byId("stepSound").checked, faces: byId("stepFaces").checked, lips: byId("stepLips").checked, translate: byId("stepTranslate").checked, whisper: chosen.whisper, lip_reader: chosen.lips, av: chosen.av, av_model: chosen.av_model, rerun: !!rerun };
+  const response = await requestApi("/api/sections", body);
+  const payload = await response.json().catch(() => ({}));
+  // A failed save leaves the dialog open and shows the error.
+  if (!response.ok) { showFlash(payload.error || "Couldn't save those assessment settings."); return; }
+  if (page.state) { page.state.sections = payload.sections || body; page.state.weights = payload.weights || currentWeights(); }
+  byId("advSectionStatus").textContent = settingsLabel(payload.sections || body, payload.weights || currentWeights());
+  byId("advDlg").close();
+  pollState();
+}
+function showReferencePicker() {
+  browseMode = "reference";
+  byId("advDlg").close();
+  byId("dlg").querySelector("h3").textContent = cancelKind() === "noise" ? "Choose a noise reference" : "Choose the background music";
+  byId("dlgHint").textContent = cancelKind() === "noise"
+    ? "Pick the background or atmosphere noise recorded at the same time as this file."
+    : "Pick the song, or a recording of what the speaker played.";
+  openDialog.showModal(); browse(byId("dirIn").value || "");
+}
+async function useReference(path) {
+  const response = await requestApi("/api/reference", { path, kind: cancelKind() });
+  const payload = await response.json().catch(() => ({}));
+  // A failed reference either browses the path, when it was a folder, or shows the error.
+  if (!response.ok) {
+    if (response.status === 400 && /not found/.test(payload.error || "")) { browse(path); return; }
+    showFlash(payload.error || "Couldn't use that reference."); openDialog.close(); return;
+  }
+  openDialog.close(); pollState();
+}
+async function clearReference() {
+  const response = await requestApi("/api/reference/clear", {});
+  const payload = await response.json().catch(() => ({}));
+  // A failed restore leaves the dialog open and shows the error.
+  if (!response.ok) { showFlash(payload.error || "Couldn't restore the original sound."); return; }
+  byId("advDlg").close(); pollState();
+}
+byId("exitBtn").onclick = async () => {
+  const state = page.state, unsaved = state && state.open && page.words.combined.length && !(state.saved && state.saved.length);
+  let message = "Close ClearWhisper?";
+  // A busy window, or unsaved words, asks before closing.
+  if (state && state.busy) message = "ClearWhisper is still working (" + state.stage + "). Close it anyway?";
+  else if (unsaved) message = "The words for this file haven't been saved. Close ClearWhisper anyway?";
+  if (!confirm(message)) return;
+  video.pause();
+  const response = await requestApi("/api/quit", {}).catch(() => null);
+  // A failed quit leaves the window open.
+  if (response && !response.ok) { showFlash("Couldn't close ClearWhisper."); return; }
+  closed = true;
+  video.removeAttribute("src"); video.load();
+  byId("closed").style.display = "flex";
+  document.title = "ClearWhisper (closed)";
+  window.close();   // works only if the browser allows it; otherwise the message stays
+};
+byId("openBtn").onclick = showOpen; byId("openBtn2").onclick = showOpen;
+byId("advBtn").onclick = showAdvanced;
+byId("helpBtn").onclick = () => {
+  const dialog = byId("helpDlg");
+  dialog.showModal();
+  // A later open starts at the top, even if the last visit jumped to a section.
+  dialog.querySelector(".dlgIn").scrollTop = 0;
+};
+byId("helpClose").onclick = () => byId("helpDlg").close();
+byId("helpNav").onclick = event => {
+  const link = event.target.closest("a");
+  // A section link stays inside the help dialog and scrolls to that heading.
+  if (!link) return;
+  event.preventDefault();
+  const heading = byId(link.getAttribute("href").slice(1));
+  if (heading) heading.scrollIntoView({ block: "start" });
+};
+byId("advPick").onclick = showReferencePicker;
+byId("advClear").onclick = clearReference;
+byId("stepFaces").onchange = syncLipStep;
+byId("stepSound").onchange = syncLipStep;
+byId("stepLips").onchange = syncLipStep;
+byId("stepTranslate").onchange = syncLipStep;
+byId("lipReader").onchange = syncLipStep;
+byId("avReader").onchange = syncLipStep;
+byId("whisperSize").onchange = syncLipStep;
+byId("secLength").onchange = syncLipStep;
+byId("advApply").onclick = () => saveSections(false);
+byId("advAgain").onclick = () => saveSections(true);
+byId("specScheme").onchange = () => setSpecScheme(byId("specScheme").value);
+byId("advClose").onclick = () => byId("advDlg").close();
+setSpecScheme(savedSpecScheme());
+byId("langSel").onchange = () => {
+  if (page.state && page.state.open && page.state.file && !page.state.busy) openFile(page.state.file);
+};
+byId("cancelBtn").onclick = () => { browseMode = "open"; openDialog.close(); };
+byId("goBtn").onclick = () => browseMode === "reference" ? useReference(byId("dirIn").value.trim()) : openFile(byId("dirIn").value.trim());
+byId("dirIn").addEventListener("keydown", event => { if (event.key === "Enter") { event.preventDefault(); byId("goBtn").click(); } });
+
+byId("brandLogo").src = "/eclectic-logo.png?k=" + encodeURIComponent(PAGE_KEY);
+layoutTimeline(); layoutStage();
+pollState().then(() => {
+  if (page.state && page.state.open && page.state.language) byId("langSel").value = page.state.language;
+  else if (page.state && page.state.default_language != null) byId("langSel").value = page.state.default_language;
+});
+requestAnimationFrame(frameLoop);
+</script>
+</body>
+</html>

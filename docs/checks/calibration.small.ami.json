@@ -1,0 +1,8 @@
+{
+  "model": "small",
+  "method": "platt_logit",
+  "a": 0.42309452806955994,
+  "b": 1.414616654351801,
+  "fitted_on": "data/real",
+  "fit_words": 4927
+}

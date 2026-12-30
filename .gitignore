@@ -1,0 +1,19 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.DS_Store
+
+# Footage and downloaded corpora. See docs/DATA_SOURCES.md.
+data/
+
+# Model weights and caches. The two fitted confidence files are kept.
+models/*
+!models/confidence_small.json
+!models/confidence_vsr.json
+
+# Upstream Auto-AVSR checkout. tools/setup_models.py clones the pinned commit.
+third_party/
+
+# Source archives from tools/make_release.py. Rebuild them on the machine that ships them.
+releases/dist/

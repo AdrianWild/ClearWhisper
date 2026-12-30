@@ -1,0 +1,15 @@
+Fusion check, Whisper small. No tuned settings (source choice by expected net gain).
+
+  condition                  clips  WER audio  WER lips  WER fused  ECE audio  ECE fused
+  grid_noisy/babble_+0dB        40      78.3%     70.0%      62.9%      0.150      0.118
+  grid_noisy/babble_-5dB        40     114.6%     70.0%      86.2%      0.197      0.109
+  real/clean                    42      22.6%     94.7%      22.6%      0.012      0.014
+  real/poor_audio               42      36.8%     94.7%      36.7%      0.012      0.016
+  ALL                          164      32.0%     93.8%      31.2%      0.007      0.013
+
+Sync check (low_agreement flags), clips with lip words:
+  condition                  clips  genuine flagged  dubbed flagged
+  grid_noisy/babble_+0dB        40               0%              0%
+  grid_noisy/babble_-5dB        40               0%              0%
+  real/clean                    20               5%             70%
+  real/poor_audio               20               5%             65%

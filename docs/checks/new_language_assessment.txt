@@ -1,0 +1,68 @@
+New language and Llama assessment.
+Each speech score uses the first recording of each of 40 sentences.
+FLEURS languages use that language's own test sentences, not the shared sentence IDs from the Hindi check.
+Word languages keep their own letters. Cantonese is scored by character, after Traditional characters are converted to Simplified.
+Whisper small and large-v3-turbo use the same int8 decoder as the program, with one CPU thread.
+Fine-tunes are read at temperature 0.
+Lower is better.
+
+Whisper small
+Tamil: 78.8% (508 of 645 words)
+Urdu: 35.9% (430 of 1199 words)
+Marathi: 113.8% (909 of 799 words)
+Bengali: 119.6% (1011 of 845 words)
+Telugu: 107.9% (775 of 718 words)
+Punjabi: 109.6% (1245 of 1136 words)
+Gujarati: 106.2% (943 of 888 words)
+Kannada: 114.9% (750 of 653 words)
+Malayalam: 124.1% (753 of 607 words)
+Assamese: 116.4% (868 of 746 words)
+Nepali: 123.2% (892 of 724 words)
+Hebrew: 38.9% (284 of 730 words)
+Persian: 51.8% (553 of 1068 words)
+Cantonese: Whisper small has no Cantonese language token.
+
+Stronger model on the same clips
+Tamil, vasista22/whisper-tamil-small: 32.6% (210 of 645 words)
+Urdu, khawajaaliarshad/whisper-small-urdu: 24.4% (293 of 1199 words)
+Marathi, joel-pawar/whisper-marathi-0.2B-Finetuned: 44.9% (359 of 799 words)
+Bengali, Turiya33333/whisper-small-bengali-5DB-3e6: 86.3% (729 of 845 words)
+Telugu, vasista22/whisper-telugu-small: 39.8% (286 of 718 words)
+Punjabi, kingabzpro/wav2vec2-large-xlsr-53-punjabi: 57.4% (652 of 1136 words)
+Gujarati, vasista22/whisper-gujarati-small: 56.6% (503 of 888 words)
+Kannada, vasista22/whisper-kannada-small: 33.4% (218 of 653 words)
+Malayalam, vrclc/Whisper-small-Malayalam: 64.3% (390 of 607 words)
+Assamese, jayashreedevi2020/wav2vec2-large-xls-r-300m-assamese: 74.0% (552 of 746 words)
+Nepali, Dragneel/whisper-small-nepali: 64.0% (463 of 724 words)
+Hebrew, Whisper large-v3-turbo: 27.9% (204 of 730 words)
+Hebrew, chani-polak/whisper-hebrew-chani: 50.4% (368 of 730 words)
+Persian, Whisper large-v3-turbo: 20.2% (216 of 1068 words)
+Persian, aliyzd95/whisper-small-persian-v1: 29.7% (317 of 1068 words)
+Cantonese, Whisper large-v3-turbo: 12.1% (172 of 1425 characters)
+Cantonese, alvanlii/whisper-small-cantonese, read as Chinese: 16.4% (234 of 1425 characters)
+
+Indian English
+MonsoonASR public test, first 40 clips of the first shard.
+Whisper small, language English: 12.2% (90 of 737 words).
+The earlier US English FLEURS check was 5.4%. Indian English is harder, and the English already in the menu can read it.
+
+Usable enough to add
+Persian with large-v3-turbo, 20.2%.
+Urdu with the Urdu Whisper small fine-tune, 24.4%.
+Cantonese with large-v3-turbo, 12.1% characters.
+Hebrew with large-v3-turbo, 27.9%. Some sentences stay close. Others drop or change words.
+Tamil with the Tamil Whisper small fine-tune, 32.6%.
+Kannada with the Kannada Whisper small fine-tune, 33.4%.
+
+Not usable on these clips
+Marathi 44.9%, Telugu 39.8%, Gujarati 56.6%, Punjabi 57.4%, Malayalam 64.3%, Nepali 64.0%, Assamese 74.0%, Bengali 86.3%.
+
+Llama
+Hugging Bay lists Llama weights, including bartowski/Llama-3.2-1B-Instruct-GGUF. The catalog license is llama3.2. The default download is about 808 MB. The whole GGUF repository is about 17 GB.
+The official Meta Llama repositories on Hugging Face require approval.
+Pirate Face is a torrent index of Hugging Face models. Its page for meta-llama/Llama-3.2-1B-Instruct says the source files require Hugging Face approval, and that copy was not seeded.
+The Llama weights were not downloaded. A torrent is not a substitute for that approval.
+Llama is a text model. It does not transcribe speech. Llama 3.2 officially supports English, German, French, Italian, Portuguese, Hindi, Spanish, and Thai. Hebrew, Persian, Tamil, and Cantonese are outside that list.
+The Hindi correction study already in this repository found that zero-shot LLM correction made transcripts worse.
+
+No language was added to the menu in this check.

@@ -1,0 +1,18 @@
+Low-confidence word choice. A suggestion is made only when confidence is below
+0.70 and exactly one other word is in both the sound alternates and the lip
+words at the same time. The transcript word is left as it was.
+
+  clip                         WER before  WER if the suggestion replaced the word
+  s1, 6 clips                  no suggestions
+  clean AMI, 6 clips           no suggestions
+  poor ES2004a_00              0.84        0.82
+  poor ES2004a_01              0.17        0.16
+  poor ES2004a_02 to _05       no suggestions
+
+  18 clips, 3 suggestions
+  mean WER 0.427 -> 0.426 if those suggestions had replaced the word
+  held-out half, 5 clips: 0.355 -> 0.355
+
+The three suggestions were go -> yes, hung -> a, and you -> even.
+Three cases are not enough to fit models/confidence_context.json.
+Suggestions are written on the word and are not treated as sure words.
